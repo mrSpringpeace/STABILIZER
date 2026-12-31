@@ -10,6 +10,7 @@ from typing import ClassVar
 
 from ..i18n import N_, Note
 from .material import Material
+from .section import SHAPES, Section, Wall, fault, section, shaped
 
 ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl nesmí boulit; prázdné = nezvoleno
 EDGES = ("S", "C", "F")
@@ -125,7 +126,79 @@ class Plate(Part):
         return found
 
 
-KINDS: dict[str, type[Part]] = {c.KIND: c for c in (Plate,)}
+@dataclass(frozen=True, kw_only=True)
+class Profile(Part):
+    """Tenkostěnný profil délky ``length``: boulení stěn, crippling a vzpěr. Rozměry jsou vnější, nulové b2, t1, t2 znamená stejné."""
+    shape: str = "U"
+    h: float
+    b1: float
+    b2: float = 0.0
+    c1: float = 0.0
+    c2: float = 0.0
+    tw: float
+    t1: float = 0.0
+    t2: float = 0.0
+    walls: tuple[Wall, ...] = ()               # jen pro vlastní průřez
+    length: float
+    cy: float = 1.0                            # součinitel uložení pro ohyb k ose y, L' = L/√c
+    cz: float = 1.0
+    ct: float = 1.0
+
+    KIND = "profile"
+    TITLE = N_("Profil")
+    LOADS = (Load("n", "N", N_("Osová síla v těžišti, tlak kladně"), "N"),
+             Load("y", "My", N_("Ohyb k ose y, kladný tlačí horní vlákna"), "N·m"),
+             Load("z", "Mz", N_("Ohyb k ose z, kladný tlačí pravá vlákna"), "N·m"))
+
+    @property
+    def outline(self) -> tuple[Wall, ...]:
+        if self.shape == "own":
+            return self.walls
+        t1 = self.t1 or self.tw
+        return shaped(self.shape, self.h, self.b1, self.b2 or self.b1, self.c1, self.c2, self.tw, t1, self.t2 or t1)
+
+    @property
+    def section(self) -> Section:
+        return section(self.outline, self.shape == "O")
+
+    @property
+    def thinnest(self) -> tuple[float, ...]:
+        return tuple(w[4] for w in self.outline)
+
+    def is_sound(self) -> bool:
+        return self.shape in SHAPES
+
+    def problems(self) -> list[Note]:
+        found = super().problems()
+        if self.length <= 0:
+            found.append(N_("Délka musí být větší než nula."))
+        if not all(0.25 <= c <= 4 for c in (self.cy, self.cz, self.ct)):
+            found.append(N_("Součinitel uložení c musí být mezi 0,25 a 4."))
+        if any(t <= 0 for t in self.thinnest):
+            return found
+        if self.shape != "own" and (min(self.h, self.b1) <= 0 or min(self.b2, self.c1, self.c2, self.t1, self.t2) < 0):
+            return [*found, N_("Rozměry průřezu musí být větší než nula.")]
+        lines = self.outline
+        if self.shape != "own":
+            if any(math.dist(w[:2], w[2:4]) < 2 * w[4] for w in lines) or self._flipped():
+                found.append(N_("Stěna průřezu je kratší než dvojnásobek tloušťky. Zadávají se vnější rozměry."))
+        elif why := fault(lines):
+            found.append({"short": N_("Zadejte stěny průřezu, žádná nesmí mít nulovou délku."),
+                          "loop": N_("Vlastní průřez musí být otevřený. Pro uzavřený použijte trubku z nabídky."),
+                          "apart": N_("Stěny průřezu na sebe nenavazují. Souřadnice společných bodů musí být stejné."),
+                          "cross": N_("Stěny průřezu se kříží mimo zadané body. Rozdělte je v průsečíku.")}[why])
+        elif len(section(lines).walls) < 2 or min(section(lines).iy, section(lines).iz) < 1e-6 * section(lines).area:
+            found.append(N_("Průřez musí mít aspoň dvě stěny, které neleží v jedné přímce."))
+        return found
+
+    def _flipped(self) -> bool:
+        """Lem delší než stojina nebo pásnice užší než stojina otočí stěnu na druhou stranu."""
+        t1 = self.t1 or self.tw
+        room = self.h - t1 - (self.t2 or t1)
+        return min(self.h, self.b1, self.b2 or self.b1) <= 2 * max(self.thinnest) or self.c1 + self.c2 > room
+
+
+KINDS: dict[str, type[Part]] = {c.KIND: c for c in (Plate, Profile)}
 
 
 @dataclass(frozen=True)

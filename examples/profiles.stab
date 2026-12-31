@@ -1,0 +1,199 @@
+{
+ "format": "stabilizer",
+ "version": 1,
+ "parts": [
+  {
+   "kind": "profile",
+   "name": "Sloupek U s lemy",
+   "material": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      8000.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Stav 2",
+     "loads": [
+      4000.0,
+      60.0,
+      0.0
+     ]
+    }
+   ],
+   "onset": "limit",
+   "percent": 100.0,
+   "reason": "bez viditelných vln v provozu",
+   "shape": "U",
+   "h": 60.0,
+   "b1": 40.0,
+   "b2": 0.0,
+   "c1": 10.0,
+   "c2": 10.0,
+   "tw": 1.0,
+   "t1": 0.0,
+   "t2": 0.0,
+   "walls": [],
+   "length": 600.0,
+   "cy": 1.0,
+   "cz": 1.0,
+   "ct": 1.0
+  },
+  {
+   "kind": "profile",
+   "name": "Str. 445: protlačované Z",
+   "material": {
+    "name": "7075-T6 (Niu)",
+    "form": "extrusion",
+    "clad": "",
+    "low": 0.0,
+    "high": 0.0,
+    "e": 72394.95157826401,
+    "nu": 0.33,
+    "ftu": 537.7910688671041,
+    "fty": 482.63301052176,
+    "fcy": 482.63301052176,
+    "fsu": 282.685049019888,
+    "core": 482.63301052176,
+    "n": 20,
+    "source": "Niu, p. 445",
+    "n_source": ""
+   },
+   "cases": [
+    {
+     "name": "tlak",
+     "loads": [
+      90000.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "",
+   "shape": "own",
+   "h": 50.0,
+   "b1": 25.0,
+   "b2": 0.0,
+   "c1": 0.0,
+   "c2": 0.0,
+   "tw": 2.0,
+   "t1": 0.0,
+   "t2": 0.0,
+   "walls": [
+    [
+     -21.082,
+     34.036,
+     -21.082,
+     45.72,
+     2.54
+    ],
+    [
+     -21.082,
+     45.72,
+     0.0,
+     45.72,
+     2.032
+    ],
+    [
+     0.0,
+     45.72,
+     0.0,
+     0.0,
+     2.54
+    ],
+    [
+     0.0,
+     0.0,
+     26.67,
+     0.0,
+     4.064
+    ]
+   ],
+   "length": 300.0,
+   "cy": 1.0,
+   "cz": 1.0,
+   "ct": 1.0
+  },
+  {
+   "kind": "profile",
+   "name": "Klobouková výztuha",
+   "material": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      9000.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Stav 2",
+     "loads": [
+      5000.0,
+      40.0,
+      0.0
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "výztuha drží okraj potahu",
+   "shape": "H",
+   "h": 30.0,
+   "b1": 28.0,
+   "b2": 16.0,
+   "c1": 0.0,
+   "c2": 0.0,
+   "tw": 1.2,
+   "t1": 0.0,
+   "t2": 0.0,
+   "walls": [],
+   "length": 450.0,
+   "cy": 1.0,
+   "cz": 1.0,
+   "ct": 1.0
+  }
+ ],
+ "title": "Profily",
+ "ultimate": true,
+ "safety": 1.5,
+ "required": 1.0
+}

@@ -9,10 +9,13 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from ..calc.profile import Moved, WallWave
 from ..calc.ritz import Shape
+from ..calc.strips import Mode
 from ..i18n import tr
 from ..labels import rf_text
-from ..model.project import Part, Plate
+from ..model.project import Part, Plate, Profile
+from ..model.section import Section
 from .canvas import Canvas, font
 
 
@@ -124,7 +127,117 @@ def paint_plate(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
         c.label(corner + QPointF(-26, 14) + tip + off, name, back=False)
 
 
-PAINTERS: dict[str, Callable] = {"plate": paint_plate}
+def moved_lines(s: Section, picture: object) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Vybočený průřez jako lomené čáry po stěnách: body a jejich posuny, největší posun 1."""
+    if isinstance(picture, Mode):
+        return list(picture.lines)
+    out = []
+    for i in range(len(s.walls)):
+        a, b = s.ends(i)
+        g = np.linspace(0, 1, 31)[:, None]
+        line = a * (1 - g) + b * g
+        if isinstance(picture, Moved):
+            y, z = line.T
+            shift = np.column_stack([picture.v - (z - picture.zs) * picture.phi, picture.w + (y - picture.ys) * picture.phi])
+        elif isinstance(picture, WallWave) and picture.wall == i:
+            across = np.array([-(b - a)[1], (b - a)[0]]) / float(np.hypot(*(b - a)))
+            shift = picture.w[:, None] * across
+        else:
+            shift = np.zeros_like(line)
+        out.append((line, shift))
+    return out
+
+
+def paint_profile(p: QPainter, area: QRectF, session, colors: dict, text: int) -> None:
+    part: Profile = session.part
+    s, check = part.section, session.check
+    n, my, mz = part.cases[session.case].loads
+    side = min(150.0, area.width() * 0.26)
+    room = area.adjusted(0, 0, -side, 0)
+    low, high = s.points.min(0), s.points.max(0)
+    size = np.maximum(high - low, 1e-6)
+    k = min((room.width() - 190) / max(size[0], 0.25 * size[1]), (room.height() - 120) / size[1])
+    if k <= 0:
+        return
+    middle = (low + high) / 2
+    c = Canvas(p, colors, QPointF(room.center().x() - 10 - middle[0] * k, room.center().y() + middle[1] * k), k, text, area)
+    picture = check.picture if check else None
+    shown = isinstance(picture, Mode | Moved | WallWave)
+    for a, b, t in s.walls:
+        c.pen("dim" if shown else "line", max(t * k, 1.5))
+        pen = p.pen()
+        pen.setCapStyle(Qt.PenCapStyle.SquareCap if not shown else Qt.PenCapStyle.FlatCap)
+        if shown:
+            shade = QColor(colors["part"])
+            pen.setColor(shade)
+        p.setPen(pen)
+        c.line(*s.points[a], *s.points[b])
+    if shown:
+        reach = 0.12 * float(max(size))
+        for (_, _, t), (line, shift) in zip(s.walls, moved_lines(s, picture), strict=True):
+            c.pen("up", max(t * k * 0.6, 2.0))
+            pen = p.pen()
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            p.drawPolyline([c.at(*q) for q in line + shift * reach])
+    p.setFont(font(text))
+    for i in range(len(s.walls)):
+        a, b = s.ends(i)
+        across = np.array([-(b - a)[1], (b - a)[0]]) / s.width(i)
+        spot = c.at(*((a + b) / 2))
+        away = 1 if np.dot(across, (a + b) / 2) < 0 else -1       # číslo stěny dovnitř průřezu
+        c.label(spot + QPointF(across[0], -across[1]) * (away * (text + 3)), str(i + 1), back=False)
+    for at, name in (((0.0, 0.0), "T"), ((s.ys, s.zs), "S")):
+        spot = c.at(*at)
+        if not room.adjusted(8, 8, -8, -8).contains(spot):
+            continue
+        c.pen("force" if name == "T" else "edge", 1.4)
+        p.drawLine(spot + QPointF(-5, 0), spot + QPointF(5, 0))
+        p.drawLine(spot + QPointF(0, -5), spot + QPointF(0, 5))
+        c.label(spot + QPointF(9, 9), name, "force" if name == "T" else "edge", back=False)
+    c.dimension((float(low[0]), float(low[1])), (float(low[0]), float(high[1])), -46, f"{size[1]:.4g}")
+    c.dimension((float(low[0]), float(low[1])), (float(high[0]), float(low[1])), 34, f"{size[0]:.4g}")
+    corner = QPointF(room.left() + 22, room.top() + 52)
+    for tip, name, off in ((QPointF(26, 0), "y", QPointF(8, 0)), (QPointF(0, -26), "z", QPointF(0, -9))):
+        c.pen("dim", 1)
+        c.arrow(corner, corner + tip, 6)
+        c.label(corner + tip + off, name, back=False)
+    _paint_member(c, QRectF(room.right(), area.top(), side, area.height()), part, picture, (n, my, mz))
+
+
+def _paint_member(c: Canvas, area: QRectF, part: Profile, picture: object, loads: tuple[float, ...]) -> None:
+    """Prut z boku: podpory, délka, zatížení a při vybočení prutu i jeho tvar."""
+    n = loads[0]
+    x, top, bottom = area.center().x() - 12, area.top() + 78, area.bottom() - 46
+    c.pen("part", 7)
+    c.p.drawLine(QPointF(x, top), QPointF(x, bottom))
+    if isinstance(picture, Moved | Mode):
+        waves = 1 if isinstance(picture, Moved) else max(1, round(part.length / picture.wave))
+        reach = 13 if waves == 1 else 6
+        c.pen("up", 2)
+        c.p.drawPolyline([QPointF(x + reach * math.sin(math.pi * waves * g), top + (bottom - top) * g)
+                          for g in np.linspace(0, 1, 40 * min(waves, 8) + 1)])
+    c.pen("line", 1.6)
+    for y in (top, bottom):
+        c.p.drawLine(QPointF(x - 10, y), QPointF(x + 10, y))
+    if n:
+        c.pen("force", 1.5)
+        for y, out in ((top, -1), (bottom, 1)):
+            near, far = QPointF(x, y + 6 * out), QPointF(x, y + 28 * out)
+            c.arrow(*((far, near) if n > 0 else (near, far)), 8)
+    lines = [load_text(part, i, v) for i, v in enumerate(loads) if v]
+    for i, line in enumerate(lines):
+        c.label(QPointF(area.center().x(), area.top() + 10 + i * (c.text + 4)), line, "force", back=False)
+    c.pen("dim", 0.8)
+    side = x + 34
+    c.p.drawLine(QPointF(side, top), QPointF(side, bottom))
+    c.head(QPointF(side, top), 90, 7)
+    c.head(QPointF(side, bottom), -90, 7)
+    c.label(QPointF(side, (top + bottom) / 2), f"L = {part.length:g}")
+
+
+PAINTERS: dict[str, Callable] = {"plate": paint_plate, "profile": paint_profile}
 
 
 def captions(session) -> list[str]:
@@ -134,6 +247,13 @@ def captions(session) -> list[str]:
     if check and isinstance(check.picture, Shape):
         x = check.sheet.values.get("x_cr")
         out.append(tr("Tvar vyboulení při {x} násobku zadaného zatížení. Velikost výchylky výpočet neurčuje.", x=rf_text(x)))
+    if check and isinstance(check.picture, Mode | Moved | WallWave):
+        kind = {"onset": tr("Tvar vyboulení průřezu."), "column": tr("Tvar vybočení prutu.")}.get(check.key, "")
+        if isinstance(check.picture, Mode):
+            kind += " " + tr("Půlvlna má délku {a:.0f} mm.", a=check.picture.wave)
+        out.append(kind + " " + tr("Velikost výchylky výpočet neurčuje."))
+    if session.part.KIND == "profile":
+        out.append(tr("T těžiště, S střed smyku. Kóty jsou mezi střednicemi stěn."))
     if session.part.KIND == "plate":
         out.append(tr("Okraje: plná čára kloub, šrafa vetknutí, čárkovaná volný."))
     return out

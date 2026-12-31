@@ -82,6 +82,43 @@ lowers the stress by more than 5 %, the stricter of it and the interaction equat
 
 The drawing shows the buckled shape. The calculation does not give its size.
 
+## Profile
+
+A thin-walled member of length L: U, Z, L, T, I, hat, rectangular tube or your own section. Enter the outer dimensions
+from the drawing; the calculation works with the centre lines of the walls and neglects the corner radii. Your own
+section is a table of walls with the coordinates of their ends on the centre lines; it can be pasted from Excel.
+Switching a section from the list to *own* takes over its walls.
+
+| Load | Meaning |
+|---|---|
+| N | axial force at the centroid, compression positive |
+| My | bending about the horizontal axis y, positive compresses the upper fibres |
+| Mz | bending about the vertical axis z, positive compresses the right fibres |
+
+The moments are taken as constant along the whole length, which is on the safe side.
+
+| Check | What it guards |
+|---|---|
+| Section buckling | the first waves on the walls, or distortion, when a flange moves together with its lip |
+| Crippling | the collapse of a short member after its walls have buckled |
+| Column buckling | buckling by bending, twist or both together, lateral buckling |
+| Section strength | yield and strength of the material |
+
+The finite strip method computes the buckling of the whole section. Hinges at the corners, which hand formulas assume,
+would miss distortion in lipped profiles; the sheet shows the weakest wall alone for comparison. L and T sections, whose
+walls start from one point, are computed wall by wall.
+
+Crippling is a weighted average of the allowable stresses of the walls per Niu, Fig. 10.7.10. Against 14 tests from
+NACA TN 3784 it comes out 7 % lower on average. A lip too narrow to support the flange (Fig. 10.7.5) does not count as
+a support. The book has no general method for bending; the program converts the wall width by the stress distribution
+and weights by the compressive force. Against the chart of channels tested in bending it is 7 to 30 % lower.
+
+Column buckling solves bending about both axes and twist together. In open profiles twist often governs and the Euler
+formula alone is unsafe. Up to half of the crippling stress the elastic solution holds, above it the Johnson parabola.
+For a force with a moment the ratios are added and the bending grows with the deflection.
+
+The coefficient c describes the end supports: the effective length is L/√c. A hinge has c = 1.
+
 ## Material, plasticity and cladding
 
 The library holds values from MIL-HDBK-5J with the table number. The handbook is cancelled and superseded by MMPDS; use
@@ -124,7 +161,8 @@ Projects are saved to a `.stab` file, which is readable JSON text.
 
 ## Sources
 
-- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, Ch. 11
+- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, Ch. 10 and 11
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part I*, NACA TN 3781
+- G. Gerard, *Handbook of Structural Stability, Part IV*, NACA TN 3784
 - S. P. Timoshenko, J. M. Gere, *Theory of Elastic Stability*
 - MIL-HDBK-5J, 2003

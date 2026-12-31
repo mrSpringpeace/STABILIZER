@@ -123,3 +123,42 @@ def supported(edges: str) -> bool:
     """Deska bez dost podepřených okrajů by se pohybovala jako celek."""
     held = [e != "F" for e in edges]
     return "C" in edges or (held[0] and held[1]) or (held[2] and held[3]) or (any(held[:2]) and any(held[2:]))
+
+
+@dataclass(frozen=True)
+class Strip:
+    k: float                                   # k největšího tlakového napětí na stěně
+    wave: float                                # délka půlvlny dělená šířkou, inf pro nekonečnou
+    w: np.ndarray                              # průhyb přes šířku na 31 bodech
+
+
+def _strip(r: float, low: float, high: float, edges: str, nu: float) -> tuple[float, np.ndarray]:
+    """Pás s jednou půlvlnou sinus délky r·b; napětí od ``low`` do ``high`` přes šířku, největší tlak 1."""
+    b, y, w = _basis(10, edges[0], edges[1], 16)
+
+    def ib(i: int, j: int, s: np.ndarray | float = 1.0) -> np.ndarray:
+        return (b[i] * w * s) @ b[j].T
+    q = (math.pi / r) ** 2
+    bend = ib(2, 0)
+    stiff = q ** 2 * ib(0, 0) + ib(2, 2) - nu * q * (bend + bend.T) + 2 * (1 - nu) * q * ib(1, 1)
+    value, vector = eigh(q * ib(0, 0, low + (high - low) * y), stiff, subset_by_index=[9, 9])
+    shape = vector[:, 0] @ _values(10, edges[0], edges[1], np.linspace(-1, 1, 31))[0]
+    return (1 / float(value[0]) / math.pi ** 2 if value[0] > 1e-12 else math.inf), shape / shape[np.abs(shape).argmax()]
+
+
+@lru_cache(maxsize=4096)
+def strip(low: float, high: float, edges: str, length: float = math.inf, nu: float = 0.33) -> Strip:
+    """Stěna profilu délky ``length`` šířek: nejnižší k přes všechny celé počty půlvln."""
+    grid = np.geomspace(0.25, 60, 40)
+    found = [_strip(r, low, high, edges, nu)[0] for r in grid]
+    best = int(np.argmin(found))
+    if math.isinf(length):
+        if best == len(grid) - 1:              # volný okraj: nejníž je nekonečná vlna
+            return Strip(_strip(1000.0, low, high, edges, nu)[0], math.inf, _strip(1000.0, low, high, edges, nu)[1])
+        tight = np.geomspace(grid[max(best - 1, 0)], grid[best + 1], 25)
+        r = float(min(tight, key=lambda r: _strip(r, low, high, edges, nu)[0]))
+    else:
+        count = length / grid[best]
+        waves = {max(1, math.floor(count) + d) for d in range(-2, 4)}
+        r = min((length / m for m in waves), key=lambda r: _strip(r, low, high, edges, nu)[0])
+    return Strip(_strip(r, low, high, edges, nu)[0], r, _strip(r, low, high, edges, nu)[1])

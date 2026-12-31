@@ -38,7 +38,8 @@ from .sheet_view import SheetView
 
 EXAMPLE_DIR = Path(__file__).parents[2] / "examples"
 EXAMPLES = {
-    "niu_plates.stab": "Rovné desky podle Niua, kap. 11", "skin_fields.stab": "Pole potahu a stojiny"}
+    "niu_plates.stab": "Rovné desky podle Niua, kap. 11", "skin_fields.stab": "Pole potahu a stojiny",
+    "profiles.stab": "Profily: sloupek U, Z podle Niua, klobouk"}
 THEMES = {"grey": "Šedý", "light": "Světlý", "dark": "Tmavý"}
 
 

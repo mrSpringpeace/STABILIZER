@@ -12,11 +12,13 @@ TRACKS = {ONSET: "Počátek boulení", ULTIMATE: "Konečné porušení"}
 FORMS = {"sheet": "plech a deska", "extrusion": "protlačovaný profil", "bar": "tyč", "forging": "výkovek", "steel": "ocel"}
 ONSETS = {"": "nezvoleno", "ultimate": "početního zatížení", "limit": "provozního zatížení", "percent": "podílu provozního zatížení"}
 EDGES = {"S": "kloub", "C": "vetknutí", "F": "volný"}
+SECTIONS = {"U": "U, i s lemy", "Z": "Z, i s lemy", "L": "L", "T": "T", "I": "I", "H": "klobouk", "O": "obdélníková trubka",
+            "own": "vlastní"}
 GAP = "\u202f"
 
 
 def source_texts() -> list[str]:
-    return [t for group in (STATES, TRACKS, FORMS, ONSETS, EDGES) for t in group.values()]
+    return [t for group in (STATES, TRACKS, FORMS, ONSETS, EDGES, SECTIONS) for t in group.values()]
 
 
 def rf_text(rf: float | None) -> str:

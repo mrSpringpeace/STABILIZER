@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import say, tr
-from ..labels import EDGES, MARKS, ONSETS, rf_text, state_text
+from ..labels import EDGES, MARKS, ONSETS, SECTIONS, rf_text, state_text
 from ..model.material import Material
 from ..model.new import free_name, new_part
 from ..model.project import KINDS, Case, Part
@@ -200,7 +200,115 @@ def plate_sections(form: Form) -> list[Section]:
     return [size, edges]
 
 
-FORMS: dict[str, Callable[[Form], list[Section]]] = {"plate": plate_sections}
+class WallTable(QWidget):
+    """Stěny vlastního průřezu: souřadnice konců ve střednicích a tloušťka. Jde vložit z Excelu."""
+
+    def __init__(self, form: Form):
+        super().__init__()
+        self.form, self._filling = form, False
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["y1", "z1", "y2", "z2", "t"])
+        self.table.verticalHeader().setDefaultSectionSize(24)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setMinimumHeight(170)
+        self.table.itemChanged.connect(self._edited)
+        add, drop, paste = QPushButton(tr("Přidat stěnu")), QPushButton(tr("Smazat stěnu")), QPushButton(tr("Vložit"))
+        paste.setToolTip(tr("Pět sloupců ze schránky: y1, z1, y2, z2, t v mm."))
+        add.clicked.connect(lambda _=False: self._add())
+        drop.clicked.connect(lambda _=False: self._drop())
+        paste.clicked.connect(lambda _=False: self.paste())
+        row = QHBoxLayout()
+        for button in (add, drop, paste):
+            row.addWidget(button)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(self.table)
+        box.addLayout(row)
+
+    def show_walls(self, part: Part) -> None:
+        self._filling = True
+        self.table.setRowCount(len(part.walls))
+        for r, wall in enumerate(part.walls):
+            for c, value in enumerate(wall):
+                item = QTableWidgetItem(number_text(value))
+                item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.table.setItem(r, c, item)
+        self._filling = False
+
+    def _put(self, walls: tuple) -> None:
+        self.form.change(tr("stěny průřezu"), walls=walls)
+
+    def _edited(self, item: QTableWidgetItem) -> None:
+        if self._filling:
+            return
+        walls = [list(w) for w in self.form.target.walls]
+        try:
+            walls[item.row()][item.column()] = number_from(item.text())
+        except ValueError:
+            self.show_walls(self.form.target)        # neplatné číslo se vrátí na poslední platné
+            QMessageBox.warning(self.window(), "STABILIZER", tr("Zadejte číslo."))
+            return
+        self._put(tuple(map(tuple, walls)))
+
+    def _add(self) -> None:
+        walls = self.form.target.walls
+        last = walls[-1] if walls else (0.0, 0.0, 0.0, 0.0, 1.0)
+        self._put((*walls, (last[2], last[3], last[2] + 20.0, last[3], last[4])))
+
+    def _drop(self) -> None:
+        walls, at = self.form.target.walls, self.table.currentRow()
+        if len(walls) > 1:
+            at = at if at >= 0 else len(walls) - 1
+            self._put(walls[:at] + walls[at + 1:])
+
+    def paste(self) -> bool:
+        try:
+            rows = [[number_from(c) for c in line.split("\t")] for line in QApplication.clipboard().text().splitlines() if line.strip()]
+            if not rows or any(len(r) != 5 for r in rows):
+                raise ValueError
+        except ValueError:
+            QMessageBox.warning(self.window(), "STABILIZER", tr("Ve schránce nejsou řádky s pěti čísly: y1, z1, y2, z2, t."))
+            return False
+        self._put(tuple(map(tuple, rows)))
+        return True
+
+
+def _with_shape(part: Part, shape: str) -> Part:
+    """Vlastní průřez začne ze stěn toho, který byl vybraný."""
+    walls = tuple(tuple(round(v, 6) for v in w) for w in part.outline) if shape == "own" and part.shape != "own" else part.walls
+    return replace(part, shape=shape, walls=walls if shape == "own" else ())
+
+
+def profile_sections(form: Form) -> list[Section]:
+    size = Section(tr("Průřez a materiál"))
+    size.add(tr("Tvar"), form.choice(tr("tvar průřezu"), "shape", lambda _x: [(tr(v), k) for k, v in SECTIONS.items()], put=_with_shape))
+    same = tr("Prázdné pole znamená stejně jako předchozí.")
+
+    def row(label: str, what: str, name: str, shapes: str, empty: float | None = None, tip: str = "") -> None:
+        form.shown(size.add(label, form.number(what, name, empty), "mm", tip), lambda x: x.shape in shapes)
+    row(tr("Výška h"), tr("výška"), "h", "UZLTIHO", tip=tr("Vnější rozměr, jak je na výkrese."))
+    row(tr("Šířka b1"), tr("šířka"), "b1", "UZLTIHO", tip=tr("Horní pásnice i s tloušťkou stojiny; u L, T a trubky jediná šířka."))
+    row(tr("Šířka b2"), tr("šířka"), "b2", "UZIH", 0.0, tr("Dolní pásnice i s tloušťkou stojiny, u klobouku každá z obou.") + " " + same)
+    row(tr("Lem c1"), tr("lem"), "c1", "UZH", 0.0, tr("Vnější výška lemu horní pásnice, u klobouku obou. Prázdné pole je bez lemu."))
+    row(tr("Lem c2"), tr("lem"), "c2", "UZ", 0.0, tr("Vnější výška lemu dolní pásnice. Prázdné pole je bez lemu."))
+    row(tr("Tloušťka stojiny tw"), tr("tloušťka"), "tw", "UZLTIHO")
+    row(tr("Tloušťka t1"), tr("tloušťka"), "t1", "UZLTIHO", 0.0, tr("Horní nebo jediná pásnice.") + " " + same)
+    row(tr("Tloušťka t2"), tr("tloušťka"), "t2", "UZIH", 0.0, tr("Dolní pásnice.") + " " + same)
+    table = WallTable(form)
+    form.updates.append(lambda x: table.show_walls(x))
+    form.shown(size.add_wide(table), lambda x: x.shape == "own")
+    form.walls = table
+    size.add(tr("Materiál"), form.material(tr("materiál")))
+    held = Section(tr("Délka a uložení"))
+    held.add(tr("Délka L"), form.number(tr("délka"), "length"), "mm", tr("Mezi podporami, které brání posunu i natočení průřezu."))
+    tip = tr("Vzpěrná délka je L/√c. Kloub má c = 1, vetknutí na obou koncích c = 4. Skutečné vetknutí bývá mnohem měkčí.")
+    held.add(tr("c pro ohyb k ose y"), form.number(tr("uložení"), "cy"), tip=tip)
+    held.add(tr("c pro ohyb k ose z"), form.number(tr("uložení"), "cz"), tip=tip)
+    held.add(tr("c pro zkrut"), form.number(tr("uložení"), "ct"), tip=tip)
+    return [size, held]
+
+
+FORMS: dict[str, Callable[[Form], list[Section]]] = {"plate": plate_sections, "profile": profile_sections}
 
 
 # ── tabulky ─────────────────────────────────────────────────────────────────

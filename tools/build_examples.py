@@ -3,7 +3,7 @@ from pathlib import Path
 
 from stabilizer.io.stabfile import save
 from stabilizer.model.material import Material, find
-from stabilizer.model.project import Case, Plate, Project
+from stabilizer.model.project import Case, Plate, Profile, Project
 
 ROOT = Path(__file__).resolve().parents[1]
 KSI, INCH = 6.894757293168, 25.4
@@ -42,7 +42,24 @@ def fields() -> Project:
               reason="příruba nese tlak i po vyboulení stojiny", cases=(Case("Stav 1", (150.0, 0.0, 0.0, 0.0)),))), "Potah")
 
 
-EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields}
+def profiles() -> Project:
+    bar = Material("7075-T6 (Niu)", "extrusion", "", 0.0, 0.0, 10500 * KSI, 0.33, 78 * KSI, 70 * KSI, 70 * KSI, 41 * KSI, 70 * KSI, 20,
+                   "Niu, p. 445", "")
+    zed = tuple(tuple(round(v * INCH, 4) for v in w) for w in ((-0.83, 1.34, -0.83, 1.8, 0.1), (-0.83, 1.8, 0, 1.8, 0.08),
+                                                              (0, 1.8, 0, 0, 0.1), (0, 0, 1.05, 0, 0.16)))
+    return Project((
+        Profile(name="Sloupek U s lemy", material=find("2024-T3", 1.0), shape="U", h=60.0, b1=40.0, c1=10.0, c2=10.0, tw=1.0, length=600.0,
+                onset="limit", reason="bez viditelných vln v provozu",
+                cases=(Case("Stav 1", (8000.0, 0.0, 0.0)), Case("Stav 2", (4000.0, 60.0, 0.0)))),
+        Profile(name="Str. 445: protlačované Z", material=bar, shape="own", h=50.0, b1=25.0, tw=2.0, walls=zed, length=300.0,
+                onset="ultimate", cases=(Case("tlak", (90000.0, 0.0, 0.0)),)),
+        Profile(name="Klobouková výztuha", material=find("2024-T3", 1.2), shape="H", h=30.0, b1=28.0, b2=16.0, tw=1.2, length=450.0,
+                onset="ultimate", reason="výztuha drží okraj potahu",
+                cases=(Case("Stav 1", (9000.0, 0.0, 0.0)), Case("Stav 2", (5000.0, 40.0, 0.0)))),
+    ), "Profily")
+
+
+EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields, "profiles.stab": profiles}
 
 if __name__ == "__main__":
     (ROOT / "examples").mkdir(exist_ok=True)

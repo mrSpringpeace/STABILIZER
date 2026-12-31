@@ -220,3 +220,32 @@ def test_wheel_does_not_change_a_choice(window):
 def test_new_parts_are_valid():
     for kind in KINDS:
         assert new_part(kind, "a", "b").problems() == []
+
+
+def test_own_section_starts_from_the_chosen_one_and_takes_a_paste(window, monkeypatch):
+    from stabilizer.gui import input_panel
+    told = []
+    monkeypatch.setattr(input_panel.QMessageBox, "warning", lambda *a: told.append(a[2]))
+    window.inputs.parts.add("profile")
+    form = window.inputs.form
+    area = window.session.part.section.area
+    choose(form.fields["shape"], "own")
+    table = form.walls.table
+    assert table.rowCount() == 3 and window.session.part.section.area == pytest.approx(area) and form.fields["h"].isHidden()
+    table.item(0, 4).setText("2,5")
+    assert window.session.part.walls[0][4] == 2.5
+    table.item(0, 4).setText("x")
+    assert told and window.session.part.walls[0][4] == 2.5 and table.item(0, 4).text() == "2.5"
+    QApplication.clipboard().setText("0\t0\t0\t30\t2\n0\t30\t20\t30\t2")
+    assert form.walls.paste() and len(window.session.part.walls) == 2 and window.session.result
+    QApplication.clipboard().setText("0\t0\t0\t30")
+    assert not form.walls.paste() and len(window.session.part.walls) == 2
+    choose(form.fields["shape"], "L")
+    assert window.session.part.walls == () and not form.fields["h"].isHidden()
+
+
+def test_unused_dimensions_are_hidden(window):
+    window.inputs.parts.add("profile")
+    fields = window.inputs.form.fields
+    choose(fields["shape"], "L")
+    assert [n for n in ("h", "b1", "b2", "c1", "c2", "tw", "t1", "t2") if not fields[n].isHidden()] == ["h", "b1", "tw", "t1"]

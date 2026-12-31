@@ -88,6 +88,10 @@ def _plain(data: dict, kind: type, skip: set[str]) -> dict:
         elif str(f.type) == "int":
             if isinstance(value, bool) or not isinstance(value, int):
                 raise ValueError(f.name)
+        elif str(f.type).startswith("tuple"):
+            if any(len(row) != 5 for row in value):
+                raise ValueError(f.name)
+            value = tuple(tuple(_number(v) for v in row) for row in value)
         elif not isinstance(value, {"str": str, "bool": bool}[str(f.type)]):
             raise ValueError(f.name)
         out[f.name] = value

@@ -82,6 +82,42 @@ sníží napětí o víc než 5 %, rozhoduje přísnější z něj a z interakč
 
 Výkres ukazuje tvar vyboulení. Jeho velikost výpočet neurčuje.
 
+## Profil
+
+Tenkostěnný prut délky L: U, Z, L, T, I, klobouk, obdélníková trubka nebo vlastní průřez. Zadávají se vnější rozměry
+z výkresu, výpočet pracuje se střednicemi stěn a zaoblení rohů zanedbává. Vlastní průřez je tabulka stěn se
+souřadnicemi konců ve střednicích; jde ji vložit z Excelu. Průřez z nabídky přepnutím na *vlastní* převezme stěny.
+
+| Zatížení | Význam |
+|---|---|
+| N | osová síla v těžišti, tlak kladně |
+| My | ohyb k vodorovné ose y, kladný tlačí horní vlákna |
+| Mz | ohyb k svislé ose z, kladný tlačí pravá vlákna |
+
+Momenty se berou stálé po celé délce, což je na bezpečné straně.
+
+| Kontrola | Co hlídá |
+|---|---|
+| Boulení průřezu | první vlny na stěnách nebo distorzi, kdy se pásnice vychýlí i s lemem |
+| Crippling | zhroucení krátkého prutu po vyboulení stěn |
+| Vzpěr | vybočení ohybem, zkrutem i obojím najednou, klopení |
+| Pevnost průřezu | kluz a pevnost materiálu |
+
+Boulení celého průřezu počítá metoda konečných pásů. Klouby v rozích, které předpokládají ruční vzorce, by u profilů
+s lemy distorzi neodhalily; list nejslabší samostatnou stěnu ukazuje pro srovnání. U průřezů L a T, jejichž stěny
+vycházejí z jednoho bodu, se počítá po stěnách.
+
+Crippling je vážený průměr únosných napětí stěn podle Niua, obr. 10.7.10. Proti 14 zkouškám z NACA TN 3784 vychází
+průměrně o 7 % níž. Lem, který je na podepření pásnice moc úzký (obr. 10.7.5), se jako podpora nepočítá. Pro ohyb kniha
+obecnou metodu nemá; program přepočte šířku stěny podle průběhu napětí a váží tlakovou silou. Proti grafu zkoušek
+ohýbaných U profilů je to o 7 až 30 % níž.
+
+Vzpěr počítá ohyb k oběma osám a zkrut najednou. U otevřených profilů bývá zkrut rozhodující a samotný Eulerův vzorec
+je nebezpečný. Do poloviny napětí při cripplingu platí pružné řešení, nad ní Johnsonova parabola. U síly s momentem se
+poměry sčítají a ohyb se zvětší o přírůstek průhybu.
+
+Součinitel c vyjadřuje uložení konců: vzpěrná délka je L/√c. Pro kloub je c = 1.
+
 ## Materiál, plasticita a plátování
 
 Knihovna má hodnoty z MIL-HDBK-5J s číslem tabulky. Příručka je zrušená a nahrazená MMPDS, pro průkaz použijte platné
@@ -123,7 +159,8 @@ Zadání se ukládá do souboru `.stab`, což je čitelný text ve formátu JSON
 
 ## Zdroje
 
-- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, kap. 11
+- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, kap. 10 a 11
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part I*, NACA TN 3781
+- G. Gerard, *Handbook of Structural Stability, Part IV*, NACA TN 3784
 - S. P. Timoshenko, J. M. Gere, *Theory of Elastic Stability*
 - MIL-HDBK-5J, 2003
