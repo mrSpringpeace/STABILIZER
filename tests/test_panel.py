@@ -4,8 +4,11 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from scipy.optimize import brentq
 
+from stabilizer.calc import general
 from stabilizer.calc import panel as pn
+from stabilizer.calc.beamcolumn import moments
 from stabilizer.calc.result import BEYOND, OPEN
 from stabilizer.calc.solve import solve_part
 from stabilizer.model.material import Material, find
@@ -26,8 +29,8 @@ ZED = Panel(name="Z", material=find("2024-T3", 1.6), skin=find("2024-T3", 1.6), 
             t=1.6, b=80.0, pitch=16.0, d=4.8, pull=5000.0)
 
 
-def checks(part: Panel, flow: float = 100.0, **rules) -> dict:
-    part = replace(part, cases=(Case("S", (flow,)),))
+def checks(part: Panel, flow: float = 100.0, shear: float = 0.0, air: float = 0.0, **rules) -> dict:
+    part = replace(part, cases=(Case("S", (flow, shear, air)),))
     assert not part.problems(), part.problems()
     return {c.key: c for c in solve_part(Project((part,), **rules), part).cases[0].checks}
 
@@ -71,7 +74,7 @@ def test_short_panels_against_the_test_formula(shape):
                 for t in (1.6, 2.5):
                     part = replace(ZED, shape=shape, material=find(alloy, 1.6), skin=find(alloy, t), t=t, b=wide * t, h=deep * 1.6 + 1.6,
                                    b1=max(0.4 * deep, 9) * 1.6, b2=0.0 if shape == "Z" else 13.0, length=60.0 + 2 * deep)
-                    if not replace(part, cases=(Case("S", (1.0,)),)).problems():
+                    if not replace(part, cases=(Case("S", (1.0, 0.0, 0.0)),)).problems():
                         v = checks(part)["column"].sheet.values
                         ratio.append(pn.working(part, v["F_cc"]).load / v["P_g"])
                         assert v["N_c"] * part.b <= v["P_g"] * (1 + 1e-9)
@@ -151,6 +154,117 @@ def test_clad_skin_carries_less():
 
 
 @pytest.mark.parametrize("kw", [{"t": 0.0}, {"t": 9.0}, {"b": 20.0}, {"pitch": 0.0}, {"d": 0.0}, {"offset": 40.0}, {"c": 9.0},
-                                {"length": 0.0}, {"shape": "own", "walls": ((0.0, 0.0, 0.0, 30.0, 1.6), (0.0, 30.0, 15.0, 30.0, 1.6))}])
+                                {"cm": 0.5}, {"cs": 5.0}, {"length": 0.0},
+                                {"shape": "own", "walls": ((0.0, 0.0, 0.0, 30.0, 1.6), (0.0, 30.0, 15.0, 30.0, 1.6))}])
 def test_impossible_inputs_are_reported(kw):
-    assert replace(ZED, cases=(Case("S", (1.0,)),), **kw).problems()
+    assert replace(ZED, cases=(Case("S", (1.0, 0.0, 0.0)),), **kw).problems()
+
+
+# ── tlak na potah ───────────────────────────────────────────────────────────
+
+def _beam(c: float, mu: float, n: int = 4000) -> tuple[float, float]:
+    """Totéž konečnými diferencemi: E·I = w = L = 1, pružina na koncích podle c."""
+    from scipy.linalg import solve_banded
+    x, h = np.linspace(0, 1, n + 1), 1 / n
+    limit = math.pi * math.sqrt(c) / 2
+    spring = -2 * limit / math.tan(limit)
+
+    def shape(q: float, end: float) -> np.ndarray:
+        band = np.zeros((3, n - 1))
+        band[0, 1:] = band[2, :-1] = 1 / h ** 2
+        band[1] = -2 / h ** 2 + mu
+        out = np.zeros(n + 1)
+        out[1:-1] = solve_banded((1, 1), band, -(q * x * (1 - x) / 2 - end)[1:-1])
+        return out
+    load, turn = shape(1, 0), shape(0, 1)
+    slope = [(-3 * s[0] + 4 * s[1] - s[2]) / 2 / h for s in (load, turn)]
+    end = spring * slope[0] / (1 - spring * slope[1])
+    return 0.125 - end + mu * (load + end * turn)[n // 2], end
+
+
+@pytest.mark.parametrize("c, mu", [(1.5, 5), (2, 9.63), (3.5, 0.5), (3.5, 24)])
+def test_beam_column_against_finite_differences(c, mu):
+    assert moments(c, mu) == pytest.approx(_beam(c, mu), rel=1e-4)
+
+
+def test_beam_column_known_cases():
+    assert moments(1, 0) == pytest.approx((1 / 8, 0)) and moments(4, 0) == pytest.approx((1 / 24, 1 / 12))
+    assert moments(2, 9.63)[0] == pytest.approx(0.149, rel=0.01)              # Niu, str. 639 a 640
+    assert moments(3.5, 9.1)[1] == pytest.approx(0.1, rel=0.02)
+    assert math.isinf(moments(2, 2 * math.pi ** 2)[0])
+
+
+NIU_AIR = 50 / 5.08 * KSI                                                     # w = 50 lb/in na výztuhu, v kPa
+
+
+def test_niu_panel_with_pressure():
+    carried = brentq(lambda flow: checks(JAY, flow, air=NIU_AIR)["bending"].rf - 1, 500, 1900)
+    assert carried / FLOW == pytest.approx(9434, rel=0.03)                    # str. 640
+    v = checks(JAY, carried, air=NIU_AIR)["bending"].sheet.values
+    assert v["x_a"] < v["x_b"]                                                # rozhoduje potah uprostřed jako v knize
+    assert v["s_a"] == pytest.approx(v["F_p"], rel=1e-6) and v["s_b"] == pytest.approx(v["F_v"], rel=1e-6)
+
+
+def test_pressure_side_and_vanishing_pressure():
+    part = replace(ZED, length=400.0)
+    out, suck = checks(part, 100.0, air=20.0)["bending"], checks(part, 100.0, air=-20.0)["bending"]
+    assert out.rf != pytest.approx(suck.rf, rel=1e-3)
+    none = checks(part, 100.0, air=1e-6)
+    assert none["bending"].rf <= none["column"].rf * 1.01
+    assert none["onset"].sheet.values["x_cr"] == pytest.approx(checks(part, 100.0)["onset"].sheet.values["x_cr"], rel=0.01)
+    found = [checks(part, 100.0, air=p)["bending"].rf for p in (1.0, 10.0, 30.0)]
+    assert found[0] > found[1] > found[2]
+
+
+@pytest.mark.parametrize("flow", [0.0, 1e-3, -1e-3])
+def test_pressure_alone_is_continuous(flow):
+    base = checks(replace(ZED, length=400.0), 0.0, air=30.0)
+    now = checks(replace(ZED, length=400.0), flow, air=30.0)
+    assert now["bending"].rf == pytest.approx(base["bending"].rf, rel=1e-3) and "column" not in base
+
+
+def test_suction_pulls_the_rivets():
+    assert checks(ZED, air=-60.0)["wrinkling"].sheet.values["Q"] == pytest.approx(0.06 * 80 * 16)
+    weak = replace(ZED, pull=300.0)
+    assert checks(weak, air=-60.0)["wrinkling"].rf < checks(weak, air=60.0)["wrinkling"].rf
+
+
+# ── smyk ────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("theta, wanted", [(1, 13.17), (2, 10.8), (3, 9.95), (5, 9.25), (10, 8.7), (20, 8.4), (40, 8.25), (1e4, 8.125)])
+def test_wide_orthotropic_plate_in_shear(theta, wanted):
+    assert general.buckling(1, 1, 1 / theta, 1, 0, 1) / 4 == pytest.approx(wanted, rel=0.004)      # Timoshenko, Gere
+
+
+@pytest.mark.parametrize("d", [1, 0.1, 0.01, 0.001])
+def test_parabola_is_on_the_safe_side(d):
+    push, shear = general.buckling(1, d, d, 1, 1, 0), general.buckling(1, d, d, 1, 0, 1)
+    assert push == pytest.approx(math.pi ** 2, rel=1e-3)                      # široký prut
+    for share in (0.1, 0.3, 1, 3, 10):
+        x = general.buckling(1, d, d, 1, push, share * shear)
+        assert x + (x * share) ** 2 > 1
+
+
+def test_shear_with_compression():
+    part = replace(ZED, b=60.0, length=300.0, skin=find("2024-T3", 2.0), t=2.0)
+    alone, both = checks(part, 0.0, 40.0), checks(part, 100.0, 40.0)
+    assert list(alone) == ["onset", "shear", "strength"] and "shear" not in checks(part)
+    assert both["shear"].rf < alone["shear"].rf and both["shear"].rf < both["column"].rf
+    assert checks(part, 100.0, -40.0)["shear"].rf == both["shear"].rf
+    v = checks(part, 100.0, 40.0, 20.0)["onset"].sheet.values
+    assert v["x_i"] == pytest.approx(v["x_cr"], rel=1e-6)
+    assert both["onset"].sheet.values["x_cr"] > v["x_cr"]
+
+
+def test_general_buckling_of_a_shallow_panel():
+    part = replace(ZED, h=8.0, b1=9.0, length=600.0, b=40.0)
+    v = checks(part, 0.0, 5.0)["shear"].sheet.values
+    d1, d2 = part.material.e * v["I"] / part.b, part.skin.e * part.t ** 3 / 12 / (1 - part.skin.nu ** 2)
+    assert v["N_g"] == pytest.approx(general.buckling(d1, d2, d2, 600.0, 0, 1), rel=1e-6)
+    assert v["N_g"] < v["F_s"] * part.t and v["R_s"] == pytest.approx(5 / v["N_g"])
+
+
+def test_shear_after_skin_buckling_is_not_judged():
+    part = replace(ZED, t=1.0, b=150.0, skin=find("2024-T3", 1.0))
+    found = checks(part, 60.0, 10.0)["shear"]
+    assert found.state == BEYOND and found.rf is None

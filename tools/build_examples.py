@@ -82,14 +82,15 @@ def panels() -> Project:
               walls=tuple(tuple(round(v * INCH, 4) for v in w) for w in stringer), length=30 * INCH, t=0.155 * INCH, b=5.08 * INCH, c=1.5,
               rivets="countersunk", pitch=round(0.94 * INCH, 3), d=round(0.1875 * INCH, 4), offset=round(0.57 * INCH, 3), pull=5836.0,
               onset="ultimate", reason="kniha počátek boulení potahu nepředepisuje",
-              cases=(Case("N = 10 000 lb/in", (round(10 * FLOW, 3),)),)),
+              cases=(Case("N = 10 000 lb/in", (round(10 * FLOW, 3), 0.0, 0.0)),
+                     Case("N = 9 000 lb/in, w = 50 lb/in", (round(9 * FLOW, 3), 0.0, round(50 / 5.08 * KSI, 2))))),
         Panel(name="Panel křídla, výztuha Z", material=find("7075-T6", 1.6), skin=find("2024-T3", 1.6), shape="Z", h=32.0, b1=16.0, b2=18.0,
               tw=1.6, length=350.0, t=1.6, b=90.0, pitch=20.0, d=4.0, pull=2000.0, onset="limit",
               reason="potah se v provozu smí vlnit až nad provozním zatížením",
-              cases=(Case("Stav 1", (300.0,)), Case("Stav 2", (-250.0,)))),
+              cases=(Case("Stav 1", (200.0, 20.0, -20.0)), Case("Stav 2", (-250.0, 25.0, 30.0)))),
         Panel(name="Panel trupu, klobouk", material=find("2024-T3", 1.0), skin=find("2024-T3", 1.0), shape="H", h=25.0, b1=20.0, b2=14.0,
               tw=1.0, length=500.0, t=1.0, b=130.0, pitch=18.0, d=4.0, pull=1500.0, onset="percent", percent=40.0,
-              reason="potah smí po vyboulení nést dál", cases=(Case("Stav 1", (170.0,)),)),
+              reason="potah smí po vyboulení nést dál", cases=(Case("Stav 1", (170.0, 0.0, 0.0)), Case("Stav 2", (30.0, 12.0, -40.0)))),
     ), "Panely")
 
 

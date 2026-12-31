@@ -160,7 +160,8 @@ s malým zaoblením bývá ve skutečnosti ještě vyšší.
 
 ## Vyztužený panel
 
-Potah s rovnoběžnými výztuhami v tlaku podél výztuh. Zatížení Nx je na jednotku šířky panelu. Výztuha stojí patou na
+Potah s rovnoběžnými výztuhami v tlaku podél výztuh, ve smyku a s tlakem vzduchu na potah. Zatížení Nx je na jednotku
+šířky panelu, Nxy je smykový tok v potahu a p tlak na jeho vnější stranu; sání má záporné znaménko. Výztuha stojí patou na
 potahu; pata je vždy dole, průřez T se proto otočí pásnicí k potahu. U vlastního průřezu jsou patou nejnižší vodorovné
 stěny.
 
@@ -171,6 +172,8 @@ stěny.
 | Vzpěr panelu | zhroucení výztuhy s potahem, který po vyboulení ještě nese | Niu, kap. 14; NACA TN 3785 |
 | Boulení mezi nýty | plech mezi dvěma nýty jedné řady | Niu, kap. 14.3 |
 | Zvlnění potahu | potah se zvlní i s patou výztuhy a táhne za nýty | NACA TN 3785 |
+| Ohyb tlakem na potah | tlak nebo tah v potahu a na konci výztuhy, uprostřed a nad žebrem | Niu, kap. 14.4 |
+| Smyk panelu | společný tlak a smyk, i vyboulení celého panelu mezi žebry | Niu, kap. 11.5; vlastní číslo |
 
 Po vyboulení nese potah jen u řad nýtů. Nosná šířka závisí na napětí a napětí na nosné šířce, program obojí řeší
 společně a nosný potah ve výkresu zvýrazní.
@@ -186,8 +189,16 @@ aby bylo vidět, kolik to dělá.
 Zvlnění potahu potřebuje únosnost jednoho nýtu v tahu. Dokud ji nezadáte, zůstane kontrola neposouzená a program
 napíše, kolik nýt musí unést.
 
-Smyk v panelu, příčné zatížení tlakem vzduchu ani excentricitu zatížení výpočet nezahrnuje. V tahu kontroluje jen plný
-průřez bez děr pro nýty.
+Tlak na potah ohýbá výztuhu s potahem mezi žebry a osová síla ohyb zvětšuje, takže rezerva neklesá úměrně zatížení. RF
+je násobek, kterým se zvětší všechna zatížení najednou, tedy i tlak vzduchu. Uložení pro tento ohyb se zadává zvlášť: Niu
+doporučuje cm = 2 pro moment uprostřed a cs = 3,5 pro moment nad žebrem. Kladný tlak uprostřed stlačuje potah a nad žebrem
+volný konec výztuhy, sání naopak.
+
+Smyk program posoudí, dokud se potah nevyboulí. Vyboulí-li se dřív než při početním zatížení, přenáší smyk diagonální tah.
+Ten program u panelu nepočítá a kontrola zůstane mimo platnost metody, i kdyby byl smyk malý. Pomůže silnější potah nebo
+menší rozteč výztuh.
+
+Výpočet nezahrnuje místní ohyb potahu tlakem mezi výztuhami, excentricitu osové síly ani díry pro nýty v taženém průřezu.
 
 ## Materiál, plasticita a plátování
 

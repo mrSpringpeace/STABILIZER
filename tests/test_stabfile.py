@@ -68,3 +68,12 @@ def test_files_from_older_versions_open():
     data["version"] = 2
     with pytest.raises(FileError):
         from_data(data)
+
+
+def test_panels_from_version_2_had_only_compression():
+    data = json.loads(to_text(Project((new_part("panel", "A", "S"),))))
+    data["version"], part = 2, data["parts"][0]
+    del part["cm"], part["cs"]
+    part["cases"][0]["loads"] = [50.0]
+    found = from_data(data).parts[0]
+    assert found.cases[0].loads == (50.0, 0.0, 0.0) and (found.cm, found.cs) == (2.0, 3.5)

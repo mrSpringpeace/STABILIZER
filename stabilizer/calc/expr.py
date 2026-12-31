@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 from functools import cache
 from html import escape
 
-GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "eps": "ε", "eta": "η", "lam": "λ", "nu": "ν", "pi": "π",
+GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "eps": "ε", "eta": "η", "lam": "λ", "mu": "μ", "nu": "ν", "pi": "π",
          "rho": "ρ", "sigma": "σ", "tau": "τ", "phi": "φ", "psi": "ψ", "kappa": "κ", "omega": "ω"}
 FUNCTIONS = {"sqrt": math.sqrt, "min": min, "max": max, "abs": abs, "exp": math.exp}
 _RAISED = str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")

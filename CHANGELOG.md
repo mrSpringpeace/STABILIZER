@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Stiffened panels with air pressure on the skin: bending between ribs magnified by the axial load, rivet pull from suction
+- Stiffened panels with shear: combined buckling of the skin, buckling of the whole panel between ribs, combined strength
+  as long as the skin does not buckle
+
 ## 0.5.0
 
 - Stiffened panels in compression: skin and stringer buckling, column strength with effective skin, inter-rivet buckling

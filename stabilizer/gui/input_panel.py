@@ -353,6 +353,10 @@ def panel_sections(form: Form) -> list[Section]:
     skin.add(tr("Délka L"), form.number(tr("délka"), "length"), "mm", tr("Mezi žebry nebo přepážkami, které panel podpírají."))
     skin.add(tr("Uložení c"), form.number(tr("uložení"), "c"),
              tip=tr("Vzpěrná délka je L/√c. Kloub má c = 1. Pro běžný panel křídla přes žebra uvádí Niu c = 1,5."))
+    skin.add(tr("Uložení cm"), form.number(tr("uložení uprostřed"), "cm"),
+             tip=tr("Pro moment od tlaku na potah uprostřed mezi žebry. 1 je kloub, 4 vetknutí, Niu doporučuje 2."))
+    skin.add(tr("Uložení cs"), form.number(tr("uložení nad žebrem"), "cs"),
+             tip=tr("Pro moment od tlaku na potah nad žebrem. 1 je kloub, 4 vetknutí, Niu doporučuje 3,5."))
     stringer = shape_section(form, tr("Výztuha"), Panel.ALLOWED)
     rivets = Section(tr("Nýty"))
     rivets.add(tr("Hlava"), form.choice(tr("nýty"), "rivets", lambda _x: [(tr(v), k) for k, v in RIVETS.items() if k]))

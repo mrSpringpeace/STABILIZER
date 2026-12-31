@@ -239,7 +239,8 @@ def paint_profile(p: QPainter, area: QRectF, session, colors: dict, text: int) -
 def _paint_member(c: Canvas, area: QRectF, part: Shaped, picture: object, loads: tuple[float, ...]) -> None:
     """Prut z boku: podpory, délka, zatížení a při vybočení prutu i jeho tvar."""
     n = loads[0]
-    x, top, bottom = area.center().x() - 12, area.top() + 78, area.bottom() - 46
+    lines = [load_text(part, i, v) for i, v in enumerate(loads) if v]
+    x, top, bottom = area.center().x() - 12, area.top() + 78 + max(0, len(lines) - 2) * (c.text + 4), area.bottom() - 46
     c.pen("part", 7)
     c.p.drawLine(QPointF(x, top), QPointF(x, bottom))
     if isinstance(picture, Moved | Mode):
@@ -256,7 +257,6 @@ def _paint_member(c: Canvas, area: QRectF, part: Shaped, picture: object, loads:
         for y, out in ((top, -1), (bottom, 1)):
             near, far = QPointF(x, y + 6 * out), QPointF(x, y + 28 * out)
             c.arrow(*((far, near) if n > 0 else (near, far)), 8)
-    lines = [load_text(part, i, v) for i, v in enumerate(loads) if v]
     for i, line in enumerate(lines):
         c.label(QPointF(area.center().x(), area.top() + 10 + i * (c.text + 4)), line, "force", back=False)
     c.pen("dim", 0.8)
@@ -381,10 +381,17 @@ def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
         for row in part.rows:
             foot = float(low[1]) + s.walls[row.wall][2] / 2
             near.line(row.y, skin - part.t / 2 - 1.5 / k, row.y, foot + 3 / k)
+    air = part.cases[session.case].loads[2]
+    if air:                                                   # tlak na vnější stranu potahu, ta je ve výkresu dole
+        c.pen("force", 1.3)
+        for g in np.linspace(0.04, 0.96, 9):
+            near = c.at(-reach + g * (part.b + 2 * reach), skin) + QPointF(0, 5)
+            far = near + QPointF(0, 20)
+            c.arrow(*((far, near) if air > 0 else (near, far)), 6)
     c.dimension((rows[0], skin), (rows[0] + part.b, skin), 44, f"b = {part.b:g}")
     c.dimension((-reach, float(low[1])), (-reach, float(high[1])), -26, f"{high[1] - low[1]:.4g}")
     p.setFont(font(text))
-    c.label(c.at(part.b + reach, skin) + QPointF(-6, 14), f"t = {part.t:g}", back=False)
+    c.label(c.at(part.b + reach, skin) + QPointF(-6, 40 if air else 14), f"t = {part.t:g}", back=False)
     _paint_member(c, QRectF(room.right(), area.top(), side, area.height()), part, picture, part.cases[session.case].loads)
 
 
@@ -409,6 +416,8 @@ def captions(session) -> list[str]:
     if session.part.KIND == "panel":
         out.append(tr("Pohled podél výztuh na dvě sousední.") + (" " + tr("Zvýrazněný potah nese i po vyboulení.")
                                                                if check and check.key == "column" and "w_1" in check.sheet.values else ""))
+        if session.part.cases[session.case].loads[2]:
+            out.append(tr("Šipky pod potahem jsou tlak vzduchu na jeho vnější stranu."))
     if session.part.KIND == "profile":
         out.append(tr("T těžiště, S střed smyku. Kóty jsou mezi střednicemi stěn."))
     if session.part.KIND == "web" and (session.part.row or session.part.formed):

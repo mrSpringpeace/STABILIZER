@@ -164,7 +164,8 @@ a fatigue check; at corners with a small radius the real peak is even higher.
 
 ## Stiffened panel
 
-Skin with parallel stringers in compression along the stringers. The load Nx is per unit width of the panel. The stringer
+Skin with parallel stringers in compression along the stringers, in shear and with air pressure on the skin. The load Nx
+is per unit width of the panel, Nxy is the shear flow in the skin and p the pressure on its outer side; suction is negative. The stringer
 stands on the skin with its foot; the foot is always at the bottom, so a T section is turned with its flange to the
 skin. In your own section the lowest horizontal walls are the foot.
 
@@ -175,6 +176,8 @@ skin. In your own section the lowest horizontal walls are the foot.
 | Panel column strength | collapse of the stringer with the skin that still carries load after buckling | Niu, Ch. 14; NACA TN 3785 |
 | Inter-rivet buckling | the sheet between two rivets of one row | Niu, Ch. 14.3 |
 | Skin wrinkling | the skin wrinkles together with the stringer foot and pulls on the rivets | NACA TN 3785 |
+| Bending by pressure on the skin | compression or tension in the skin and at the stringer end, at midspan and over the rib | Niu, Ch. 14.4 |
+| Panel shear | combined compression and shear, also buckling of the whole panel between ribs | Niu, Ch. 11.5; eigenvalue |
 
 After buckling the skin carries load only near the rivet rows. The effective width depends on the stress and the stress on
 the effective width; the program solves both together and highlights the effective skin in the drawing.
@@ -190,8 +193,17 @@ can see how much it matters.
 Skin wrinkling needs the tensile strength of one rivet. Until you enter it, the check stays not assessed and the program
 says how much the rivet must carry.
 
-Shear in the panel, lateral air pressure and load eccentricity are not included. In tension only the full section without
-rivet holes is checked.
+Pressure on the skin bends the stringer with the skin between ribs and the axial load magnifies the bending, so the reserve
+does not fall in proportion to the load. RF is the multiplier of all loads at once, including the air pressure. The fixity
+for this bending is entered separately: Niu recommends cm = 2 for the moment at midspan and cs = 3.5 over the rib. Positive
+pressure compresses the skin at midspan and the free end of the stringer over the rib; suction does the opposite.
+
+Shear is checked as long as the skin does not buckle. If it buckles before the ultimate load, the shear is carried by
+diagonal tension. The program does not calculate that for panels and the check stays outside the method, even for a small
+shear. A thicker skin or a smaller stringer spacing helps.
+
+Local bending of the skin between stringers by the pressure, eccentricity of the axial load and rivet holes in a section in
+tension are not included.
 
 ## Material, plasticity and cladding
 

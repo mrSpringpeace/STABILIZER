@@ -9,8 +9,10 @@ from pathlib import Path
 from ..model.material import material_from
 from ..model.project import KINDS, ONSETS, Case, Part, Project
 
-FORMAT, VERSION = "stabilizer", 2
-ADDED = {2: {"plate": {"radius": 0.0, "rivets": "", "pitch": 0.0}}}   # co přibylo ve které verzi souboru a co to znamenalo dřív
+FORMAT, VERSION = "stabilizer", 3
+ADDED = {2: {"plate": {"radius": 0.0, "rivets": "", "pitch": 0.0}},   # co přibylo ve které verzi souboru a co to znamenalo dřív
+         3: {"panel": {"cm": 2.0, "cs": 3.5}}}
+LOADED = {3: {"panel": 2}}                                            # kolik složek zatížení přibylo na konci, dřív byly nulové
 
 
 class FileError(ValueError):
@@ -65,6 +67,8 @@ def _upgraded(data: dict, version: int) -> dict:
     for added, kinds in ADDED.items():
         if version < added:
             data = {**kinds.get(data["kind"], {}), **data}
+            more = LOADED.get(added, {}).get(data["kind"], 0)
+            data["cases"] = [{**c, "loads": [*c["loads"], *[0.0] * more]} for c in data["cases"]]
     return data
 
 

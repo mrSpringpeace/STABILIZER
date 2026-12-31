@@ -248,6 +248,8 @@ class Panel(Shaped):
     t: float                                   # potah
     b: float                                   # rozteč výztuh
     c: float = 1.0                             # uložení konců pro ohyb kolmo k potahu, L' = L/√c
+    cm: float = 2.0                            # uložení pro moment od tlaku na potah uprostřed a nad žebry
+    cs: float = 3.5
     rivets: str = "universal"
     pitch: float
     d: float                                   # průměr nýtu
@@ -256,7 +258,9 @@ class Panel(Shaped):
 
     KIND = "panel"
     TITLE = N_("Vyztužený panel")
-    LOADS = (Load("n", "Nx", N_("Tlak na jednotku šířky panelu, podél výztuh, tah záporně")),)
+    LOADS = (Load("n", "Nx", N_("Tlak na jednotku šířky panelu, podél výztuh, tah záporně")),
+             Load("s", "Nxy", N_("Smykový tok v potahu")),
+             Load("p", "p", N_("Tlak vzduchu na vnější stranu potahu, sání záporně"), "kPa"))
     ALLOWED = tuple(s for s in SHAPES if s != "O")
 
     @property
@@ -295,6 +299,8 @@ class Panel(Shaped):
         found += [note for note in ill_fitting(self.skin, self.t) if note not in found]
         if not 0.25 <= self.c <= 4:
             found.append(N_("Součinitel uložení c musí být mezi 0,25 a 4."))
+        if not all(1 <= c <= 4 for c in (self.cm, self.cs)):
+            found.append(N_("Uložení pro ohyb tlakem na potah musí být mezi 1 (kloub) a 4 (vetknutí)."))
         if min(self.pitch, self.d) <= 0 or min(self.offset, self.pull) < 0:
             found.append(N_("Zadejte rozteč a průměr nýtů."))
         if bad := self.misshapen():

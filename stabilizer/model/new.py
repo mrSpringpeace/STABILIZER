@@ -16,8 +16,8 @@ def new_part(kind: str, name: str, case_name: str) -> Part:
     if kind == "web":
         return Web(name=name, material=find("2024-T3", 1.0), cases=(Case(case_name, (20.0,)),), h=100.0, t=1.0, b=110.0, d=50.0)
     if kind == "panel":
-        return Panel(name=name, material=find("2024-T3", 1.2), skin=find("2024-T3", 1.0), cases=(Case(case_name, (50.0,)),), shape="Z",
-                     h=30.0, b1=16.0, tw=1.2, length=400.0, t=1.0, b=100.0, pitch=20.0, d=4.0)
+        return Panel(name=name, material=find("2024-T3", 1.2), skin=find("2024-T3", 1.0), cases=(Case(case_name, (50.0, 0.0, 0.0)),),
+                     shape="Z", h=30.0, b1=16.0, tw=1.2, length=400.0, t=1.0, b=100.0, pitch=20.0, d=4.0)
     raise KeyError(kind)
 
 

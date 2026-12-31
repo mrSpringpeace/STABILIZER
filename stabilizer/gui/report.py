@@ -114,6 +114,7 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
     if part.KIND == "panel":
         rows += [(tr("Potah t, rozteč výztuh b [mm]"), f"{part.t:g}, {part.b:g}"),
                  (tr("Uložení konců c"), f"{part.c:g}"),
+                 (tr("Uložení pro ohyb tlakem: uprostřed / nad žebrem"), f"{part.cm:g} / {part.cs:g}"),
                  (tr("Nýty: hlava, rozteč × průměr [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g} × {part.d:g}")]
         if part.offset:
             rows.append((tr("Řada nýtů od stojiny [mm]"), f"{part.offset:g}"))
