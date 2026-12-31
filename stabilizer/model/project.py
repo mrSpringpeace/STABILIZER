@@ -340,6 +340,11 @@ class Panel(Stiffened):
         return found
 
 
+# konec stojiny; prázdný klíč znamená, že uživatel ještě nerozhodl
+ENDS = {"": N_("nerozhodnuto"), "inner": N_("tento díl na konci není"), "post": N_("jedna krajní výztuha"),
+        "bay": N_("krajní pole, které se nevyboulí")}
+
+
 @dataclass(frozen=True, kw_only=True)
 class Girder(Stiffened):
     """Stojina nosníku mezi pásnicemi se svislými výztuhami. ``skin`` je plech stojiny, ``length`` délka výztuhy mezi nýty v pásnicích."""
@@ -354,10 +359,23 @@ class Girder(Stiffened):
     cut: float = 0.0                           # únosnost jednoho nýtu výztuhy ve střihu [N], 0 = neznámá
     seam: float = 0.0                          # únosnost nýtů stojiny v pásnici [N/mm]
     joint: float = 0.0                         # únosnost nýtů na konci výztuhy [N]
+    chord: Material                            # materiál pásnic
+    crush: float = 0.0                         # napětí při cripplingu pásnice [MPa], 0 = neznámé
+    modulus: float = 0.0                       # průřezový modul slabší pásnice pro ohyb v rovině stojiny [mm³]
+    end: str = ""                              # konec stojiny, klíč z ENDS
+    bay: float = 0.0                           # šířka krajního pole
+    bay_t: float = 0.0                         # tloušťka krajního pole i se zesílením
+    bay_h: float = 0.0                         # největší výška pole mezi vodorovnými výztuhami, 0 = jako clear
+    post: float = 0.0                          # krajní výztuha: plocha [mm²]
+    post_out: float = 0.0                      # moment setrvačnosti pro vybočení ze stojiny [mm⁴]
+    post_in: float = 0.0                       # moment setrvačnosti v rovině stojiny [mm⁴]
+    post_w: float = 0.0                        # průřezový modul v rovině stojiny [mm³]
+    post_crush: float = 0.0                    # napětí při cripplingu [MPa]
 
     KIND = "girder"
     TITLE = N_("Stojina s výztuhami")
-    LOADS = (Load("s", "q", N_("Smykový tok ve stojině")),)
+    LOADS = (Load("s", "q", N_("Smykový tok ve stojině")),
+             Load("m", "M", N_("Ohybový moment nosníku v posuzovaném místě"), "N·m"))
     ALLOWED = ("L", "Z", "U", "T", "I", "own")
 
     @property
@@ -379,6 +397,17 @@ class Girder(Stiffened):
             found.append(N_("Světlá výška nesmí být větší než výška stojiny ani než délka výztuhy."))
         if min(self.gauge, self.cut, self.seam, self.joint) < 0:
             found.append(N_("Únosnosti nýtů a rozměry nesmí být záporné."))
+        if min(self.crush, self.modulus, self.bay, self.bay_t, self.bay_h, self.post, self.post_out, self.post_in, self.post_w,
+               self.post_crush) < 0:
+            found.append(N_("Údaje pásnic a konce stojiny nesmí být záporné."))
+        if self.bay_h > self.clear + EPS:
+            found.append(N_("Výška pole mezi vodorovnými výztuhami nesmí být větší než výška pole stojiny."))
+        if self.crush:
+            found += ill_fitting(self.chord, self.tf)
+        for value, m in ((self.crush, self.chord), (self.post_crush, self.material)):
+            if value > m.fcy + EPS:
+                found.append(N_("Napětí při cripplingu {v:g} MPa je vyšší než mez kluzu materiálu {m}, {f:g} MPa.", v=value,
+                                m=m.name, f=m.fcy))
         return found
 
 

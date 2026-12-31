@@ -1,6 +1,6 @@
 {
  "format": "stabilizer",
- "version": 4,
+ "version": 5,
  "parts": [
   {
    "kind": "girder",
@@ -26,7 +26,8 @@
     {
      "name": "V = 30 000 lb",
      "loads": [
-      434.84
+      434.84,
+      63272.0
      ]
     }
    ],
@@ -77,7 +78,35 @@
    "twin": false,
    "cut": 0.0,
    "seam": 520.0,
-   "joint": 9000.0
+   "joint": 9000.0,
+   "chord": {
+    "name": "7075-T6 (Niu, pásnice)",
+    "form": "extrusion",
+    "clad": "",
+    "low": 0.0,
+    "high": 0.0,
+    "e": 73773.90303689761,
+    "nu": 0.33,
+    "ftu": 565.370098039776,
+    "fty": 510.212039694432,
+    "fcy": 510.212039694432,
+    "fsu": 303.369320899392,
+    "core": 510.212039694432,
+    "n": 20,
+    "source": "Niu, p. 499",
+    "n_source": ""
+   },
+   "crush": 433.7,
+   "modulus": 6130.0,
+   "end": "bay",
+   "bay": 76.19999999999999,
+   "bay_t": 2.159,
+   "bay_h": 144.78,
+   "post": 151.2,
+   "post_out": 8931.0,
+   "post_in": 0.0,
+   "post_w": 0.0,
+   "post_crush": 300.0
   },
   {
    "kind": "girder",
@@ -103,7 +132,8 @@
     {
      "name": "zatížení při zkoušce",
      "loads": [
-      521.75
+      521.75,
+      0.0
      ]
     }
    ],
@@ -154,7 +184,35 @@
    "twin": true,
    "cut": 0.0,
    "seam": 800.0,
-   "joint": 5000.0
+   "joint": 5000.0,
+   "chord": {
+    "name": "2024-T3511",
+    "form": "extrusion",
+    "clad": "",
+    "low": 6.35,
+    "high": 12.67,
+    "e": 74463.0,
+    "nu": 0.33,
+    "ftu": 386.1,
+    "fty": 262.0,
+    "fcy": 255.1,
+    "fsu": 213.7,
+    "core": 255.1,
+    "n": 16.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(j1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(n)"
+   },
+   "crush": 0.0,
+   "modulus": 0.0,
+   "end": "inner",
+   "bay": 0.0,
+   "bay_t": 0.0,
+   "bay_h": 0.0,
+   "post": 0.0,
+   "post_out": 0.0,
+   "post_in": 0.0,
+   "post_w": 0.0,
+   "post_crush": 0.0
   },
   {
    "kind": "girder",
@@ -180,13 +238,15 @@
     {
      "name": "Stav 1",
      "loads": [
-      55.0
+      55.0,
+      6500.0
      ]
     },
     {
      "name": "Stav 2",
      "loads": [
-      -35.0
+      -35.0,
+      -4000.0
      ]
     }
    ],
@@ -237,7 +297,35 @@
    "twin": true,
    "cut": 0.0,
    "seam": 130.0,
-   "joint": 6000.0
+   "joint": 6000.0,
+   "chord": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "crush": 235.0,
+   "modulus": 850.0,
+   "end": "bay",
+   "bay": 50.0,
+   "bay_t": 1.0,
+   "bay_h": 0.0,
+   "post": 120.0,
+   "post_out": 9000.0,
+   "post_in": 0.0,
+   "post_w": 0.0,
+   "post_crush": 220.0
   }
  ],
  "title": "Stojiny s výztuhami",

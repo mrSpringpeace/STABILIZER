@@ -16,7 +16,8 @@ def new_part(kind: str, name: str, case_name: str) -> Part:
     if kind == "web":
         return Web(name=name, material=find("2024-T3", 1.0), cases=(Case(case_name, (20.0,)),), h=100.0, t=1.0, b=110.0, d=50.0)
     if kind == "girder":
-        return Girder(name=name, material=find("2024-T3", 1.6), skin=find("2024-T3", 1.0), cases=(Case(case_name, (50.0,)),), shape="L",
+        return Girder(name=name, material=find("2024-T3", 1.6), skin=find("2024-T3", 1.0), chord=find("2024-T3", 2.5),
+                      cases=(Case(case_name, (50.0, 0.0)),), shape="L",
                       h=20.0, b1=16.0, tw=1.6, t=1.0, b=130.0, depth=200.0, length=186.0, clear=160.0, cap=250.0, stiff=25000.0, tf=2.5,
                       pitch=18.0)
     if kind == "panel":

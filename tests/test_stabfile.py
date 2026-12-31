@@ -77,3 +77,16 @@ def test_panels_from_version_2_had_only_compression():
     part["cases"][0]["loads"] = [50.0]
     found = from_data(data).parts[0]
     assert found.cases[0].loads == (50.0, 0.0, 0.0) and (found.cm, found.cs) == (2.0, 3.5)
+
+
+def test_girder_from_version_four_opens_with_open_questions():
+    """Verze 0.7 neznala moment, materiál pásnic ani konec stojiny. Nic z toho se nesmí tiše vydávat za posouzené."""
+    data = json.loads(to_text(Project((new_part("girder", "A", "S"),))))
+    data["version"] = 4
+    part = data["parts"][0]
+    for name in ("chord", "crush", "modulus", "end", "bay", "bay_t", "bay_h", "post", "post_out", "post_in", "post_w", "post_crush"):
+        del part[name]
+    part["cases"][0]["loads"] = part["cases"][0]["loads"][:1]
+    opened = from_data(data).parts[0]
+    assert opened.cases[0].loads == (50.0, 0.0) and opened.chord == opened.material
+    assert (opened.end, opened.crush) == ("", 0.0)

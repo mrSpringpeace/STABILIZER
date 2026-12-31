@@ -261,3 +261,21 @@ def test_sheet_never_needs_sideways_scrolling(window, name):
             window.session.select(key=check.key)
             QApplication.processEvents()
             assert window.sheet.horizontalScrollBar().maximum() == 0, (i, check.key)
+
+
+def test_end_of_the_girder_shows_only_its_fields(window):
+    """Každá volba konce stojiny ukáže jen svoje údaje a výsledek se podle nich přepočítá."""
+    window.inputs.parts.add("girder")
+    fields = window.inputs.form.fields
+    seen = {}
+    for end in ("inner", "post", "bay", ""):
+        choose(fields["end"], end)
+        assert window.session.part.end == end and fields["end"].currentText()
+        names = ("bay", "bay_t", "bay_h", "post", "post_out", "post_in", "post_w", "post_crush")
+        seen[end] = {n for n in names if not fields[n].isHidden()}
+        window.grab()
+    assert seen["inner"] == seen[""] == set()
+    assert seen["post"] == {"post", "post_out", "post_in", "post_w", "post_crush"}
+    assert seen["bay"] == {"bay", "bay_t", "bay_h", "post", "post_out", "post_crush"}
+    enter(fields["pitch"], "20")
+    assert window.session.part.pitch == 20 and fields["pitch"].text() == "20"

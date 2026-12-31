@@ -19,7 +19,7 @@ from .. import __version__
 from ..calc.result import CaseResult, Check, PartResult
 from ..i18n import say, tr
 from ..labels import EDGES, FORMS, HOLES, ONSETS, RIVETS, SECTIONS, TRACKS, rf_text, state_text
-from ..model.project import Part, Project
+from ..model.project import ENDS, Part, Project
 from . import theme
 from .canvas import font
 from .drawing import paint_drawing
@@ -125,10 +125,21 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
                   f"{part.t:g}, {part.depth:g}, {part.clear:g}, {part.gauge or part.depth:g}"),
                  (tr("Výztuhy: rozmístění, rozteč b [mm]"), f"{both[part.double]}, {part.b:g}"),
                  (tr("Pásnice: AF [mm²], IT + IC [mm⁴], tF [mm]"), f"{part.cap:g}, {part.stiff:g}, {part.tf:g} ({both[part.twin]})"),
+                 (tr("Konec stojiny"), say(ENDS[part.end])),
                  (tr("Nýty výztuhy: hlava, rozteč [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g}")]
         rows += [(name, f"{v:g}") for name, v in ((tr("Únosnost nýtu ve střihu [N]"), part.cut * part.double),
                                                   (tr("Únosnost nýtů na konci výztuhy [N]"), part.joint),
                                                   (tr("Únosnost nýtů stojiny v pásnici [N/mm]"), part.seam)) if v]
+        if part.crush:
+            rows.append((tr("Pásnice: crippling [MPa], průřezový modul [mm³]"), f"{part.crush:g}, {part.modulus:g}"))
+        if part.end == "bay":
+            rows.append((tr("Krajní pole: šířka, tloušťka, výška dílčího pole [mm]"),
+                         f"{part.bay:g}, {part.bay_t:g}, {part.bay_h or part.clear:g}"))
+        if part.end in ("bay", "post"):
+            rows.append((tr("Krajní výztuha: plocha [mm²], I kolmo ke stojině [mm⁴], crippling [MPa]"),
+                         f"{part.post:g}, {part.post_out:g}, {part.post_crush:g}"))
+        if part.end == "post":
+            rows.append((tr("Krajní výztuha v rovině stojiny: I [mm⁴], W [mm³]"), f"{part.post_in:g}, {part.post_w:g}"))
     if part.KIND in ("panel", "girder"):
         if part.offset:
             rows.append((tr("Řada nýtů od stojiny [mm]"), f"{part.offset:g}"))
@@ -194,6 +205,8 @@ def _part(project: Project, part: Part, result: PartResult, colors: dict) -> lis
         materials = [(part.material, f" ({tr('výztuha')})"), (part.skin, f" ({tr('potah')})")]
     if part.KIND == "girder":
         materials = [(part.material, f" ({tr('výztuha')})"), (part.skin, f" ({tr('stojina')})")]
+        if part.crush:
+            materials.append((part.chord, f" ({tr('pásnice')})"))
     onset = tr(ONSETS[part.onset]) + (f" ({part.percent:g} %)" if part.onset == "percent" else "")
     out.append(Table((tr("Zadání"), ""), [
         *input_rows(part), *(row for m, of in materials for row in (

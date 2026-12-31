@@ -31,7 +31,7 @@ from ..i18n import say, tr
 from ..labels import EDGES, HOLES, MARKS, ONSETS, RIVETS, SECTIONS, rf_text, state_text
 from ..model.material import Material
 from ..model.new import free_name, new_part
-from ..model.project import KINDS, Case, Girder, Panel, Part, Profile
+from ..model.project import ENDS, KINDS, Case, Girder, Panel, Part, Profile
 from .fields import ChoiceBox, CommitField, force_from, number_from, number_text
 from .materials import MaterialDialog
 from .session import Session
@@ -399,6 +399,12 @@ def girder_sections(form: Form) -> list[Section]:
     caps.add(tr("Tloušťka ramene tF"), form.number(tr("tloušťka"), "tf"), "mm", tr("Ramene, které leží na stojině."))
     caps.add(tr("Pásnice drží stojinu"), form.choice(tr("strany pásnic"), "twin", lambda _x: [
         (tr("z obou stran"), True), (tr("z jedné strany"), False)]))
+    caps.add(tr("Materiál pásnic"), form.material(tr("materiál pásnic"), "chord"))
+    caps.add(tr("Napětí při cripplingu"), form.number(tr("crippling pásnice"), "crush", 0.0), "MPa",
+             tr("Tlačené pásnice. Spočítá ho třeba díl Profil se stejným průřezem a materiálem."))
+    caps.add(tr("Průřezový modul"), form.number(tr("průřezový modul pásnice"), "modulus", 0.0), "mm³",
+             tr("Slabší pásnice pro ohyb v rovině stojiny, k vzdálenějšímu vláknu."))
+    last = end_section(form)
     rivets = rivet_section(form, tr("Nýty výztuhy"))
     rivets.add(tr("Únosnost v tahu"), form.number(tr("únosnost nýtu"), "pull", 0.0), "N",
                tr("Jednoho nýtu včetně protažení hlavy stojinou."))
@@ -408,7 +414,30 @@ def girder_sections(form: Form) -> list[Section]:
                tr("Únosnost všech nýtů, které spojují konec výztuhy s pásnicí."))
     rivets.add(tr("Stojina v pásnici"), form.number(tr("únosnost nýtů"), "seam", 0.0), "N/mm",
                tr("Únosnost řady nýtů mezi stojinou a pásnicí na milimetr délky."))
-    return [web, posts, upright, caps, rivets]
+    return [web, posts, upright, caps, rivets, last]
+
+
+def end_section(form: Form) -> Section:
+    last = Section(tr("Konec stojiny"))
+    last.add(tr("Konec"), form.choice(tr("konec stojiny"), "end", lambda _x: [(say(v), k) for k, v in ENDS.items()]),
+             tip=tr("Na konci nosníku nemá šikmý tah plechu protiváhu a táhne krajní výztuhu dovnitř."))
+
+    def field(label: str, what: str, name: str, unit: str, tip: str, ends: tuple[str, ...], empty: float = 0.0) -> None:
+        form.shown(last.add(label, form.number(what, name, empty), unit, tip), lambda x: x.end in ends)
+    bay, both, post = ("bay",), ("bay", "post"), ("post",)
+    field(tr("Šířka pole"), tr("šířka krajního pole"), "bay", "mm", tr("Mezi řadami nýtů poslední běžné a krajní výztuhy."), bay)
+    field(tr("Tloušťka pole"), tr("tloušťka krajního pole"), "bay_t", "mm",
+          tr("Celková i se zesílením, které je se stojinou spojené tak, že nese jako celek."), bay)
+    field(tr("Výška dílčího pole"), tr("výška dílčího pole"), "bay_h", "mm",
+          tr("Největší výška mezi vodorovnými výztuhami krajního pole. Prázdné pole znamená, že tam žádné nejsou."), bay)
+    field(tr("Plocha výztuhy"), tr("plocha krajní výztuhy"), "post", "mm²",
+          tr("Krajní výztuhy, materiál je stejný jako u ostatních."), both)
+    field(tr("I kolmo ke stojině"), tr("tuhost krajní výztuhy"), "post_out", "mm⁴", tr("Pro vybočení výztuhy ze stojiny."), both)
+    field(tr("I v rovině stojiny"), tr("tuhost krajní výztuhy"), "post_in", "mm⁴", tr("Pro ohyb vodorovným tahem plechu."), post)
+    field(tr("W v rovině stojiny"), tr("průřezový modul krajní výztuhy"), "post_w", "mm³", tr("K vzdálenějšímu vláknu."), post)
+    field(tr("Crippling výztuhy"), tr("crippling krajní výztuhy"), "post_crush", "MPa",
+          tr("Napětí při cripplingu krajní výztuhy. Spočítá ho třeba díl Profil."), both)
+    return last
 
 
 FORMS: dict[str, Callable[[Form], list[Section]]] = {"plate": plate_sections, "profile": profile_sections, "web": web_sections,

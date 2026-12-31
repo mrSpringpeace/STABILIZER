@@ -31,7 +31,7 @@ Python · PySide6 · NumPy · SciPy · python-docx.
 - **Webs with holes** — shear in webs with flanged, beaded or plain round holes, oblong and rectangular cutouts: buckling
   by the finite element method, collapse from NACA tests, net sections and the load for the rivets.
 - **Webs with stiffeners** — beam webs that keep carrying shear after buckling by diagonal tension: web strength, forced
-  crippling and column strength of the stiffeners, rivets, and the extra load on the flanges.
+  crippling and column strength of the stiffeners, rivets, flanges with beam bending, and the end bay or end stiffener.
 - **Stiffened panels** — skin with stringers in compression, shear and air pressure: skin and stringer buckling, column
   strength with effective skin, bending between ribs, inter-rivet buckling, wrinkling, the pull on the rivets, and diagonal
   tension once the skin buckles in shear.
@@ -89,6 +89,8 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | The same beam at its failing load, RF | test, column failure of the stiffener | 1 | 0.89, the same failure |
 | Beam V-12-10S at its failing load, RF | NACA TN 2661, example 2, web ruptured | 1 | 0.89 stiffener crippling, 0.91 web |
 | Web with single angles, stiffener stress / crippling allowable | Niu, p. 498 | 12.3 / 15.0 ksi | 11.7 / 14.0 ksi |
+| The same beam, flange with bending, RF | Niu, p. 504 | 1.03 | 1.04 |
+| The same beam, end bay 3 in wide, buckling stress / highest shear flow | Niu, p. 525 | 32.5 ksi / 3 910 lb/in | 34.4 ksi / 3 745 lb/in |
 | Panel stringer in diagonal tension, peak to average stress | Niu, p. 518 | 1.22 | 1.22 |
 | Extruded zed, crippling | Niu, p. 445 | 66.4 ksi | 66.3 ksi |
 | Johnson-Euler column, L'/ρ = 42 | Niu, p. 450 | 33.0 ksi | 32.8 ksi |

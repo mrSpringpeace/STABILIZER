@@ -1,6 +1,6 @@
 {
  "format": "stabilizer",
- "version": 4,
+ "version": 5,
  "parts": [
   {
    "kind": "web",

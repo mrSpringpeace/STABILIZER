@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+- Webs with stiffeners: the flanges are assessed for beam bending together with diagonal tension, the load now includes the
+  bending moment
+- Webs with stiffeners: the end of the web is assessed, either a single end stiffener or an end bay that does not buckle
+- Webs from 0.7.0 open as not fully assessed until the flange data are given and the web end is chosen
+
 ## 0.7.0
 
 - Webs with stiffeners after buckling by diagonal tension: web strength, forced crippling and column strength of the

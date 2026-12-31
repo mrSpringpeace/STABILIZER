@@ -9,11 +9,13 @@ from pathlib import Path
 from ..model.material import material_from
 from ..model.project import KINDS, ONSETS, Case, Part, Project
 
-FORMAT, VERSION = "stabilizer", 4
+FORMAT, VERSION = "stabilizer", 5
 ADDED = {2: {"plate": {"radius": 0.0, "rivets": "", "pitch": 0.0}},   # co přibylo ve které verzi souboru a co to znamenalo dřív
          3: {"panel": {"cm": 2.0, "cs": 3.5}},
-         4: {"panel": {"rib": 0.0}}}
-LOADED = {3: {"panel": 2}}                                            # kolik složek zatížení přibylo na konci, dřív byly nulové
+         4: {"panel": {"rib": 0.0}},
+         5: {"girder": {"crush": 0.0, "modulus": 0.0, "end": "", "bay": 0.0, "bay_t": 0.0, "bay_h": 0.0, "post": 0.0, "post_out": 0.0,
+                        "post_in": 0.0, "post_w": 0.0, "post_crush": 0.0}}}
+LOADED = {3: {"panel": 2}, 5: {"girder": 1}}                              # kolik složek zatížení přibylo na konci, dřív byly nulové
 
 
 class FileError(ValueError):
@@ -69,6 +71,8 @@ def _upgraded(data: dict, version: int) -> dict:
         if version < added:
             data = {**kinds.get(data["kind"], {}), **data}
             more = LOADED.get(added, {}).get(data["kind"], 0)
+            if added == 5 and data["kind"] == "girder":
+                data = {"chord": data["material"], **data}            # pásnice materiál neměly; bez cripplingu se neposoudí
             data["cases"] = [{**c, "loads": [*c["loads"], *[0.0] * more]} for c in data["cases"]]
     return data
 

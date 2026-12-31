@@ -114,21 +114,27 @@ def girders() -> Project:
                    "Niu, p. 498", "")
     web = Material("7075-T6 Alclad (Niu)", "sheet", "", 0.0, 0.0, 10500 * KSI, 0.33, 72 * KSI, 64 * KSI, 63 * KSI, 43 * KSI, 63 * KSI, 20,
                    "Niu, p. 498", "")
+    cap = Material("7075-T6 (Niu, pásnice)", "extrusion", "", 0.0, 0.0, 10700 * KSI, 0.33, 82 * KSI, 74 * KSI, 74 * KSI, 44 * KSI, 74 * KSI,
+                   20, "Niu, p. 499", "")
     return Project((
         Girder(name="Str. 498: stojina s úhelníky", material=niu, skin=web, shape="L",
-               cases=(Case("V = 30 000 lb", (round(2.483 * FLOW, 2),)),),
+               cases=(Case("V = 30 000 lb", (round(2.483 * FLOW, 2), round(560 * 112.98483, 0))),),
+               chord=cap, crush=round(62.898 * KSI, 1), modulus=round(0.6 / 1.604 * INCH ** 3, 0), end="bay", bay=3 * INCH,
+               bay_t=round(0.085 * INCH, 4), bay_h=round(5.7 * INCH, 2), post=151.2, post_out=8931.0, post_crush=300.0,
                onset="percent", percent=30.0, reason="kniha počátek boulení nepředepisuje",
                cap=round(0.918 * INCH ** 2, 1), stiff=round(1.2 * INCH ** 4), twin=False, pull=6500.0, joint=9000.0, seam=520.0,
                **inch(h=1.0, b1=1.0, tw=0.125, t=0.085, b=8.0, depth=12.08, length=10.4, clear=9.7, tf=0.156, pitch=0.75)),
         Girder(name="NACA: nosník V-12-10S", material=find("2024-T3", 3.3), skin=find("2024-T3", 2.65), shape="L",
-               cases=(Case("zatížení při zkoušce", (round(34.5 / 11.58 * FLOW, 2),)),), onset="percent", percent=30.0,
+               cases=(Case("zatížení při zkoušce", (round(34.5 / 11.58 * FLOW, 2), 0.0)),),
+               chord=find("2024-T3511", 9.5), end="inner", onset="percent", percent=30.0,
                reason="zkoušela se únosnost", cap=round(2.32 * INCH ** 2, 1), stiff=round(1.474 * INCH ** 4), pull=9000.0, joint=5000.0,
                seam=800.0, **inch(h=0.625, b1=0.625, tw=0.1283, t=0.1043, b=7.0, depth=11.58, length=9.875, clear=9.875, tf=0.375,
                       pitch=0.75)),
         Girder(name="Stojina zadního nosníku", material=find("2024-T3", 1.6), skin=find("2024-T3 Alclad", 1.0), shape="Z", h=20.0, b1=12.0,
                b2=16.0, tw=1.6, t=1.0, b=130.0, depth=200.0, length=186.0, clear=160.0, cap=250.0, stiff=25000.0, tf=2.5, pitch=18.0,
                pull=2000.0, joint=6000.0, seam=130.0, onset="percent", percent=30.0, reason="bez vln při ustáleném letu",
-               cases=(Case("Stav 1", (55.0,)), Case("Stav 2", (-35.0,)))),
+               chord=find("2024-T3", 2.5), crush=235.0, modulus=850.0, end="bay", bay=50.0, bay_t=1.0, post=120.0, post_out=9000.0,
+               post_crush=220.0, cases=(Case("Stav 1", (55.0, 6500.0)), Case("Stav 2", (-35.0, -4000.0)))),
     ), "Stojiny s výztuhami")
 
 

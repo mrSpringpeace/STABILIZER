@@ -398,13 +398,15 @@ def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
 def paint_girder(p: QPainter, area: QRectF, session, colors: dict, text: int) -> None:
     """Nahoře pohled na stojinu mezi pásnicemi, dole řez stojinou s výztuhami."""
     part: Girder = session.part
-    q, check = part.cases[session.case].loads[0], session.check
+    (q, moment), check = part.cases[session.case].loads, session.check
     picture, v = (check.picture, check.sheet.values) if check else (None, {})
     side, above, s = 92, 62, part.section
     cut = min(118.0, area.height() * 0.3)
     room = area.adjusted(0, 0, 0, -cut)
     bays = min(max(2, round(part.depth * 1.7 / part.b)), 6)
-    length = bays * part.b
+    regular = bays * part.b
+    tip = part.bay if part.end == "bay" else 0.0
+    length = regular + tip
     k = min((room.width() - 2 * side) / length, (room.height() - above - 56) / part.depth)
     if k <= 0:
         return
@@ -422,7 +424,7 @@ def paint_girder(p: QPainter, area: QRectF, session, colors: dict, text: int) ->
                         image if q >= 0 else image.mirrored(True, False))
     if v.get("k", 0) > 0 and "T" in v:                        # směr diagonálního tahu
         p.save()
-        p.setClipRect(QRectF(c.at(0, low + part.clear), c.at(length, low)))
+        p.setClipRect(QRectF(c.at(0, low + part.clear), c.at(regular, low)))
         c.pen("up", 1.1)
         rise = part.depth * (1 if q >= 0 else -1)
         for x in np.arange(-part.depth / v["T"], length + part.depth / v["T"], part.b / 5):
@@ -438,8 +440,12 @@ def paint_girder(p: QPainter, area: QRectF, session, colors: dict, text: int) ->
         left, right = (c.at(i * part.b + y - middle, 0).x() for y in (min(foot), max(foot)))
         p.drawRect(QRectF(QPointF(left, c.at(0, part.depth - end).y()), QPointF(right, c.at(0, end).y())))
     p.setBrush(Qt.BrushStyle.NoBrush)
+    if part.end in ("post", "bay"):                           # krajní výztuha
+        thick = max((max(foot) - min(foot)) * k, 7.0)
+        p.fillRect(QRectF(c.at(length, part.depth - end) - QPointF(thick / 2, 0), c.at(length, end) + QPointF(thick / 2, 0)),
+                   QColor(colors["line"]))
     c.pen("dim", 1, Qt.PenStyle.DotLine)
-    for i in range(bays + 1):
+    for i in range(bays + (part.end != "post")):
         for row in part.rows:
             c.line(i * part.b + row.y - middle, end, i * part.b + row.y - middle, part.depth - end)
     band = max(low * k, 4.0)
@@ -451,6 +457,8 @@ def paint_girder(p: QPainter, area: QRectF, session, colors: dict, text: int) ->
     if q:
         shear_arrows(c, box.adjusted(-14, -4, 14, 4), q, 8)
         c.label(QPointF(box.right() + 40, box.top() - 22), load_text(part, 0, q), "force", back=False)
+    if moment:
+        c.label(QPointF(box.left() - 14, box.top() - 22), load_text(part, 1, moment), "force", back=False)
     first = (bays // 2) * part.b
     c.dimension((first, 0), (first + part.b, 0), 34, f"b = {part.b:g}")
     c.dimension((length, 0), (length, part.depth), 48, f"he = {part.depth:g}")
@@ -507,6 +515,8 @@ def captions(session) -> list[str]:
         if session.part.cases[session.case].loads[2]:
             out.append(tr("Šipky pod potahem jsou tlak vzduchu na jeho vnější stranu."))
     if session.part.KIND == "girder":
+        if session.part.end in ("post", "bay"):
+            out.append(tr("Plně vybarvená je krajní výztuha na konci nosníku."))
         out.append(tr("Nahoře pohled na stojinu, dole řez stojinou s výztuhami."))
         if check and check.sheet.values.get("k", 0) > 0 and "T" in check.sheet.values:
             out.append(tr("Šikmé čáry ukazují směr diagonálního tahu při početním zatížení."))

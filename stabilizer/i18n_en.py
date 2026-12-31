@@ -260,7 +260,7 @@ EN: dict[str, str] = {
     "Podklady": "References",
     "tloušťka": "thickness",
     "Výsledky": "Results",
-    "Konec": "Quit",
+    "Konec": "End",
     "Tisknout protokol…": "Print report…",
     "Rozhoduje": "Governing",
     "Zrušit": "Cancel",
@@ -1055,8 +1055,6 @@ EN: dict[str, str] = {
     "Průřez výztuhy": "Stiffener section",
     "Pásnice": "Flanges",
     "Pásnice drží stojinu": "Flanges hold the web",
-    "Pásnice program neposuzuje, tyto hodnoty přidejte do jejich výpočtu.":
-        "The program does not assess the flanges; add these values to their calculation.",
     "Pásnice: AF [mm²], IT + IC [mm⁴], tF [mm]": "Flanges: AF [mm²], IT + IC [mm⁴], tF [mm]",
     "Při opakovaném zatížení doporučuje Niu poměr nejvýš 5 kvůli únavě.":
         "For repeated loads Niu recommends a ratio of at most 5 because of fatigue.",
@@ -1257,4 +1255,120 @@ EN: dict[str, str] = {
         "Valid only if the rivets hold the pair together. Enter their shear strength; weak rivets lower the column strength.",
     "Pata výztuhy je tenčí než 0,6 tloušťky stojiny, takové výztuhy zkoušky s diagonálním tahem nepokrývají.":
         "The stiffener foot is thinner than 0.6 of the web thickness; the diagonal tension tests do not cover such stiffeners.",
+    "Celková i se zesílením, které je se stojinou spojené tak, že nese jako celek.":
+        "Total, including a doubler joined to the web so that they act as one.",
+    "I kolmo ke stojině": "I normal to the web",
+    "I v rovině stojiny": "I in the web plane",
+    "K vzdálenějšímu vláknu.": "To the more distant fibre.",
+    "Konec stojiny": "Web end",
+    "Krajní pole: šířka, tloušťka, výška dílčího pole [mm]": "End bay: width, thickness, sub-panel depth [mm]",
+    "Krajní výztuha": "End stiffener",
+    "Krajní výztuha v rovině stojiny: I [mm⁴], W [mm³]": "End stiffener in the web plane: I [mm⁴], W [mm³]",
+    "Krajní výztuha: plocha [mm²], I kolmo ke stojině [mm⁴], crippling [MPa]":
+        "End stiffener: area [mm²], I normal to the web [mm⁴], crippling [MPa]",
+    "Krajní výztuhy, materiál je stejný jako u ostatních.": "Of the end stiffener; its material is the same as for the others.",
+    "Materiál pásnic": "Flange material",
+    "Mezi řadami nýtů poslední běžné a krajní výztuhy.": "Between the rivet rows of the last regular stiffener and the end stiffener.",
+    "Na konci nosníku nemá šikmý tah plechu protiváhu a táhne krajní výztuhu dovnitř.":
+        "At the beam end nothing balances the slanted tension of the sheet and it pulls the end stiffener inwards.",
+    "Napětí při cripplingu": "Crippling stress",
+    "Napětí při cripplingu krajní výztuhy. Spočítá ho třeba díl Profil.":
+        "Crippling stress of the end stiffener. A Profile part can calculate it.",
+    "Napětí při cripplingu {v:g} MPa je vyšší než mez kluzu materiálu {m}, {f:g} MPa.":
+        "The crippling stress {v:g} MPa is higher than the yield stress of {m}, {f:g} MPa.",
+    "Největší výška mezi vodorovnými výztuhami krajního pole. Prázdné pole znamená, že tam žádné nejsou.":
+        "Largest depth between horizontal stiffeners of the end bay. An empty field means there are none.",
+    "Niu, obr. 12.6.1": "Niu, Fig. 12.6.1",
+    "Niu, rov. 12.4.20": "Niu, Eq. 12.4.20",
+    "Niu, rov. 12.4.23": "Niu, Eq. 12.4.23",
+    "Niu, rov. 12.6.1": "Niu, Eq. 12.6.1",
+    "Niu, str. 498, krok f4": "Niu, p. 498, step f4",
+    "Niu, str. 524": "Niu, p. 524",
+    "Niu, str. 525": "Niu, p. 525",
+    "Ohyb nosníku": "Beam bending",
+    "Ohybový moment nosníku v posuzovaném místě": "Bending moment of the beam at the assessed place",
+    "Plně vybarvená je krajní výztuha na konci nosníku.": "The solid stiffener is the end stiffener of the beam.",
+    "Plocha výztuhy": "Stiffener area",
+    "Pro ohyb vodorovným tahem plechu.": "For bending by the horizontal pull of the sheet.",
+    "Pro vybočení výztuhy ze stojiny.": "For buckling of the stiffener out of the web.",
+    "Program počítá s největším tokem po celé výšce pole, protože směr zatížení může být i opačný.":
+        "The program uses the highest flow over the whole depth of the bay, because the load may also act in the opposite "
+        "direction.",
+    "Průřezový modul": "Section modulus",
+    "Pásnice: crippling [MPa], průřezový modul [mm³]": "Flanges: crippling [MPa], section modulus [mm³]",
+    "Slabší pásnice pro ohyb v rovině stojiny, k vzdálenějšímu vláknu.":
+        "Of the weaker flange for bending in the web plane, to the more distant fibre.",
+    "Smyk krajního pole": "Shear of the end bay",
+    "Tah plechu na konci stojiny": "Pull of the sheet at the web end",
+    "Tažená pásnice stejného průřezu má využití menší. Oslabení dírami pro nýty a vybočení pásnice do strany výpočet "
+    "nezahrnuje.":
+        "A tension flange of the same section has a lower utilisation. Rivet holes and sideways buckling of the flange are not "
+        "included.",
+    "Tlačené pásnice. Spočítá ho třeba díl Profil se stejným průřezem a materiálem.":
+        "Of the compression flange. A Profile part with the same section and material can calculate it.",
+    "Tloušťka pole": "Bay thickness",
+    "Vyberte, jak stojina na konci nosníku končí. Vyboulený plech tam táhne za krajní výztuhu {w:.0f} N/mm.":
+        "Choose how the web ends at the beam end. The buckled sheet pulls the end stiffener there with {w:.0f} N/mm.",
+    "Výstřednost krajní výztuhy proti stojině výpočet nezahrnuje.":
+        "Eccentricity of the end stiffener relative to the web is not included.",
+    "Výška dílčího pole": "Sub-panel depth",
+    "Výška pole mezi vodorovnými výztuhami nesmí být větší než výška pole stojiny.":
+        "The depth between horizontal stiffeners must not exceed the panel depth of the web.",
+    "W v rovině stojiny": "W in the web plane",
+    "Zadejte napětí při cripplingu a průřezový modul pásnice. Při početním zatížení ji tlačí {a:.0f} MPa a místně ohýbá "
+    "{b:.0f} N·m.":
+        "Enter the crippling stress and section modulus of the flange. At ultimate load it carries {a:.0f} MPa in compression "
+        "and {b:.0f} N·m of local bending.",
+    "Zadejte průřez krajní výztuhy. Při početním zatížení ji tlačí {p:.0f} N a v rovině stojiny ohýbá {m:.0f} N·m.":
+        "Enter the section of the end stiffener. At ultimate load it carries {p:.0f} N in compression and {m:.0f} N·m of "
+        "bending in the web plane.",
+    "Zadejte šířku a tloušťku krajního pole a průřez krajní výztuhy.":
+        "Enter the width and thickness of the end bay and the section of the end stiffener.",
+    "crippling krajní výztuhy": "crippling of the end stiffener",
+    "crippling pásnice": "flange crippling",
+    "dovolené napětí, Euler s tečným modulem, nejvýš crippling": "allowable stress, Euler with the tangent modulus, at most crippling",
+    "jedna krajní výztuha": "a single end stiffener",
+    "konec stojiny": "web end",
+    "krajní pole, které se nevyboulí": "an end bay that does not buckle",
+    "materiál pásnic": "flange material",
+    "moment setrvačnosti pro vybočení ze stojiny": "moment of inertia for buckling out of the web",
+    "moment setrvačnosti v rovině stojiny": "moment of inertia in the web plane",
+    "napětí od místního ohybu": "stress from local bending",
+    "napětí od místního ohybu v tu chvíli": "stress from local bending at that load",
+    "napětí při cripplingu krajní výztuhy": "crippling stress of the end stiffener",
+    "napětí při cripplingu pásnice": "crippling stress of the flange",
+    "největší ohyb, w_h·h_U²/8 zvětšené osovým tlakem": "peak bending, w_h·h_U²/8 magnified by the axial compression",
+    "největší smykový tok, u jedné pásnice se toky sčítají": "highest shear flow; at one flange the flows add up",
+    "největší výška pole mezi vodorovnými výztuhami": "largest depth between horizontal stiffeners",
+    "nerozhodnuto": "undecided",
+    "ohyb krajní výztuhy v tu chvíli": "bending of the end stiffener at that load",
+    "ohybový moment nosníku v posuzovaném místě": "bending moment of the beam at the assessed place",
+    "pevnost pásnice v tahu": "tensile strength of the flange",
+    "plocha krajní výztuhy": "area of the end stiffener",
+    "pružné kritické napětí krajního pole": "elastic buckling stress of the end bay",
+    "průřezový modul krajní výztuhy": "section modulus of the end stiffener",
+    "průřezový modul pásnice": "section modulus of the flange",
+    "průřezový modul slabší pásnice": "section modulus of the weaker flange",
+    "průřezový modul v rovině stojiny": "section modulus in the web plane",
+    "pásnice": "flange",
+    "rezerva konce stojiny": "reserve of the web end",
+    "rezerva pásnice": "reserve of the flange",
+    "smykový tok krajního pole v tu chvíli": "shear flow of the end bay at that load",
+    "smykový tok od vodorovného tahu, u pásnice": "shear flow from the horizontal pull, at the flange",
+    "smykový tok, který pole unese bez vyboulení": "shear flow the bay carries without buckling",
+    "tento díl na konci není": "this part is not at the end",
+    "tlak v krajní výztuze v tu chvíli": "compression in the end stiffener at that load",
+    "tlak v krajní výztuze z ohybu krajního pole vodorovným tahem":
+        "compression in the end stiffener from bending of the end bay by the horizontal pull",
+    "tlak v krajní výztuze, svislý tah z poloviny pole": "compression in the end stiffener, vertical pull from half a panel",
+    "tlak v pásnici od ohybu, stojina ohyb nenese": "compression in the flange from bending, the web carries no bending",
+    "tlak v pásnici v tu chvíli": "compression in the flange at that load",
+    "tloušťka krajního pole": "thickness of the end bay",
+    "tloušťka krajního pole i se zesílením": "thickness of the end bay including a doubler",
+    "tuhost krajní výztuhy": "stiffness of the end stiffener",
+    "vodorovný tah plechu do krajní výztuhy": "horizontal pull of the sheet on the end stiffener",
+    "výška dílčího pole": "sub-panel depth",
+    "Údaje pásnic a konce stojiny nesmí být záporné.": "The flange and web end data must not be negative.",
+    "Šířka pole": "Bay width",
+    "šířka krajního pole": "width of the end bay",
 }

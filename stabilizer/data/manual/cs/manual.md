@@ -160,7 +160,8 @@ s malým zaoblením bývá ve skutečnosti ještě vyšší.
 
 ## Stojina s výztuhami
 
-Plná stojina nosníku mezi dvěma pásnicemi, rozdělená svislými výztuhami, zatížená smykovým tokem q. Po vyboulení se stojina
+Plná stojina nosníku mezi dvěma pásnicemi, rozdělená svislými výztuhami, zatížená smykovým tokem q a ohybovým momentem
+nosníku M. Po vyboulení se stojina
 neporuší: smyk dál přenáší šikmý tah v plechu, který stlačuje výztuhy a pásnice. Součinitel k říká, jak velký díl smyku už
 nese tah; 0 je čistý smyk a 1 čistý tah. Výpočet jde podle NACA TN 2661, ze které vychází i Niu, kap. 12.4.
 
@@ -171,6 +172,8 @@ nese tah; 0 je čistý smyk a 1 čistý tah. Výpočet jde podle NACA TN 2661, z
 | Zborcení výztuhy vlnami stojiny | vlny plechu ohýbají patu výztuhy | NACA TN 2661, rov. 36 a 37 |
 | Vzpěr výztuhy | vybočení výztuhy mezi pásnicemi | NACA TN 2661, rov. 35 a 38 |
 | Nýty | stojina v pásnicích, konec výztuhy, tah a střih nýtů výztuhy | NACA TN 2661, kap. 4 |
+| Pásnice | ohyb nosníku, tlak od diagonálního tahu a místní ohyb mezi výztuhami | Niu, kap. 12.4 |
+| Konec stojiny | krajní výztuhu nebo krajní pole, za které vyboulený plech táhne | Niu, kap. 12.6 |
 | Vyboulení stojiny i s výztuhami | místo diagonálního tahu, když jsou výztuhy příliš poddajné | vlastní číslo |
 
 Napětí po vyboulení roste jinak než zatížení. RF je proto násobek zatížení, při kterém se napětí rovná dovolenému, a program
@@ -182,9 +185,22 @@ drží dvojici pohromadě; slabé nýty snižují i únosnost ve vzpěru, ale je
 Zkoušky pokrývají slitiny 2024-T3 a 7075-T6, nýty s vyčnívající hlavou, výztuhy blíž než výška stojiny a patu výztuhy
 nejméně 0,6 tloušťky stojiny. Mimo tento rozsah program únosnost neposoudí a napíše proč.
 
-Pásnice program neposuzuje. List *Pevnost stojiny* uvádí, jaký tlak a místní ohyb do nich diagonální tah přidá; tyto
-hodnoty přičtěte k ohybu nosníku. Výpočet nezahrnuje krajní pole nosníku ani otvory. Při opakovaném zatížení doporučuje Niu
-kvůli únavě nejvýš pětinásobek zatížení při vyboulení.
+Ohyb nosníku nesou v tomto výpočtu jen pásnice. Napětí při cripplingu a průřezový modul pásnice se zadávají; crippling
+spočítá třeba díl *Profil* se stejným průřezem. Dokud chybí, zůstane pásnice neposouzená a program napíše, kolik nese.
+Moment zadávejte největší v posuzovaném místě, na znaménku nezáleží. Vybočení pásnice do strany a díry pro nýty výpočet
+nezahrnuje.
+
+Na konci nosníku nemá šikmý tah plechu protiváhu a táhne krajní výztuhu dovnitř. V části *Konec stojiny* proto vyberte:
+
+- *tento díl na konci není*, když za posledním polem stojina pokračuje,
+- *jedna krajní výztuha*, která nese ohyb i osový tlak sama; bývá výrazně silnější než ostatní,
+- *krajní pole, které se nevyboulí*, tedy užší nebo zesílené pole, které s krajní výztuhou tvoří krátký nosník.
+
+Tah plechu zvyšuje v krajním poli smyk u jedné z pásnic. Niu ověřuje tloušťku u této pásnice jen na smyk při vyboulení
+celého pole; program počítá s celým zvýšeným smykem, a je proto přísnější. Započítá i tlak v krajní výztuze, který kniha
+zanedbává.
+
+Výpočet nezahrnuje otvory. Při opakovaném zatížení doporučuje Niu kvůli únavě nejvýš pětinásobek zatížení při vyboulení.
 
 ## Vyztužený panel
 

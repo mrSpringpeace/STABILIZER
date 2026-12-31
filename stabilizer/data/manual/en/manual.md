@@ -164,8 +164,8 @@ a fatigue check; at corners with a small radius the real peak is even higher.
 
 ## Web with stiffeners
 
-A solid beam web between two flanges, divided by upright stiffeners and loaded by the shear flow q. Buckling does not make
-the web fail: the shear is then carried by slanted tension in the sheet, which compresses the stiffeners and the flanges. The
+A solid beam web between two flanges, divided by upright stiffeners and loaded by the shear flow q and the bending moment
+of the beam M. Buckling does not make the web fail: the shear is then carried by slanted tension in the sheet, which compresses the stiffeners and the flanges. The
 factor k says what share of the shear is already carried by tension; 0 is pure shear and 1 pure tension. The calculation
 follows NACA TN 2661, which is also the basis of Niu, Ch. 12.4.
 
@@ -176,6 +176,8 @@ follows NACA TN 2661, which is also the basis of Niu, Ch. 12.4.
 | Forced crippling of the stiffener | waves of the sheet bend the stiffener foot | NACA TN 2661, Eq. 36 and 37 |
 | Stiffener column strength | buckling of the stiffener between the flanges | NACA TN 2661, Eq. 35 and 38 |
 | Rivets | web in the flanges, stiffener end, tension and shear of the stiffener rivets | NACA TN 2661, Sec. 4 |
+| Flanges | beam bending, compression from diagonal tension and local bending between stiffeners | Niu, Ch. 12.4 |
+| Web end | the end stiffener or end bay pulled by the buckled sheet | Niu, Ch. 12.6 |
 | Buckling of the web with its stiffeners | replaces diagonal tension when the stiffeners are too flexible | eigenvalue |
 
 After buckling the stresses do not grow in proportion to the load. RF is therefore the multiple of the load at which the
@@ -188,9 +190,23 @@ enter their shear strength.
 The tests cover the alloys 2024-T3 and 7075-T6, protruding head rivets, stiffeners closer together than the web depth and
 a stiffener foot at least 0.6 of the web thickness. Outside this range the program leaves the strength unassessed and says why.
 
-The program does not assess the flanges. The sheet *Web strength* shows the compression and local bending that diagonal
-tension adds to them; add these values to the beam bending. End bays of the beam and holes are not included. For repeated
-loads Niu recommends at most five times the buckling load because of fatigue.
+In this calculation the flanges alone carry the beam bending. The crippling stress and section modulus of the flange are
+entered; a *Profile* part with the same section can calculate the crippling. Until they are given, the flange stays not
+assessed and the program says how much it carries. Enter the highest moment at the assessed place; its sign does not matter.
+Sideways buckling of the flange and rivet holes are not included.
+
+At the beam end nothing balances the slanted tension of the sheet and it pulls the end stiffener inwards. Under *Web end*
+therefore choose:
+
+- *this part is not at the end*, if the web continues past the last panel,
+- *a single end stiffener*, which carries the bending and the axial load alone; it is usually much stronger than the others,
+- *an end bay that does not buckle*, a narrower or thicker bay that forms a short beam with the end stiffener.
+
+The pull of the sheet raises the shear in the end bay at one of the flanges. Niu checks the thickness at that flange only for
+the shear at which the whole bay buckles; the program uses the full raised shear and is therefore stricter. It also includes
+the compression in the end stiffener, which the book neglects.
+
+Holes are not included. For repeated loads Niu recommends at most five times the buckling load because of fatigue.
 
 ## Stiffened panel
 

@@ -22,8 +22,8 @@ def beam(material="2024-T3", web="", **sizes) -> Girder:
     q = plain.pop("q") * KIP / INCH
     plain["cap"] *= INCH ** 2
     plain["stiff"] *= INCH ** 4
-    return Girder(name="N", material=find(material, size["tw"]), skin=find(web or material, size["t"]), cases=(Case("1", (q,)),),
-                  shape="L", pitch=size["b"] / 8, **plain, **size)
+    return Girder(name="N", material=find(material, size["tw"]), skin=find(web or material, size["t"]), cases=(Case("1", (q, 0.0)),),
+                  chord=find(material, min(size["tf"], 3.0)), end="inner", shape="L", pitch=size["b"] / 8, **plain, **size)
 
 
 # Zpráva dává plochu, poloměr setrvačnosti a ωd přímo. Rozměry úhelníku a pásnic jsou zvolené tak, aby vyšly stejně:
@@ -93,13 +93,19 @@ def test_niu_example():
     assert now.edge(1) == pytest.approx(2.740 * KIP / INCH, rel=0.01)
 
 
+POST = dict(bay=80.0, bay_t=3.0, post=400.0, post_out=4e4, post_in=9e4, post_w=5e3, post_crush=200.0)
+
+
+@pytest.mark.parametrize("end", ["post", "bay"])
 @pytest.mark.parametrize("part", [FIRST, SECOND, NIU])
-def test_rf_is_a_load_multiplier(part):
+def test_rf_is_a_load_multiplier(part, end):
     """Se zatížením vynásobeným RF vyjde rezerva jedna."""
-    part = replace(part, rivets="universal", seam=1e6, joint=1e9, pull=1e6, cut=1e6)
-    q = part.cases[0].loads[0]
-    for check in girder.check(part, (q,), RULES)[1:]:
-        again = next(c for c in girder.check(part, (q * check.rf,), RULES) if c.key == check.key)
+    part = replace(part, rivets="universal", seam=1e6, joint=1e9, pull=1e6, cut=1e6, crush=200.0, modulus=5000.0, end=end, **POST)
+    q, m = part.cases[0].loads[0], 3000.0
+    found = girder.check(part, (q, m), RULES)[1:]
+    assert {"chord", "end"} <= {c.key for c in found}
+    for check in found:
+        again = next(c for c in girder.check(part, (q * check.rf, m * check.rf), RULES) if c.key == check.key)
         assert again.rf == pytest.approx(1, abs=1e-6), check.key
 
 
@@ -117,8 +123,8 @@ def test_limits():
 def test_unbuckled_web_needs_no_tests():
     """Slabě zatížená stojina ze slitiny bez zkoušek se posoudí jen do vyboulení."""
     part = replace(FIRST, skin=find("6061-T6", 1.0), material=find("6061-T6", 3.0), t=3.0, tw=3.0, seam=100.0)
-    checks = {c.key: c for c in girder.check(part, (10.0,), RULES)}
-    assert set(checks) == {"onset", "web", "rivets"}
+    checks = {c.key: c for c in girder.check(part, (10.0, 0.0), RULES)}
+    assert set(checks) == {"onset", "web", "rivets", "chord"}
     assert checks["web"].rf <= checks["web"].sheet.values["x_cr"] and checks["web"].state == OK
 
 
@@ -138,7 +144,77 @@ def test_rivets_stay_open_without_strength():
 
 def test_load_sign_does_not_matter():
     q = SECOND.cases[0].loads[0]
-    assert [c.rf for c in girder.check(SECOND, (q,), RULES)] == [c.rf for c in girder.check(SECOND, (-q,), RULES)]
+    assert [c.rf for c in girder.check(SECOND, (q, 5.0), RULES)] == [c.rf for c in girder.check(SECOND, (-q, -5.0), RULES)]
+
+
+# ── pásnice a konec stojiny ─────────────────────────────────────────────────
+
+INLB = 4.4482216 * 25.4 / 1000                 # in·lb na N·m
+CAP = replace(NIU, crush=62.898 * KSI, modulus=0.6 / (2.563 - 0.959) * INCH ** 3, chord=replace(NIU.chord, ftu=82 * KSI, fcy=74 * KSI))
+
+
+def test_niu_beam_cap():
+    """Niu, str. 504: ohyb 50 498 psi, tah 4 642 psi, místní ohyb 2 855 in·lb a 7 632 psi, rezerva 0,03. Vlastní k je 0,233 místo 0,25."""
+    now, _ = state(CAP)
+    share = now.k(1) / 0.25
+    check = girder.chord(now, 560000 * INLB, RULES, True)
+    v = check.sheet.values
+    assert v["s_b"] / KSI == pytest.approx(50.498, rel=0.001)
+    assert v["s_F"] / KSI == pytest.approx(4.642 * share, rel=0.06)
+    assert v["M_F"] / INLB == pytest.approx(2855 * share, rel=0.06)
+    assert v["s_l"] / v["M_F"] == pytest.approx(7632 * KSI / 1000 / (2855 * INLB), rel=0.001)
+    assert check.rf == pytest.approx(1.03, abs=0.01)
+
+
+def test_cap_bending_alone():
+    """Bez smyku zbude jen ohyb: M/(he·A) proti cripplingu."""
+    found = girder.check(CAP, (0.0, 560000 * INLB), RULES)
+    assert [c.key for c in found] == ["chord"]
+    assert found[0].rf == pytest.approx(62.898 / 50.498, rel=0.001)
+
+
+def test_niu_end_bay():
+    """Niu, str. 525: tah 709 lb/in, přídavný tok 1 427 lb/in, největší tok 3 910 lb/in."""
+    part = replace(NIU, end="bay", bay=3 * INCH, bay_t=0.085 * INCH, post=400.0, post_out=4e4, post_crush=300.0)
+    now, _ = state(part)
+    share = now.k(1) / 0.25 * 0.88 / now.tangent(1)
+    v = girder.end(now, RULES).sheet.values
+    flow = KIP / INCH / 1000
+    assert v["w_h"] / flow == pytest.approx(709 * share, rel=0.01)
+    assert v["q_h"] / flow == pytest.approx(1427 * share, rel=0.01)
+    assert v["q_m"] / flow == pytest.approx(2483 + 1427 * share, rel=0.005)
+    assert v["F_s_el"] / KSI == pytest.approx(44.666, rel=0.03)
+    assert v["P_p"] == pytest.approx(v["w_h"] * part.length ** 2 / 8 / part.bay)
+
+
+def test_end_post_bends_as_a_simple_beam():
+    part = replace(NIU, end="post", **POST)
+    now, _ = state(part)
+    v = girder.end(now, RULES).sheet.values
+    assert v["M_p"] > v["w_h"] * part.length ** 2 / 8000 and v["M_p"] < 1.1 * v["w_h"] * part.length ** 2 / 8000
+
+
+def test_weaker_ends_have_less_reserve():
+    def rf(**changes) -> float:
+        part = replace(NIU, **{**POST, "end": "bay", **changes})
+        return {c.key: c for c in girder.check(part, part.cases[0].loads, RULES)}["end"].rf
+    assert rf() > rf(bay_t=2.2) and rf(bay_h=100.0) >= rf()
+    assert rf(end="post") > rf(end="post", post_w=3e3) and rf(post=40.0) < rf()
+
+
+def test_open_until_decided():
+    """Bez údajů pásnice nebo bez rozhodnutí o konci stojiny díl nezezelená."""
+    ready = replace(SECOND, seam=1e6, joint=1e9, pull=1e6, crush=200.0, modulus=5000.0, end="inner")
+    loads = (SECOND.cases[0].loads[0] / 2, 100.0)
+
+    def states(**changes) -> dict:
+        return {c.key: c.state for c in girder.check(replace(ready, **changes), loads, RULES)}
+    assert states()["chord"] == OK
+    assert states(crush=0.0)["chord"] == OPEN
+    q = SECOND.cases[0].loads[0]
+    for end in ("", "post", "bay"):
+        found = {c.key: c.state for c in girder.check(replace(ready, end=end), (q, 100.0), RULES)}
+        assert found["end"] == OPEN, end
 
 
 # ── potah panelu po vyboulení ───────────────────────────────────────────────
