@@ -1,0 +1,450 @@
+"""Stojina nosníku s výztuhami ve smyku: boulení plechu, po něm neúplný diagonální tah podle NACA TN 2661.
+
+Zatížení je smykový tok. Napětí po vyboulení rostou rychleji než zatížení, proto se RF hledá jako násobek, při kterém nastane mez.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from ..i18n import N_, Note
+from ..model.project import RIVETS, Girder, Project
+from . import general
+from . import plasticity as pl
+from . import tension as dt
+from .plate import buckling, onset_check
+from .result import BEYOND, OPEN, ULTIMATE, Check, judged, unjudged
+from .sheet import Sheet
+
+WEB, FORCED, COLUMN = N_("Pevnost stojiny"), N_("Zborcení výztuhy vlnami stojiny"), N_("Vzpěr výztuhy")
+JOINTS, WHOLE, POST = N_("Nýty"), N_("Vyboulení stojiny i s výztuhami"), N_("Únosnost po vyboulení")
+ONSET = N_("Boulení stojiny")
+LISTED = N_("list Boulení stojiny")
+
+
+@dataclass(frozen=True)
+class Tensioned:
+    """Stojina s výztuhami; ``x`` je násobek početního zatížení."""
+    part: Girder
+    q: float                                   # početní smykový tok
+    q_cr: float                                # smykový tok při vyboulení
+
+    @property
+    def area(self) -> float:
+        return self.part.section.area * self.part.pair
+
+    @property
+    def radius(self) -> float:
+        """Poloměr setrvačnosti pro ohyb ze stojiny; oboustranné výztuhy k její střední rovině."""
+        s, part = self.part.section, self.part
+        return math.sqrt(s.iy / s.area + (part.arm ** 2 if part.double else 0.0))
+
+    @property
+    def effective(self) -> float:
+        return self.area if self.part.double else self.area / (1 + (self.part.arm / self.radius) ** 2)
+
+    @property
+    def field(self) -> dt.Field:
+        p = self.part
+        return dt.Field(p.skin.e, p.skin.nu, p.material.e, p.skin.e, self.effective / (p.b * p.t), 2 * p.cap / (p.depth * p.t))
+
+    def k(self, x: float) -> float:
+        return dt.factor(x * self.q / self.q_cr)
+
+    def tangent(self, x: float) -> float:
+        return self.field.tangent(self.k(x))
+
+    def upright(self, x: float) -> float:
+        """Průměrné napětí výztuhy u stojiny [MPa]."""
+        k = self.k(x)
+        return k * self.tangent(x) * x * self.q / self.part.t / (self.field.across + 0.5 * (1 - k))
+
+    def top(self, x: float) -> float:
+        return self.upright(x) * dt.peak(self.part.b / self.part.length, self.k(x))
+
+    @property
+    def flexible(self) -> float:
+        """Poddajnost pásnic ωd."""
+        p = self.part
+        return 0.7 * p.b * (p.t / (p.depth * p.stiff)) ** 0.25
+
+    def shear(self, x: float) -> float:
+        """Největší smykové napětí stojiny s opravou na úhel tahu a poddajnost pásnic."""
+        k, t = self.k(x), self.tangent(x)
+        uneven = 1 + k * float(np.interp(self.flexible, dt.FLEX, dt.C2))
+        return x * self.q / self.part.t * (1 + k * k * ((1 + t * t) / (2 * t) - 1)) * uneven
+
+    def forced(self, x: float) -> float:
+        return dt.forced(self.part.material, self.k(x), self.part.foot / self.part.t, self.part.double)
+
+    def length(self, x: float) -> float:
+        """Vzpěrná délka: oboustranné výztuhy podpírá napnutý plech, u jednostranných nahrazuje výstřednost poloviční délka."""
+        p = self.part
+        if not p.double:
+            return p.length / 2
+        return p.length / math.sqrt(1 + self.k(x) ** 2 * max(3 - 2 * p.b / p.length, 0.0))
+
+    def column(self, x: float) -> float:
+        m = self.part.material
+        fcy = m.core if m.clad else m.fcy
+        elastic = math.pi ** 2 * m.e * (self.radius / self.length(x)) ** 2
+        return min(tangent_stress(elastic, m.e, fcy, m.n), fcy)
+
+    def split(self, x: float) -> float:
+        """Snížení vzpěrné únosnosti oboustranných výztuh, které slabé nýty neudrží pohromadě."""
+        p = self.part
+        if not p.double or not p.cut:
+            return 1.0
+        return float(np.interp(p.cut * p.length / p.pitch / self.shearing(x), *dt.SPLIT))
+
+    def shearing(self, x: float) -> float:
+        """Potřebná únosnost všech nýtů výztuhy ve střihu [N], aby oboustranná výztuha nesla jako celek."""
+        p = self.part
+        return 2.5 * p.material.fcy * p.section.area * p.arm * p.length / (self.leg * self.length(x))
+
+    @property
+    def leg(self) -> float:
+        """Výška výztuhy nad stojinou."""
+        return float(np.ptp(self.part.section.points[:, 1])) + self.part.foot / 2
+
+    def end(self, x: float) -> float:
+        """Síla na konci výztuhy [N]."""
+        return self.upright(x) * self.effective
+
+    def edge(self, x: float) -> float:
+        """Smykový tok v nýtech stojiny v pásnicích."""
+        return x * self.q * self.part.depth / (self.part.gauge or self.part.depth) * (1 + 0.414 * self.k(x))
+
+
+def tangent_stress(elastic: float, e: float, fcy: float, n: float) -> float:
+    """Euler s tečným modulem, F = Et/E · F_el; Et/E je čtverec redukce pro boulení."""
+    return float(dt.brentq(lambda f: f - pl.eta(f, e, fcy, n) ** 2 * elastic, 0.0, elastic, xtol=1e-9 * elastic, rtol=1e-12))
+
+
+def _start(part: Girder, q: float) -> Sheet:
+    sheet = Sheet()
+    sheet.head(N_("Zadání"))
+    sheet.given("q", abs(q), "N/mm", N_("smykový tok"))
+    sheet.given("t", part.t, "mm", N_("tloušťka stojiny"))
+    sheet.given("b", part.b, "mm", N_("rozteč výztuh"))
+    return sheet
+
+
+def _upright(sheet: Sheet, now: Tensioned) -> None:
+    part, s, m = now.part, now.part.section, now.part.material
+    sheet.head(N_("Výztuha"))
+    sheet.given("h_U", part.length, "mm", N_("délka výztuhy mezi nýty v pásnicích"))
+    sheet.given("t_U", part.foot, "mm", N_("tloušťka paty výztuhy"))
+    sheet.given("E_U", m.e, "MPa", N_("modul pružnosti výztuhy"), m.source)
+    sheet.given("F_cy", m.core if m.clad else m.fcy, "MPa", N_("mez kluzu výztuhy v tlaku"), m.source)
+    sheet.given("A_s", s.area, "mm²", N_("plocha výztuhy ze střednic stěn"))
+    sheet.given("e", part.arm, "mm", N_("těžiště výztuhy od střední roviny stojiny"))
+    if part.double:
+        sheet.numeric("rho", now.radius, "mm", N_("poloměr setrvačnosti dvojice výztuh ke střední rovině stojiny"))
+        sheet.calc("A_U", "2*A_s", "mm²", N_("plocha dvojice výztuh"))
+        sheet.calc("A_Ue", "A_U", "mm²", N_("účinná plocha, souměrná dvojice"), N_("NACA TN 2661, kap. 4.1"))
+    else:
+        sheet.numeric("rho", now.radius, "mm", N_("poloměr setrvačnosti výztuhy"))
+        sheet.calc("A_U", "A_s", "mm²", N_("plocha výztuhy"))
+        sheet.calc("A_Ue", "A_U/(1 + (e/rho)**2)", "mm²", N_("účinná plocha výstředně tlačené výztuhy"), N_("NACA TN 2661, rov. 22"))
+
+
+def _tension(sheet: Sheet, now: Tensioned, project: Project) -> None:
+    """Diagonální tah při početním zatížení."""
+    part = now.part
+    sheet.head(N_("Diagonální tah při početním zatížení"))
+    sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
+    sheet.given("q_cr", now.q_cr, "N/mm", N_("smykový tok na počátku boulení"), LISTED)
+    dt.factor_steps(sheet, "j_u*q/q_cr")
+    sheet.calc("tau", "j_u*q/t", "MPa", N_("smykové napětí"))
+    sheet.given("h_e", part.depth, "mm", N_("výška mezi těžišti pásnic"))
+    sheet.given("A_F", part.cap, "mm²", N_("plocha menší pásnice"))
+    sheet.numeric("T", now.tangent(1.0), "", N_("tangens úhlu diagonálního tahu, z rovnosti přetvoření"), N_("NACA TN 2661, rov. 30"))
+    sheet.calc("s_U", "k*T*tau/(A_Ue/(b*t) + 0.5*(1 - k))", "MPa", N_("průměrné tlakové napětí výztuhy u stojiny"),
+               N_("NACA TN 2661, rov. 30a"))
+
+
+def onset(sheet: Sheet, part: Girder) -> tuple[float, float]:
+    """Smykový tok při vyboulení plechu mezi výztuhami a stojiny i s výztuhami."""
+    m = part.skin
+    pl.material_steps(sheet, m)
+    sheet.given("lam", pl.cladding(m.clad, part.t), "", N_("redukce tloušťky plátováním, 1 = bez plátování"),
+                N_("Niu, obr. 11.2.6, str. 458"))
+    sheet.calc("t_e", "lam*t", "mm", N_("účinná tloušťka"))
+    sheet.head(N_("Pružné boulení mezi výztuhami"))
+    sheet.given("d_c", part.between, "mm", N_("šířka pole, u oboustranných výztuh světlá, u jednostranných mezi řadami nýtů"))
+    sheet.given("h_c", part.clear, "mm", N_("výška pole mezi pásnicemi"))
+    figure = N_("NACA TN 2661, obr. 12(b)")
+    sheet.given("t_U", part.foot, "mm", N_("tloušťka paty výztuhy"))
+    sheet.given("t_F", part.tf, "mm", N_("tloušťka ramene pásnice"))
+    sheet.numeric("R_h", float(np.interp(part.foot / part.t, dt.RATIO, dt.BOTH if part.double else dt.ONE)), "",
+                  N_("vetknutí do výztuh ze zkoušek, 1 kloub, 1,62 vetknutí"), figure)
+    sheet.numeric("R_d", float(np.interp(part.tf / part.t, dt.RATIO, dt.BOTH if part.twin else dt.ONE)), "",
+                  N_("vetknutí do pásnic ze zkoušek"), figure)
+    short, long, ra, rb = ("d_c", "h_c", "R_h", "R_d") if part.between <= part.clear else ("h_c", "d_c", "R_d", "R_h")
+    sheet.calc("k_s", f"5.34 + 4*({short}/{long})**2", "", N_("součinitel boulení smykem, kloubové okraje"),
+               N_("Gerard, Becker, NACA TN 3781"))
+    sheet.calc("F_1", f"k_s*pi**2*E/(12*(1 - nu**2))*(t_e/{short})**2*({ra} + ({rb} - {ra})/2*({short}/{long})**3)", "MPa",
+               N_("pružné kritické napětí pole mezi výztuhami"), N_("NACA TN 2661, rov. 32"))
+    sheet.calc("F_2", "R_d*5.34*pi**2*E/(12*(1 - nu**2))*(t_e/h_c)**2", "MPa", N_("totéž bez výztuh, dlouhá stojina"),
+               N_("NACA TN 2661, kap. 4.2"))
+    sheet.calc("F_s_el", "max(F_1, F_2)", "MPa", N_("rozhoduje vyšší hodnota"))
+    sheet.head(N_("Plasticita"))
+    pl.shear(sheet, "F_s", "F_s_el")
+    sheet.calc("q_1", "F_s*t_e", "N/mm", N_("smykový tok při vyboulení plechu mezi výztuhami"))
+    sheet.head(N_("Vyboulení stojiny i s výztuhami"))
+    s, web = part.section, part.b * part.t
+    if part.double:
+        inertia = 2 * (s.iy + s.area * part.arm ** 2)
+    else:
+        inertia = s.iy + s.area * web / (s.area + web) * part.arm ** 2
+    sheet.given("E_U", part.material.e, "MPa", N_("modul pružnosti výztuhy"), part.material.source)
+    sheet.given("h_U", part.length, "mm", N_("délka výztuhy mezi nýty v pásnicích"))
+    sheet.numeric("I", inertia, "mm⁴", N_("moment setrvačnosti výztuhy s plechem šířky b"))
+    d1 = sheet.calc("D_1", "E_U*I/b/1000", "N·m", N_("ohybová tuhost podél výztuh na jednotku šířky"))
+    d2 = sheet.calc("D_2", "E*t_e**3/(12*(1 - nu**2))/1000", "N·m", N_("ohybová tuhost napříč, jen plech"))
+    sheet.numeric("k_g", general.buckling(d1, d2, d2, 1.0, 0.0, 1.0) / (d1 ** 3 * d2) ** 0.25, "",
+                  N_("součinitel dlouhé ortotropní desky kloubově podepřené na pásnicích"), N_("vlastní číslo, shoda s Timošenkem a Gerem"))
+    q_g = sheet.calc("q_g", "1000*k_g*(D_1**3*D_2)**(1/4)/h_U**2", "N/mm", N_("smykový tok při vyboulení i s výztuhami"))
+    sheet.note(N_("Když je vyšší než u plechu, výztuhy zůstanou po vyboulení plechu rovné a vznikne diagonální tah."))
+    sheet.head(N_("Počátek boulení"))
+    sheet.calc("q_cr", "min(q_1, q_g)", "N/mm", N_("smykový tok na počátku boulení"))
+    return sheet.values["q_1"], q_g
+
+
+def outside(part: Girder) -> Note | None:
+    """Proč po vyboulení neplatí metoda s diagonálním tahem."""
+    if not (dt.family(part.skin) and dt.family(part.material)):
+        return dt.NO_ALLOY
+    if part.rivets == "countersunk":
+        return N_("Dovolená napětí stojiny s diagonálním tahem neplatí pro zapuštěné nýty.")
+    if part.foot < 0.6 * part.t:
+        return N_("Pata výztuhy je tenčí než 0,6 tloušťky stojiny, takové výztuhy zkoušky s diagonálním tahem nepokrývají.")
+    ratio = 0.7 * part.b * (part.t / (part.depth * part.stiff)) ** 0.25
+    limits = [("he/t", 100, part.depth / part.t, 1500), ("b/he", 0.2, part.b / part.depth, 1),
+              ("ωd", 0, ratio, 4)]
+    if not part.double:
+        limits.append(("s/b", 0, part.pitch / part.b, 0.25))
+    for name, low, value, high in limits:
+        if not low - 1e-6 <= value <= high + 1e-6:
+            return N_("{name} = {v:.3g} je mimo rozsah metody {a:g} až {b:g}.", name=name, v=value, a=low, b=high)
+    return None
+
+
+def _yield(sheet: Sheet, part: Girder, project: Project) -> float:
+    sheet.head(N_("Kluz"))
+    sheet.given("j_l", project.to_ultimate / project.safety, "", N_("provozní zatížení jako násobek zadaného"))
+    sheet.given("F_ty", part.skin.fty, "MPa", N_("mez kluzu stojiny v tahu"), part.skin.source)
+    return sheet.calc("RF_y", "0.5*F_ty/(j_l*q/t)", "", N_("kluz při provozním zatížení, čistý diagonální tah má napětí 2q/t"),
+                      N_("NACA TN 2661, kap. 3.13"))
+
+
+def unbuckled(part: Girder, q: float, project: Project, x: float) -> Check:
+    """Stojina, která se do početního zatížení nevyboulí a pro diagonální tah nemá podklady."""
+    sheet = _start(part, q)
+    sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
+    sheet.given("F_su", part.skin.fsu, "MPa", N_("pevnost ve smyku"), part.skin.source)
+    sheet.calc("RF_u", "F_su/(j_u*q/t)", "", N_("smyk při početním zatížení"))
+    sheet.note(N_("Oslabení dírami pro nýty výpočet nezahrnuje."))
+    _yield(sheet, part, project)
+    sheet.head(N_("Posouzení"))
+    sheet.given("x_cr", x, "", N_("násobek zadaného zatížení při vyboulení"), LISTED)
+    sheet.note(N_("Výpočet platí jen do vyboulení stojiny, proto rezervu omezuje i to."))
+    rf = sheet.calc("RF", "min(RF_u, RF_y, x_cr/j_u)", "", N_("rezerva stojiny"))
+    return judged("web", WEB, ULTIMATE, rf, project.required, sheet)
+
+
+def web(now: Tensioned, project: Project) -> Check:
+    part, sheet = now.part, _start(now.part, now.q / project.to_ultimate)
+    _upright(sheet, now)
+    _tension(sheet, now, project)
+    sheet.head(N_("Největší napětí stojiny"))
+    sheet.calc("C_1", "(1 + T**2)/(2*T) - 1", "", N_("oprava na úhel, 1/sin 2α − 1"), N_("NACA TN 2661, rov. 33a"))
+    sheet.given("I_F", part.stiff, "mm⁴", N_("součet momentů setrvačnosti pásnic"))
+    sheet.calc("w", "0.7*b*(t/(h_e*I_F))**(1/4)", "", N_("poddajnost pásnic ωd"), N_("NACA TN 2661, rov. 19a"))
+    flexible = sheet.values["w"]
+    sheet.numeric("C_2", float(np.interp(flexible, dt.FLEX, dt.C2)), "", N_("oprava na poddajnost pásnic, odečet z grafu"),
+                  N_("NACA TN 2661, obr. 18"))
+    sheet.calc("tau_m", "tau*(1 + k**2*C_1)*(1 + k*C_2)", "MPa", N_("největší smykové napětí"), N_("NACA TN 2661, rov. 33a"))
+    sheet.given("F_tu", part.skin.ftu, "MPa", N_("pevnost stojiny v tahu"), part.skin.source)
+    sheet.numeric("F_all", dt.allowed(part.skin, now.k(1.0)), "MPa",
+                  N_("dovolené napětí v řadě nýtů pro toto k, přepočtené na Ftu"), N_("NACA TN 2661, obr. 19"))
+    sheet.calc("U", "tau_m/F_all", "", N_("využití při početním zatížení"))
+    sheet.head(N_("Přitížení pásnic diagonálním tahem"))
+    sheet.calc("s_F", "k*q*j_u*h_e/(2*A_F*T)", "MPa", N_("tlak v pásnici navíc k ohybu nosníku"), N_("NACA TN 2661, kap. 4.16"))
+    sheet.numeric("C_3", float(np.interp(flexible, dt.FLEX, dt.C3)), "", N_("rozdělení tahu podél pásnice, odečet z grafu"),
+                  N_("NACA TN 2661, obr. 18"))
+    sheet.calc("M_F", "k*C_3*j_u*q*b**2*T/12/1000", "N·m", N_("místní ohyb pásnice nad výztuhou, uprostřed pole poloviční"),
+               N_("NACA TN 2661, kap. 4.16"))
+    sheet.note(N_("Pásnice program neposuzuje, tyto hodnoty přidejte do jejich výpočtu."))
+    x = dt.reach(lambda x: now.shear(x) / dt.allowed(part.skin, now.k(x)))
+    dt.at_limit(sheet, x, now.k(x), [("tau_x", now.shear(x), "MPa", N_("největší smykové napětí, rovná se dovolenému"))])
+    sheet.numeric("RF_u", x, "", N_("násobek početního zatížení na mezi únosnosti"))
+    _yield(sheet, part, project)
+    sheet.head(N_("Posouzení"))
+    rf = sheet.calc("RF", "min(RF_u, RF_y)", "", N_("rezerva stojiny"))
+    return judged("web", WEB, ULTIMATE, rf, project.required, sheet)
+
+
+def forced(now: Tensioned, project: Project) -> Check:
+    part, m = now.part, now.part.material
+    sheet = _start(part, now.q / project.to_ultimate)
+    _upright(sheet, now)
+    _tension(sheet, now, project)
+    sheet.head(N_("Zborcení paty"))
+    sheet.note(N_("Vlny stojiny ohýbají patu výztuhy. Rozhoduje tloušťka paty proti stojině, ne štíhlost výztuhy."))
+    sheet.numeric("m", dt.peak(part.b / part.length, now.k(1.0)), "", N_("největší k průměrnému napětí po délce výztuhy"),
+                  N_("NACA TN 2661, obr. 15"))
+    sheet.calc("s_m", "m*s_U", "MPa", N_("největší napětí výztuhy, v půlce délky"))
+    sheet.given("C", dt.CRIPPLING[dt.family(m)][part.double] * dt.KSI, "MPa",
+                N_("konstanta ze zkoušek, dolní okraj rozptylu"), N_("NACA TN 2661, rov. 36 a 37"))
+    sheet.calc("F_0_el", "C*k**(2/3)*(t_U/t)**(1/3)", "MPa", N_("dovolené napětí před opravou na plasticitu"),
+               N_("NACA TN 2661, rov. 36 a 37"))
+    sheet.given("n", m.n, "", N_("exponent křivky výztuhy, typická hodnota"), m.n_source)
+    sheet.numeric("F_0", now.forced(1.0), "MPa", N_("dovolené napětí, řešení rovnice F = Es/E · F_el"), N_("NACA TN 2661, kap. 4.10"))
+    if now.k(1.0) > 0:
+        sheet.calc("U", "s_m/F_0", "", N_("využití při početním zatížení"))
+    x = dt.reach(lambda x: now.top(x) / now.forced(x) if now.k(x) > 1e-9 else 0.0)
+    dt.at_limit(sheet, x, now.k(x), [("s_x", now.top(x), "MPa", N_("největší napětí výztuhy, rovná se dovolenému"))])
+    rf = sheet.numeric("RF", x, "", N_("rezerva do zborcení výztuhy"))
+    return judged("crippling", FORCED, ULTIMATE, rf, project.required, sheet)
+
+
+def column(now: Tensioned, project: Project) -> Check:
+    part, m = now.part, now.part.material
+    sheet = _start(part, now.q / project.to_ultimate)
+    _upright(sheet, now)
+    _tension(sheet, now, project)
+    sheet.head(N_("Vzpěr"))
+    if part.double:
+        sheet.calc("L_e", "h_U/sqrt(1 + k**2*max(3 - 2*b/h_U, 0))", "mm", N_("vzpěrná délka, výztuhu podpírá napnutý plech"),
+                   N_("NACA TN 2661, rov. 35"))
+        sheet.calc("f_U", "s_U", "MPa", N_("napětí pro vzpěr"))
+    else:
+        sheet.calc("L_e", "h_U/2", "mm", N_("náhradní délka výstředně tlačené výztuhy"), N_("NACA TN 2661, kap. 4.11"))
+        sheet.calc("f_U", "s_U*A_Ue/A_U", "MPa", N_("průměrné napětí po průřezu"), N_("NACA TN 2661, rov. 38"))
+    sheet.calc("F_e", "pi**2*E_U*(rho/L_e)**2", "MPa", N_("pružné napětí při vybočení"), N_("Euler"))
+    sheet.given("n", m.n, "", N_("exponent křivky výztuhy, typická hodnota"), m.n_source)
+    sheet.numeric("F_c", now.column(1.0), "MPa", N_("dovolené napětí, Euler s tečným modulem, nejvýš mez kluzu"), N_("Niu, kap. 10.2"))
+    if part.double and part.cut:
+        _split(sheet, now)
+        sheet.numeric("phi", now.split(1.0), "", N_("snížení únosnosti kvůli slabším nýtům"), N_("NACA TN 2661, obr. 21"))
+        sheet.calc("F_c", "phi*F_c", "MPa", N_("dovolené napětí snýtované dvojice"))
+    elif part.double:
+        sheet.note(N_("Platí, jen když nýty drží dvojici pohromadě. Zadejte jejich únosnost ve střihu, slabé nýty vzpěr snižují."))
+    single = not part.double
+    sheet.calc("U", "max(f_U/F_c, s_U/F_cy)" if single else "f_U/F_c", "", N_("využití při početním zatížení"))
+    share = now.effective / now.area
+    x = dt.reach(lambda x: max(now.upright(x) * share / (now.column(x) * now.split(x)), now.upright(x) / sheet.values["F_cy"] * single))
+    dt.at_limit(sheet, x, now.k(x), [("f_x", now.upright(x) * share, "MPa", N_("napětí pro vzpěr v tu chvíli"))])
+    rf = sheet.numeric("RF", x, "", N_("rezerva do vybočení výztuhy"))
+    return judged("column", COLUMN, ULTIMATE, rf, project.required, sheet)
+
+
+def _split(sheet: Sheet, now: Tensioned) -> None:
+    part = now.part
+    sheet.head(N_("Nýty dvojice výztuh ve střihu"))
+    sheet.given("s", part.pitch, "mm", N_("rozteč nýtů"))
+    sheet.numeric("B", now.leg, "mm", N_("výška výztuhy nad stojinou"))
+    if "L_e" not in sheet.values:
+        sheet.calc("L_e", "h_U/sqrt(1 + k**2*max(3 - 2*b/h_U, 0))", "mm", N_("vzpěrná délka, výztuhu podpírá napnutý plech"),
+                   N_("NACA TN 2661, rov. 35"))
+    sheet.calc("P_R", "2.5*F_cy*A_s*e*h_U/(B*L_e)", "N", N_("potřebná únosnost všech nýtů výztuhy, aby nesla jako celek"),
+               N_("Niu, rov. 12.4.17; NACA TN 2661, rov. 40"))
+    if part.cut:
+        sheet.given("P_s", part.cut, "N", N_("únosnost nýtu ve střihu"), N_("zadal uživatel"))
+        sheet.calc("P_a", "P_s*h_U/s", "N", N_("únosnost všech nýtů výztuhy"))
+
+
+def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
+    part, sheet = now.part, _start(now.part, now.q / project.to_ultimate)
+    if buckled:
+        _upright(sheet, now)
+        _tension(sheet, now, project)
+    else:
+        sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
+        sheet.given("h_e", part.depth, "mm", N_("výška mezi těžišti pásnic"))
+        sheet.given("k", now.k(1.0), "", N_("součinitel diagonálního tahu, stojina se nevyboulí"))
+    sheet.head(N_("Nýty stojiny v pásnicích"))
+    sheet.given("h_R", part.gauge or part.depth, "mm", N_("výška mezi řadami nýtů v pásnicích"))
+    edge = sheet.calc("q_R", "j_u*q*h_e/h_R*(1 + 0.414*k)", "N/mm", N_("početní smykový tok v nýtech"), N_("NACA TN 2661, rov. 34"))
+    if part.seam:
+        sheet.given("q_a", part.seam, "N/mm", N_("únosnost nýtů stojiny v pásnici"), N_("zadal uživatel"))
+    if not buckled:
+        if not part.seam:
+            return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů stojiny v pásnici. Při početním zatížení musí unést "
+                                                          "{a:.0f} N/mm.", a=edge), OPEN, sheet)
+        rf = dt.reach(lambda x: now.edge(x) / part.seam)
+        sheet.numeric("RF", rf, "", N_("rezerva nýtů"))
+        return judged("rivets", JOINTS, ULTIMATE, rf, project.required, sheet)
+    sheet.head(N_("Nýty na konci výztuhy"))
+    end = sheet.calc("P_U", "s_U*A_Ue", "N", N_("síla výztuhy do pásnice"), N_("NACA TN 2661, rov. 39"))
+    if part.joint:
+        sheet.given("P_e", part.joint, "N", N_("únosnost nýtů na konci výztuhy"), N_("zadal uživatel"))
+    sheet.head(N_("Nýty výztuhy v tahu"))
+    if "s" not in sheet.values:
+        sheet.given("s", part.pitch, "mm", N_("rozteč nýtů"))
+    sheet.given("F_tu", part.skin.ftu, "MPa", N_("pevnost stojiny v tahu"), part.skin.source)
+    pull = sheet.calc("P_n", f"{0.15 if part.double else 0.22}*t*F_tu*s", "N", N_("potřebná únosnost jednoho nýtu, nezávisí na zatížení"),
+                      N_("NACA TN 2661, rov. 41 a 42"))
+    if part.pull:
+        sheet.given("P_t", part.pull, "N", N_("únosnost nýtu v tahu"), N_("zadal uživatel"))
+    if part.double:
+        _split(sheet, now)
+        sheet.note(N_("Slabší nýty snižují únosnost ve vzpěru, je to započítané v listu Vzpěr výztuhy."))
+    sheet.head(N_("Boulení mezi nýty výztuhy"))
+    m = part.skin if pl.cladding(part.skin.clad, part.t) * part.t <= part.foot else part.material
+    thin = min(pl.cladding(part.skin.clad, part.t) * part.t, part.foot)
+    fcy = m.core if m.clad else m.fcy
+    sheet.given("t_n", thin, "mm", N_("tenčí ze stojiny a paty výztuhy"))
+    sheet.given("E_n", m.e, "MPa", N_("modul pružnosti tenčího plechu"), m.source)
+    sheet.given("c", RIVETS[part.rivets], "", N_("vetknutí plechu pod hlavou nýtu"), N_("Niu, str. 613 a 614"))
+    sheet.calc("F_r_el", "0.9*c*E_n*(t_n/s)**2", "MPa", N_("pružné napětí při boulení mezi nýty"), N_("Niu, rov. 14.3.1, str. 613"))
+    between = sheet.numeric("F_r", min(pl.reduced(sheet.values["F_r_el"], m.e, fcy, m.n), fcy), "MPa",
+                            N_("skutečné napětí, řešení rovnice F = η · F_el"), pl.ETA_C)
+    sheet.numeric("s_m", now.top(1.0), "MPa", N_("největší napětí výztuhy při početním zatížení"),
+                  N_("list Zborcení výztuhy vlnami stojiny"))
+    needs = {"a": edge, "b": end, "c": pull}
+    if not (part.seam and part.joint and part.pull and (part.cut or not part.double)):
+        reason = N_("Zadejte únosnosti nýtů. Při početním zatížení musí unést: stojina v pásnici {a:.0f} N/mm, konec výztuhy {b:.0f} N, "
+                    "jeden nýt výztuhy v tahu {c:.0f} N.", **needs)
+        if part.double:
+            reason = N_("Zadejte únosnosti nýtů. Při početním zatížení musí unést: stojina v pásnici {a:.0f} N/mm, konec výztuhy "
+                        "{b:.0f} N, jeden nýt výztuhy v tahu {c:.0f} N a ve střihu {d:.0f} N.",
+                        **needs, d=sheet.values["P_R"] * part.pitch / part.length)
+        return unjudged("rivets", JOINTS, ULTIMATE, reason, OPEN, sheet)
+    x = dt.reach(lambda x: max(now.edge(x) / part.seam, now.end(x) / part.joint, now.top(x) / between))
+    sheet.head(N_("Posouzení"))
+    sheet.numeric("x_n", x, "", N_("násobek početního zatížení, při kterém první z nýtů nebo plech mezi nimi dosáhne únosnosti"))
+    sheet.note(dt.NEED)
+    rf = sheet.calc("RF", "x_n" if part.pull >= pull else "min(x_n, P_t/P_n)", "", N_("rezerva nýtů"))
+    return judged("rivets", JOINTS, ULTIMATE, rf, project.required, sheet)
+
+
+def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Check]:
+    q = abs(loads[0])
+    sheet = _start(part, q)
+    between, whole = onset(sheet, part)
+    x = sheet.calc("x_cr", "q_cr/q", "", N_("násobek zadaného zatížení při vyboulení"))
+    shape = buckling(max(part.between / part.clear, 0.1), "SSSS", nu=part.skin.nu, ks=1.0, shape=True).shape
+    first = onset_check(project, part, sheet, x, shape, None, ONSET)
+    buckled = x < project.to_ultimate * project.required
+    now = Tensioned(part, q * project.to_ultimate, min(between, whole))
+    if buckled and whole < between:
+        out = _start(part, q)
+        out.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
+        out.given("q_g", whole, "N/mm", N_("smykový tok při vyboulení i s výztuhami"), LISTED)
+        out.note(N_("Výztuhy jsou poddajné, vyboulí se společně se stojinou a diagonální tah nevznikne."))
+        rf = out.calc("RF", "q_g/(j_u*q)", "", N_("rezerva do vyboulení stojiny i s výztuhami"))
+        return [first, judged("general", WHOLE, ULTIMATE, rf, project.required, out)]
+    trouble = outside(part)
+    if buckled and trouble:
+        return [first, unjudged("post", POST, ULTIMATE, trouble, BEYOND)]
+    if trouble or whole < between:
+        return [first, unbuckled(part, q, project, x), rivets(now, project, False)]
+    out = [first, web(now, project)]
+    if buckled:
+        out += [forced(now, project), column(now, project)]
+    return [*out, rivets(now, project, buckled)]

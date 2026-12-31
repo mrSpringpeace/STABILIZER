@@ -1,0 +1,111 @@
+"""Neúplný diagonální tah: plech po vyboulení smykem mezi výztuhami. Metoda a grafy NACA TN 2661 (Kuhn, Peterson, Levin, 1952)."""
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.optimize import brentq
+
+from ..i18n import N_, Note
+from ..model.material import Material
+from .sheet import Sheet
+
+KSI = 6.894757293168
+NACA = "NACA TN 2661"
+RATIO = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)                    # obr. 12(b), tloušťka paty k tloušťce plechu
+BOTH = (0.0, 0.25, 0.5, 0.75, 1.0, 1.2, 1.34, 1.43, 1.49, 1.57, 1.62)
+ONE = (0.0, 0.085, 0.225, 0.45, 0.7, 0.95, 1.125, 1.19, 1.24, 1.29, 1.31)
+FLEX = (0.0, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 3.75, 4.0)    # obr. 18, poddajnost pásnic ωd
+C2 = (0.0, 0.0, 0.01, 0.025, 0.048, 0.08, 0.125, 0.195, 0.3, 0.42, 0.565, 0.7, 0.84, 0.97)
+C3 = (1.0, 1.0, 1.0, 0.99, 0.975, 0.96, 0.94, 0.92, 0.89, 0.86, 0.83, 0.8, 0.765, 0.725)
+SPLIT = ((0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0), (0.0, 0.78, 0.83, 0.87, 0.9, 0.93, 0.95, 0.97, 0.985, 1.0))   # obr. 21
+LEVEL = (0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)      # obr. 19, k
+ALLOWED = {"2024": (62.0, (27.5, 26.65, 25.7, 24.95, 24.35, 23.8, 23.4, 23.05, 22.8, 22.4, 22.1, 21.95, 21.8, 21.65, 21.55)),
+           "7075": (72.0, (34.8, 33.45, 32.3, 31.25, 30.4, 29.7, 29.1, 28.65, 28.3, 27.9, 27.75, 27.65, 27.55, 27.5, 27.45))}
+CRIPPLING = {"2024": (26.0, 21.0), "7075": (32.5, 26.0)}                               # rov. 36 a 37, výztuhy z jedné a z obou stran
+NEED = N_("Požadavek na tah nezávisí na zatížení. Splněný RF neomezuje, u nesplněného je RF nejvýš poměr únosnosti a požadavku.")
+NO_ALLOY = N_("Zkoušky s diagonálním tahem jsou jen pro slitiny 2024-T3 a 7075-T6.")
+
+
+def family(m: Material) -> str:
+    """Slitina ze zkoušek; prázdné = žádná."""
+    return next((key for key, tempers in (("2024", ("T3", "T4")), ("7075", ("T6",)))
+                 if any(m.name.startswith(f"{key}-{t}") for t in tempers)), "")
+
+
+def factor(ratio: float) -> float:
+    """Podíl smyku přenášený diagonálním tahem, ``ratio`` je zatížení k zatížení při vyboulení. Rovný plech."""
+    return math.tanh(0.5 * math.log10(ratio)) if ratio > 1 else 0.0
+
+
+@dataclass(frozen=True)
+class Field:
+    """Vyboulené pole: ``across`` a ``along`` jsou poměry plochy výztuhy a pásnice k ploše plechu, který k nim patří."""
+    e: float                                   # plech
+    nu: float
+    ea: float                                  # výztuha napříč (svislá) a podélná
+    el: float
+    across: float
+    along: float
+
+    def tangent(self, k: float, across: float = 1.0, along: float = 1.0) -> float:
+        """tg α z rovnosti přetvoření, rov. 30; ``along`` zmenšuje spolupůsobící plech u podélné výztuhy při tlaku."""
+        if k <= 0:
+            return 1.0
+
+        def miss(tan: float) -> float:
+            double = 2 * tan / (1 + tan * tan)                 # sin 2α
+            sheet = (2 * k / double + (1 - k) * (1 + self.nu) * double) / self.e
+            upright = -k * tan / (self.across + 0.5 * (1 - k) * across) / self.ea
+            flange = -k / tan / (self.along + 0.5 * (1 - k) * along) / self.el
+            return tan * tan - (sheet - flange) / (sheet - upright)
+        return float(brentq(miss, 0.05, 20.0, xtol=1e-10))
+
+
+def peak(ratio: float, k: float) -> float:
+    """Největší k průměrnému napětí ve výztuze, obr. 15; ``ratio`` je rozteč výztuh k jejich délce."""
+    return 1 + (1 - k) * max(0.78 - 0.65 * ratio, 0.0)
+
+
+def allowed(m: Material, k: float) -> float:
+    """Dovolené smykové napětí stojiny [MPa] pro napětí s opravou na úhel."""
+    top, curve = ALLOWED[family(m)]
+    return float(np.interp(k, LEVEL, curve)) * m.ftu / top
+
+
+def forced(m: Material, k: float, ratio: float, double: bool) -> float:
+    """Dovolené napětí výztuhy proti vynucenému zborcení paty od vln plechu; ``ratio`` je tloušťka paty k tloušťce plechu."""
+    elastic = CRIPPLING[family(m)][double] * KSI * k ** (2 / 3) * ratio ** (1 / 3)
+    fcy = m.core if m.clad else m.fcy
+    if elastic <= 0:
+        return 0.0
+    return float(brentq(lambda f: f * (1 + 0.002 * m.e / fcy * (f / fcy) ** (m.n - 1)) - elastic, 0.0, elastic * (1 + 1e-12)))
+
+
+def reach(used: Callable[[float], float]) -> float:
+    """Násobek početního zatížení, při kterém využití ``used`` dosáhne jedné."""
+    high = 1.0
+    while used(high) < 1:
+        high *= 2
+        if high > 1e6:
+            return math.inf
+    return float(brentq(lambda x: min(used(x), 2.0) - 1, 0.0, high, xtol=1e-12, rtol=1e-12))
+
+
+def factor_steps(sheet: Sheet, ratio: str, source: Note | str = N_("NACA TN 2661, rov. 27")) -> float:
+    """Zapíše poměr zatížení k vyboulení a součinitel diagonálního tahu při početním zatížení."""
+    sheet.calc("r", ratio, "", N_("početní zatížení k zatížení při vyboulení"))
+    if sheet.values["r"] > 5:
+        sheet.note(N_("Při opakovaném zatížení doporučuje Niu poměr nejvýš 5 kvůli únavě."), N_("Niu, str. 487"))
+    return sheet.calc("k", "tanh(0.5*log10(max(r, 1)))", "", N_("součinitel diagonálního tahu, 0 smyk, 1 čistý tah"), source)
+
+
+def at_limit(sheet: Sheet, x: float, k: float, rows: list[tuple[str, float, str, Note]]) -> None:
+    """Stav na mezi únosnosti: napětí neroste úměrně zatížení, proto RF není prostý podíl."""
+    sheet.head(N_("Na mezi únosnosti"))
+    sheet.note(N_("Napětí ani dovolené hodnoty nejsou úměrné zatížení, RF se proto hledá opakovaným výpočtem."))
+    sheet.numeric("k_x", k, "", N_("součinitel diagonálního tahu při {x:.4g} násobku početního zatížení", x=x))
+    for name, value, unit, text in rows:
+        sheet.numeric(name, value, unit, text)

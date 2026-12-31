@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- Webs with stiffeners after buckling by diagonal tension: web strength, forced crippling and column strength of the
+  stiffeners, rivets, and the extra load on the flanges
+- Stiffened panels whose skin buckles in shear below the ultimate load are now assessed; they need the area of the rib flange
+
 ## 0.6.0
 
 - Stiffened panels with air pressure on the skin: bending between ribs magnified by the axial load, rivet pull from suction

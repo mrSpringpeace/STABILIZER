@@ -242,30 +242,21 @@ class Row:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Panel(Shaped):
-    """Potah s rovnoběžnými výztuhami v tlaku. ``material`` a průřez patří výztuze, která stojí patou na potahu."""
+class Stiffened(Shaped):
+    """Plech s rovnoběžnými výztuhami. ``material`` a průřez patří výztuze, která stojí patou na plechu."""
     skin: Material
-    t: float                                   # potah
+    t: float                                   # plech
     b: float                                   # rozteč výztuh
-    c: float = 1.0                             # uložení konců pro ohyb kolmo k potahu, L' = L/√c
-    cm: float = 2.0                            # uložení pro moment od tlaku na potah uprostřed a nad žebry
-    cs: float = 3.5
     rivets: str = "universal"
     pitch: float
-    d: float                                   # průměr nýtu
     offset: float = 0.0                        # od střednice stojiny k řadě nýtů, 0 = střed paty
     pull: float = 0.0                          # únosnost jednoho nýtu v tahu [N], 0 = neznámá
 
-    KIND = "panel"
-    TITLE = N_("Vyztužený panel")
-    LOADS = (Load("n", "Nx", N_("Tlak na jednotku šířky panelu, podél výztuh, tah záporně")),
-             Load("s", "Nxy", N_("Smykový tok v potahu")),
-             Load("p", "p", N_("Tlak vzduchu na vnější stranu potahu, sání záporně"), "kPa"))
     ALLOWED = tuple(s for s in SHAPES if s != "O")
 
     @property
     def outline(self) -> tuple[Wall, ...]:
-        """Pata je vždy dole; T se proto otočí pásnicí k potahu."""
+        """Pata je vždy dole; T se proto otočí pásnicí k plechu."""
         lines = super().outline
         return tuple((y1, -z1, y2, -z2, t) for y1, z1, y2, z2, t in lines) if self.shape == "T" else lines
 
@@ -291,27 +282,103 @@ class Panel(Shaped):
         """Vzdálenost krajních řad nýtů jedné výztuhy."""
         return self.rows[-1].y - self.rows[0].y
 
+    @property
+    def foot(self) -> float:
+        """Tloušťka paty."""
+        return self.section.walls[self.rows[0].wall][2]
+
+    @property
+    def arm(self) -> float:
+        """Od střednice plechu k těžišti výztuhy."""
+        return float(-self.section.points[:, 1].min()) + (self.foot + self.t) / 2
+
     def is_sound(self) -> bool:
         return super().is_sound() and self.rivets in RIVETS
 
     def problems(self) -> list[Note]:
         found = super().problems()
         found += [note for note in ill_fitting(self.skin, self.t) if note not in found]
-        if not 0.25 <= self.c <= 4:
-            found.append(N_("Součinitel uložení c musí být mezi 0,25 a 4."))
-        if not all(1 <= c <= 4 for c in (self.cm, self.cs)):
-            found.append(N_("Uložení pro ohyb tlakem na potah musí být mezi 1 (kloub) a 4 (vetknutí)."))
-        if min(self.pitch, self.d) <= 0 or min(self.offset, self.pull) < 0:
-            found.append(N_("Zadejte rozteč a průměr nýtů."))
+        if self.pitch <= 0 or min(self.offset, self.pull) < 0:
+            found.append(N_("Zadejte rozteč nýtů."))
         if bad := self.misshapen():
             return found + [note for note in bad if note not in found]
         s, rows = self.section, self.rows
         if not rows:
-            found.append(N_("Výztuha musí mít dole vodorovnou patu, která leží na potahu a navazuje na stojinu."))
+            found.append(N_("Výztuha musí mít dole vodorovnou patu, která leží na plechu a navazuje na stojinu."))
         elif self.offset and self.offset >= min(s.width(r.wall) for r in rows):
             found.append(N_("Řada nýtů leží mimo patu výztuhy."))
         elif self.b <= max(float(np.ptp(s.points[:, 0])), 1.2 * self.spread):
             found.append(N_("Rozteč výztuh musí být větší než jejich šířka."))
+        return found
+
+
+@dataclass(frozen=True, kw_only=True)
+class Panel(Stiffened):
+    """Potah s podélnými výztuhami v tlaku, se smykem a tlakem vzduchu."""
+    c: float = 1.0                             # uložení konců pro ohyb kolmo k potahu, L' = L/√c
+    cm: float = 2.0                            # uložení pro moment od tlaku na potah uprostřed a nad žebry
+    cs: float = 3.5
+    d: float                                   # průměr nýtu
+    rib: float = 0.0                           # plocha pásnice žebra [mm²] pro diagonální tah, 0 = neznámá
+
+    KIND = "panel"
+    TITLE = N_("Vyztužený panel")
+    LOADS = (Load("n", "Nx", N_("Tlak na jednotku šířky panelu, podél výztuh, tah záporně")),
+             Load("s", "Nxy", N_("Smykový tok v potahu")),
+             Load("p", "p", N_("Tlak vzduchu na vnější stranu potahu, sání záporně"), "kPa"))
+
+    def problems(self) -> list[Note]:
+        found = super().problems()
+        if not 0.25 <= self.c <= 4:
+            found.append(N_("Součinitel uložení c musí být mezi 0,25 a 4."))
+        if not all(1 <= c <= 4 for c in (self.cm, self.cs)):
+            found.append(N_("Uložení pro ohyb tlakem na potah musí být mezi 1 (kloub) a 4 (vetknutí)."))
+        if self.d <= 0:
+            found.append(N_("Zadejte průměr nýtů."))
+        if self.rib < 0:
+            found.append(N_("Plocha žebra nesmí být záporná."))
+        return found
+
+
+@dataclass(frozen=True, kw_only=True)
+class Girder(Stiffened):
+    """Stojina nosníku mezi pásnicemi se svislými výztuhami. ``skin`` je plech stojiny, ``length`` délka výztuhy mezi nýty v pásnicích."""
+    double: bool = False                       # výztuhy z obou stran stojiny
+    depth: float                               # mezi těžišti pásnic
+    clear: float                               # světlá výška mezi pásnicemi, u jednostranných mezi řadami nýtů
+    gauge: float = 0.0                         # mezi řadami nýtů stojiny v pásnicích, 0 = jako depth
+    cap: float                                 # plocha menší pásnice [mm²]
+    stiff: float                               # součet momentů setrvačnosti obou pásnic [mm⁴]
+    tf: float                                  # tloušťka ramene pásnice na stojině
+    twin: bool = True                          # pásnice drží stojinu z obou stran
+    cut: float = 0.0                           # únosnost jednoho nýtu výztuhy ve střihu [N], 0 = neznámá
+    seam: float = 0.0                          # únosnost nýtů stojiny v pásnici [N/mm]
+    joint: float = 0.0                         # únosnost nýtů na konci výztuhy [N]
+
+    KIND = "girder"
+    TITLE = N_("Stojina s výztuhami")
+    LOADS = (Load("s", "q", N_("Smykový tok ve stojině")),)
+    ALLOWED = ("L", "Z", "U", "T", "I", "own")
+
+    @property
+    def pair(self) -> int:
+        return 2 if self.double else 1
+
+    @property
+    def between(self) -> float:
+        """Šířka pole stojiny v boulení: u oboustranných výztuh světlá, u jednostranných mezi řadami nýtů."""
+        s = self.section
+        feet = [s.points[n][0] for r in self.rows for n in s.walls[r.wall][:2]]
+        return self.b - float(np.ptp(feet)) if self.double else self.b
+
+    def problems(self) -> list[Note]:
+        found = super().problems()
+        if min(self.depth, self.clear, self.cap, self.stiff, self.tf) <= 0:
+            found.append(N_("Výška stojiny, světlá výška a údaje pásnic musí být větší než nula."))
+        elif self.clear > self.length + EPS or self.clear > self.depth + EPS:
+            found.append(N_("Světlá výška nesmí být větší než výška stojiny ani než délka výztuhy."))
+        if min(self.gauge, self.cut, self.seam, self.joint) < 0:
+            found.append(N_("Únosnosti nýtů a rozměry nesmí být záporné."))
         return found
 
 
@@ -363,7 +430,7 @@ class Web(Part):
         return found
 
 
-KINDS: dict[str, type[Part]] = {c.KIND: c for c in (Plate, Profile, Web, Panel)}
+KINDS: dict[str, type[Part]] = {c.KIND: c for c in (Plate, Profile, Web, Girder, Panel)}
 
 
 @dataclass(frozen=True)

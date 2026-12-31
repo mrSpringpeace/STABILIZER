@@ -158,6 +158,34 @@ Výpočet platí pro stojinu, kde ohyb nosníku nesou pásnice. Velké otvory v 
 takový případ je potřeba ověřit zkouškou. List uvádí i špičku napětí u okraje otvoru pro posouzení únavy; u rohů
 s malým zaoblením bývá ve skutečnosti ještě vyšší.
 
+## Stojina s výztuhami
+
+Plná stojina nosníku mezi dvěma pásnicemi, rozdělená svislými výztuhami, zatížená smykovým tokem q. Po vyboulení se stojina
+neporuší: smyk dál přenáší šikmý tah v plechu, který stlačuje výztuhy a pásnice. Součinitel k říká, jak velký díl smyku už
+nese tah; 0 je čistý smyk a 1 čistý tah. Výpočet jde podle NACA TN 2661, ze které vychází i Niu, kap. 12.4.
+
+| Kontrola | Co hlídá | Podklad |
+|---|---|---|
+| Boulení stojiny | první vlny mezi výztuhami | NACA TN 2661, kap. 4.2 |
+| Pevnost stojiny | největší smykové napětí v řadě nýtů, kluz při provozním zatížení | NACA TN 2661, kap. 4 |
+| Zborcení výztuhy vlnami stojiny | vlny plechu ohýbají patu výztuhy | NACA TN 2661, rov. 36 a 37 |
+| Vzpěr výztuhy | vybočení výztuhy mezi pásnicemi | NACA TN 2661, rov. 35 a 38 |
+| Nýty | stojina v pásnicích, konec výztuhy, tah a střih nýtů výztuhy | NACA TN 2661, kap. 4 |
+| Vyboulení stojiny i s výztuhami | místo diagonálního tahu, když jsou výztuhy příliš poddajné | vlastní číslo |
+
+Napětí po vyboulení roste jinak než zatížení. RF je proto násobek zatížení, při kterém se napětí rovná dovolenému, a program
+ho hledá opakovaným výpočtem.
+
+Bez únosností nýtů zůstane kontrola nýtů neposouzená a program napíše, kolik musí nýty unést. U výztuh z obou stran nýty
+drží dvojici pohromadě; slabé nýty snižují i únosnost ve vzpěru, ale jen když zadáte jejich únosnost ve střihu.
+
+Zkoušky pokrývají slitiny 2024-T3 a 7075-T6, nýty s vyčnívající hlavou, výztuhy blíž než výška stojiny a patu výztuhy
+nejméně 0,6 tloušťky stojiny. Mimo tento rozsah program únosnost neposoudí a napíše proč.
+
+Pásnice program neposuzuje. List *Pevnost stojiny* uvádí, jaký tlak a místní ohyb do nich diagonální tah přidá; tyto
+hodnoty přičtěte k ohybu nosníku. Výpočet nezahrnuje krajní pole nosníku ani otvory. Při opakovaném zatížení doporučuje Niu
+kvůli únavě nejvýš pětinásobek zatížení při vyboulení.
+
 ## Vyztužený panel
 
 Potah s rovnoběžnými výztuhami v tlaku podél výztuh, ve smyku a s tlakem vzduchu na potah. Zatížení Nx je na jednotku
@@ -174,6 +202,8 @@ stěny.
 | Zvlnění potahu | potah se zvlní i s patou výztuhy a táhne za nýty | NACA TN 3785 |
 | Ohyb tlakem na potah | tlak nebo tah v potahu a na konci výztuhy, uprostřed a nad žebrem | Niu, kap. 14.4 |
 | Smyk panelu | společný tlak a smyk, i vyboulení celého panelu mezi žebry | Niu, kap. 11.5; vlastní číslo |
+| Potah s diagonálním tahem | pevnost potahu po vyboulení smykem | NACA TN 2661, kap. 9; Niu, kap. 12.5 |
+| Nýty při diagonálním tahu | tah v nýtech od vln potahu | NACA TN 2661, rov. 42 |
 
 Po vyboulení nese potah jen u řad nýtů. Nosná šířka závisí na napětí a napětí na nosné šířce, program obojí řeší
 společně a nosný potah ve výkresu zvýrazní.
@@ -194,9 +224,10 @@ je násobek, kterým se zvětší všechna zatížení najednou, tedy i tlak vzd
 doporučuje cm = 2 pro moment uprostřed a cs = 3,5 pro moment nad žebrem. Kladný tlak uprostřed stlačuje potah a nad žebrem
 volný konec výztuhy, sání naopak.
 
-Smyk program posoudí, dokud se potah nevyboulí. Vyboulí-li se dřív než při početním zatížení, přenáší smyk diagonální tah.
-Ten program u panelu nepočítá a kontrola zůstane mimo platnost metody, i kdyby byl smyk malý. Pomůže silnější potah nebo
-menší rozteč výztuh.
+Vyboulí-li se potah dřív než při početním zatížení, přenáší smyk diagonální tah stejně jako u stojiny s výztuhami. Výztuha
+pak nese tlak panelu i tlak od diagonálního tahu a jejich využití se sčítají. Program k tomu potřebuje plochu pásnice žebra;
+bez ní zůstane smyk neposouzený. Žebro samo neposuzuje, tlak v jeho pásnici uvádí list *Smyk panelu*. Metoda platí pro
+slitiny 2024-T3 a 7075-T6 a nýty s vyčnívající hlavou. Potah se bere jako rovný.
 
 Výpočet nezahrnuje místní ohyb potahu tlakem mezi výztuhami, excentricitu osové síly ani díry pro nýty v taženém průřezu.
 
@@ -241,7 +272,8 @@ Zadání se ukládá do souboru `.stab`, což je čitelný text ve formátu JSON
 
 ## Zdroje
 
-- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, kap. 10, 11, 13 a 14
+- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, kap. 10 až 14
+- P. Kuhn, J. P. Peterson, L. R. Levin, *A Summary of Diagonal Tension, Part I*, NACA TN 2661, 1952
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part I*, NACA TN 3781
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part III*, NACA TN 3783
 - NASA SP-8007, *Buckling of Thin-Walled Circular Cylinders*

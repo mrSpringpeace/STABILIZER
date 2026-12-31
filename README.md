@@ -30,8 +30,11 @@ Python · PySide6 · NumPy · SciPy · python-docx.
   by finite strips including distortion, crippling, and column buckling by bending and twist together.
 - **Webs with holes** — shear in webs with flanged, beaded or plain round holes, oblong and rectangular cutouts: buckling
   by the finite element method, collapse from NACA tests, net sections and the load for the rivets.
+- **Webs with stiffeners** — beam webs that keep carrying shear after buckling by diagonal tension: web strength, forced
+  crippling and column strength of the stiffeners, rivets, and the extra load on the flanges.
 - **Stiffened panels** — skin with stringers in compression, shear and air pressure: skin and stringer buckling, column
-  strength with effective skin, bending between ribs, inter-rivet buckling, wrinkling and the pull on the rivets.
+  strength with effective skin, bending between ribs, inter-rivet buckling, wrinkling, the pull on the rivets, and diagonal
+  tension once the skin buckles in shear.
 - **Calculation sheet** — every step with the formula, the substitution, the result and the source. The number is
   evaluated from the very formula that is printed next to it.
 - **Two limit states** — the onset of buckling and the ultimate failure are kept apart. You choose the load up to which
@@ -82,6 +85,11 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | The same panel with lateral load 50 lb/in | Niu, p. 640 | 9 434 lb/in | 9 274 lb/in |
 | Wide orthotropic plate in shear, *k*, 8 stiffness ratios | Timoshenko, Gere | 13.17 to 8.125 | within 0.4 % |
 | Short panels with Z stringers, 148 shapes | formula from tests, NACA TN 3785 | ±10 % scatter | 0.68 to 1.11 of the formula, then limited by it |
+| Beam I-40-4Da, stiffener stress / column allowable | NACA TN 2661, example 1 | 16.9 / 16.5 ksi | 17.2 / 16.4 ksi |
+| The same beam at its failing load, RF | test, column failure of the stiffener | 1 | 0.89, the same failure |
+| Beam V-12-10S at its failing load, RF | NACA TN 2661, example 2, web ruptured | 1 | 0.89 stiffener crippling, 0.91 web |
+| Web with single angles, stiffener stress / crippling allowable | Niu, p. 498 | 12.3 / 15.0 ksi | 11.7 / 14.0 ksi |
+| Panel stringer in diagonal tension, peak to average stress | Niu, p. 518 | 1.22 | 1.22 |
 | Extruded zed, crippling | Niu, p. 445 | 66.4 ksi | 66.3 ksi |
 | Johnson-Euler column, L'/ρ = 42 | Niu, p. 450 | 33.0 ksi | 32.8 ksi |
 | Formed sections, crippling, 14 tests | NACA TN 3784 | measured | 7 % lower on average, at most 12 % |

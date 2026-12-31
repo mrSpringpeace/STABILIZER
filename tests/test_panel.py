@@ -264,7 +264,8 @@ def test_general_buckling_of_a_shallow_panel():
     assert v["N_g"] < v["F_s"] * part.t and v["R_s"] == pytest.approx(5 / v["N_g"])
 
 
-def test_shear_after_skin_buckling_is_not_judged():
+def test_shear_after_skin_buckling_needs_the_rib():
     part = replace(ZED, t=1.0, b=150.0, skin=find("2024-T3", 1.0))
     found = checks(part, 60.0, 10.0)["shear"]
-    assert found.state == BEYOND and found.rf is None
+    assert found.state == OPEN and found.rf is None
+    assert checks(replace(part, rib=300.0, rivets="universal"), 60.0, 10.0)["shear"].rf > 0

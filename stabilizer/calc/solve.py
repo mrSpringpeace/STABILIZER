@@ -5,11 +5,11 @@ from collections.abc import Callable
 from functools import lru_cache
 
 from ..model.project import Part, Project
-from . import panel, plate, profile, web
+from . import girder, panel, plate, profile, web
 from .result import CaseResult, Check, PartResult
 
 SOLVERS: dict[str, Callable[..., list[Check]]] = {"plate": plate.check, "profile": profile.check, "web": web.check,
-                                               "panel": panel.check}
+                                               "panel": panel.check, "girder": girder.check}
 
 
 @lru_cache(maxsize=256)

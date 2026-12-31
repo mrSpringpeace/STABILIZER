@@ -162,6 +162,36 @@ The calculation is valid for a web in which the beam flanges carry the bending. 
 reduce the strength more; such a case needs a test. The sheet also gives the peak stress at the edge of the hole for
 a fatigue check; at corners with a small radius the real peak is even higher.
 
+## Web with stiffeners
+
+A solid beam web between two flanges, divided by upright stiffeners and loaded by the shear flow q. Buckling does not make
+the web fail: the shear is then carried by slanted tension in the sheet, which compresses the stiffeners and the flanges. The
+factor k says what share of the shear is already carried by tension; 0 is pure shear and 1 pure tension. The calculation
+follows NACA TN 2661, which is also the basis of Niu, Ch. 12.4.
+
+| Check | What it guards | Basis |
+|---|---|---|
+| Web buckling | first waves between stiffeners | NACA TN 2661, Sec. 4.2 |
+| Web strength | peak shear stress at a rivet row, yield at limit load | NACA TN 2661, Sec. 4 |
+| Forced crippling of the stiffener | waves of the sheet bend the stiffener foot | NACA TN 2661, Eq. 36 and 37 |
+| Stiffener column strength | buckling of the stiffener between the flanges | NACA TN 2661, Eq. 35 and 38 |
+| Rivets | web in the flanges, stiffener end, tension and shear of the stiffener rivets | NACA TN 2661, Sec. 4 |
+| Buckling of the web with its stiffeners | replaces diagonal tension when the stiffeners are too flexible | eigenvalue |
+
+After buckling the stresses do not grow in proportion to the load. RF is therefore the multiple of the load at which the
+stress equals the allowable, and the program finds it by repeated calculation.
+
+Without rivet strengths the rivet check stays not assessed and the program says how much the rivets must carry. With
+stiffeners on both sides the rivets hold the pair together; weak rivets also lower the column strength, but only once you
+enter their shear strength.
+
+The tests cover the alloys 2024-T3 and 7075-T6, protruding head rivets, stiffeners closer together than the web depth and
+a stiffener foot at least 0.6 of the web thickness. Outside this range the program leaves the strength unassessed and says why.
+
+The program does not assess the flanges. The sheet *Web strength* shows the compression and local bending that diagonal
+tension adds to them; add these values to the beam bending. End bays of the beam and holes are not included. For repeated
+loads Niu recommends at most five times the buckling load because of fatigue.
+
 ## Stiffened panel
 
 Skin with parallel stringers in compression along the stringers, in shear and with air pressure on the skin. The load Nx
@@ -178,6 +208,8 @@ skin. In your own section the lowest horizontal walls are the foot.
 | Skin wrinkling | the skin wrinkles together with the stringer foot and pulls on the rivets | NACA TN 3785 |
 | Bending by pressure on the skin | compression or tension in the skin and at the stringer end, at midspan and over the rib | Niu, Ch. 14.4 |
 | Panel shear | combined compression and shear, also buckling of the whole panel between ribs | Niu, Ch. 11.5; eigenvalue |
+| Skin in diagonal tension | strength of the skin after it buckles in shear | NACA TN 2661, Sec. 9; Niu, Ch. 12.5 |
+| Rivets in diagonal tension | rivet tension from skin waves | NACA TN 2661, Eq. 42 |
 
 After buckling the skin carries load only near the rivet rows. The effective width depends on the stress and the stress on
 the effective width; the program solves both together and highlights the effective skin in the drawing.
@@ -198,9 +230,11 @@ does not fall in proportion to the load. RF is the multiplier of all loads at on
 for this bending is entered separately: Niu recommends cm = 2 for the moment at midspan and cs = 3.5 over the rib. Positive
 pressure compresses the skin at midspan and the free end of the stringer over the rib; suction does the opposite.
 
-Shear is checked as long as the skin does not buckle. If it buckles before the ultimate load, the shear is carried by
-diagonal tension. The program does not calculate that for panels and the check stays outside the method, even for a small
-shear. A thicker skin or a smaller stringer spacing helps.
+If the skin buckles below the ultimate load, the shear is carried by diagonal tension, as in a web with stiffeners. The
+stringer then carries both the panel compression and the compression from diagonal tension, and their utilisations are added.
+The program needs the area of the rib flange for this; without it the shear stays not assessed. The rib itself is not
+assessed; the sheet *Panel shear* shows the compression in its flange. The method is valid for the alloys 2024-T3 and 7075-T6
+and protruding head rivets. The skin is taken as flat.
 
 Local bending of the skin between stringers by the pressure, eccentricity of the axial load and rivet holes in a section in
 tension are not included.
@@ -247,7 +281,8 @@ Projects are saved to a `.stab` file, which is readable JSON text.
 
 ## Sources
 
-- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, Ch. 10, 11, 13 and 14
+- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, Ch. 10 to 14
+- P. Kuhn, J. P. Peterson, L. R. Levin, *A Summary of Diagonal Tension, Part I*, NACA TN 2661, 1952
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part I*, NACA TN 3781
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part III*, NACA TN 3783
 - NASA SP-8007, *Buckling of Thin-Walled Circular Cylinders*

@@ -18,7 +18,7 @@ from ..calc.ritz import Shape
 from ..calc.strips import Mode
 from ..i18n import tr
 from ..labels import rf_text
-from ..model.project import Panel, Part, Plate, Profile, Shaped, Web
+from ..model.project import Girder, Panel, Part, Plate, Profile, Shaped, Web
 from ..model.section import Section
 from .canvas import Canvas, font
 
@@ -395,7 +395,95 @@ def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
     _paint_member(c, QRectF(room.right(), area.top(), side, area.height()), part, picture, part.cases[session.case].loads)
 
 
-PAINTERS: dict[str, Callable] = {"plate": paint_plate, "profile": paint_profile, "web": paint_web, "panel": paint_panel}
+def paint_girder(p: QPainter, area: QRectF, session, colors: dict, text: int) -> None:
+    """Nahoře pohled na stojinu mezi pásnicemi, dole řez stojinou s výztuhami."""
+    part: Girder = session.part
+    q, check = part.cases[session.case].loads[0], session.check
+    picture, v = (check.picture, check.sheet.values) if check else (None, {})
+    side, above, s = 92, 62, part.section
+    cut = min(118.0, area.height() * 0.3)
+    room = area.adjusted(0, 0, 0, -cut)
+    bays = min(max(2, round(part.depth * 1.7 / part.b)), 6)
+    length = bays * part.b
+    k = min((room.width() - 2 * side) / length, (room.height() - above - 56) / part.depth)
+    if k <= 0:
+        return
+    zero = QPointF(room.center().x() - length * k / 2, room.top() + (room.height() + above - 40 + part.depth * k) / 2)
+    c = Canvas(p, colors, zero, k, text, area)
+    box = QRectF(c.at(0, part.depth), c.at(length, 0))
+    p.fillRect(box, QColor(colors["part"]))
+    low = (part.depth - part.clear) / 2
+    if isinstance(picture, Shape):
+        image = wave_image(picture, colors)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        for i in range(bays):
+            middle = (i + 0.5) * part.b
+            p.drawImage(QRectF(c.at(middle - part.between / 2, low + part.clear), c.at(middle + part.between / 2, low)),
+                        image if q >= 0 else image.mirrored(True, False))
+    if v.get("k", 0) > 0 and "T" in v:                        # směr diagonálního tahu
+        p.save()
+        p.setClipRect(QRectF(c.at(0, low + part.clear), c.at(length, low)))
+        c.pen("up", 1.1)
+        rise = part.depth * (1 if q >= 0 else -1)
+        for x in np.arange(-part.depth / v["T"], length + part.depth / v["T"], part.b / 5):
+            start = 0 if q >= 0 else part.depth
+            c.line(x, start, x + part.depth / v["T"], start + rise)
+        p.restore()
+    foot = [s.points[n][0] for r in part.rows for n in s.walls[r.wall][:2]]
+    middle = (min(foot) + max(foot)) / 2
+    end = (part.depth - part.length) / 2
+    c.pen("line", 1)
+    p.setBrush(QColor(colors["canvas"]))
+    for i in range(bays + 1):                                 # pata výztuhy a řada nýtů
+        left, right = (c.at(i * part.b + y - middle, 0).x() for y in (min(foot), max(foot)))
+        p.drawRect(QRectF(QPointF(left, c.at(0, part.depth - end).y()), QPointF(right, c.at(0, end).y())))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    c.pen("dim", 1, Qt.PenStyle.DotLine)
+    for i in range(bays + 1):
+        for row in part.rows:
+            c.line(i * part.b + row.y - middle, end, i * part.b + row.y - middle, part.depth - end)
+    band = max(low * k, 4.0)
+    c.pen("line", 1.4)
+    for top in (box.top() - 3, box.bottom() - band + 3):      # pásnice
+        strip = QRectF(box.left() - 14, top, box.width() + 28, band)
+        p.fillRect(strip, QColor(colors["canvas"]))
+        p.drawRect(strip)
+    if q:
+        shear_arrows(c, box.adjusted(-14, -4, 14, 4), q, 8)
+        c.label(QPointF(box.right() + 40, box.top() - 22), load_text(part, 0, q), "force", back=False)
+    first = (bays // 2) * part.b
+    c.dimension((first, 0), (first + part.b, 0), 34, f"b = {part.b:g}")
+    c.dimension((length, 0), (length, part.depth), 48, f"he = {part.depth:g}")
+    c.dimension((0, end), (0, part.depth - end), -48, f"hU = {part.length:g}")
+
+    height = float(np.ptp(s.points[:, 1])) + part.t           # řez
+    tall = height * part.pair + part.t
+    wide = float(np.ptp(s.points[:, 0]))
+    under = QRectF(area.left(), area.bottom() - cut, area.width(), cut)
+    size = min((cut - 30) / tall, (area.width() - 150) / (part.b + 2 * wide + 0.2 * part.b), 6.0)
+    line = under.center().y() + (6 if part.double else height * size / 2)
+    d = Canvas(p, colors, QPointF(under.center().x() - part.b * size / 2, line), size, text, area)
+    reach = wide + 0.1 * part.b
+    d.pen("line", max(part.t * size, 1.5))
+    d.line(-reach, 0, part.b + reach, 0)
+    for n in (0, 1):
+        for turn in (1, -1)[:part.pair]:
+            for a, b, t in s.walls:
+                d.pen("line", max(t * size, 1.5))
+                pen = p.pen()
+                pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+                p.setPen(pen)
+                (ya, za), (yb, zb) = s.points[a], s.points[b]
+                d.line(ya - middle + n * part.b, turn * (za + part.arm), yb - middle + n * part.b, turn * (zb + part.arm))
+        d.pen("edge", max(min(1.6 * size, 5.0), 1.6))
+        for row in part.rows:
+            deep = part.t / 2 + part.foot + 1.5 / size
+            d.line(row.y - middle + n * part.b, -deep, row.y - middle + n * part.b, deep)
+    d.label(d.at(part.b / 2, 0) + QPointF(0, text), f"t = {part.t:g}", back=False)
+
+
+PAINTERS: dict[str, Callable] = {"plate": paint_plate, "profile": paint_profile, "web": paint_web, "girder": paint_girder,
+                                "panel": paint_panel}
 
 
 def captions(session) -> list[str]:
@@ -418,6 +506,10 @@ def captions(session) -> list[str]:
                                                                if check and check.key == "column" and "w_1" in check.sheet.values else ""))
         if session.part.cases[session.case].loads[2]:
             out.append(tr("Šipky pod potahem jsou tlak vzduchu na jeho vnější stranu."))
+    if session.part.KIND == "girder":
+        out.append(tr("Nahoře pohled na stojinu, dole řez stojinou s výztuhami."))
+        if check and check.sheet.values.get("k", 0) > 0 and "T" in check.sheet.values:
+            out.append(tr("Šikmé čáry ukazují směr diagonálního tahu při početním zatížení."))
     if session.part.KIND == "profile":
         out.append(tr("T těžiště, S střed smyku. Kóty jsou mezi střednicemi stěn."))
     if session.part.KIND == "web" and (session.part.row or session.part.formed):

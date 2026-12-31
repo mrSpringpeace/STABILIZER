@@ -42,6 +42,7 @@ EXAMPLES = {
     "curved.stab": "Zakřivené desky: příklad z Niua, potah trupu s nýty",
     "profiles.stab": "Profily: sloupek U, Z podle Niua, klobouk",
     "webs.stab": "Stojiny s otvory: příklad z Niua, prolisy, velký výřez",
+    "girders.stab": "Stojiny s výztuhami: příklad z Niua, zkouška NACA, nosník",
     "panels.stab": "Vyztužené panely: panel J podle Niua, Z a klobouk"}
 THEMES = {"grey": "Šedý", "light": "Světlý", "dark": "Tmavý"}
 

@@ -36,6 +36,7 @@ SOURCES = (
     "Crippling: Niu, kap. 10.7, kontrola podle Gerarda, NACA TN 3784. Vzpěr: klasické řešení ohybu se zkrutem, Johnson-Euler podle "
     "Niua, kap. 10.8. Boulení celého průřezu: metoda konečných pásů.",
     "Stojiny s otvory: boulení metodou konečných prvků, únosnost s lemem podle Niua, kap. 13.2, s prolisem podle NACA WR L-402.",
+    "Diagonální tah po vyboulení smykem: Kuhn, Peterson, Levin, NACA TN 2661; Niu, kap. 12.4 a 12.5.",
     "Pevnosti a exponenty n z knihovny: MIL-HDBK-5J (2003), zrušená a nahrazená MMPDS. Pro průkaz použijte platné hodnoty.")
 
 
@@ -99,7 +100,7 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
             rows.append((tr("Poloměr zakřivení [mm]"), f"{part.radius:g}"))
         if part.rivets:
             rows.append((tr("Nýty v okrajích, rozteč [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g}"))
-    if part.KIND in ("profile", "panel"):
+    if part.KIND in ("profile", "panel", "girder"):
         s = part.section
         rows = [(tr("Průřez"), tr(SECTIONS[part.shape]))]
         if part.shape != "own":
@@ -116,6 +117,19 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
                  (tr("Uložení konců c"), f"{part.c:g}"),
                  (tr("Uložení pro ohyb tlakem: uprostřed / nad žebrem"), f"{part.cm:g} / {part.cs:g}"),
                  (tr("Nýty: hlava, rozteč × průměr [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g} × {part.d:g}")]
+        if part.rib:
+            rows.append((tr("Plocha pásnice žebra [mm²]"), f"{part.rib:g}"))
+    if part.KIND == "girder":
+        both = {True: tr("z obou stran"), False: tr("z jedné strany")}
+        rows += [(tr("Stojina t, výška he, výška pole hc, mezi nýty hR [mm]"),
+                  f"{part.t:g}, {part.depth:g}, {part.clear:g}, {part.gauge or part.depth:g}"),
+                 (tr("Výztuhy: rozmístění, rozteč b [mm]"), f"{both[part.double]}, {part.b:g}"),
+                 (tr("Pásnice: AF [mm²], IT + IC [mm⁴], tF [mm]"), f"{part.cap:g}, {part.stiff:g}, {part.tf:g} ({both[part.twin]})"),
+                 (tr("Nýty výztuhy: hlava, rozteč [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g}")]
+        rows += [(name, f"{v:g}") for name, v in ((tr("Únosnost nýtu ve střihu [N]"), part.cut * part.double),
+                                                  (tr("Únosnost nýtů na konci výztuhy [N]"), part.joint),
+                                                  (tr("Únosnost nýtů stojiny v pásnici [N/mm]"), part.seam)) if v]
+    if part.KIND in ("panel", "girder"):
         if part.offset:
             rows.append((tr("Řada nýtů od stojiny [mm]"), f"{part.offset:g}"))
         if part.pull:
@@ -178,6 +192,8 @@ def _part(project: Project, part: Part, result: PartResult, colors: dict) -> lis
     materials = [(part.material, "")]
     if part.KIND == "panel":
         materials = [(part.material, f" ({tr('výztuha')})"), (part.skin, f" ({tr('potah')})")]
+    if part.KIND == "girder":
+        materials = [(part.material, f" ({tr('výztuha')})"), (part.skin, f" ({tr('stojina')})")]
     onset = tr(ONSETS[part.onset]) + (f" ({part.percent:g} %)" if part.onset == "percent" else "")
     out.append(Table((tr("Zadání"), ""), [
         *input_rows(part), *(row for m, of in materials for row in (

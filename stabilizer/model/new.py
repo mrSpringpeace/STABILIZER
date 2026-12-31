@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .material import find
-from .project import Case, Panel, Part, Plate, Profile, Project, Web
+from .project import Case, Girder, Panel, Part, Plate, Profile, Project, Web
 
 
 def new_part(kind: str, name: str, case_name: str) -> Part:
@@ -15,6 +15,10 @@ def new_part(kind: str, name: str, case_name: str) -> Part:
                        length=400.0)
     if kind == "web":
         return Web(name=name, material=find("2024-T3", 1.0), cases=(Case(case_name, (20.0,)),), h=100.0, t=1.0, b=110.0, d=50.0)
+    if kind == "girder":
+        return Girder(name=name, material=find("2024-T3", 1.6), skin=find("2024-T3", 1.0), cases=(Case(case_name, (50.0,)),), shape="L",
+                      h=20.0, b1=16.0, tw=1.6, t=1.0, b=130.0, depth=200.0, length=186.0, clear=160.0, cap=250.0, stiff=25000.0, tf=2.5,
+                      pitch=18.0)
     if kind == "panel":
         return Panel(name=name, material=find("2024-T3", 1.2), skin=find("2024-T3", 1.0), cases=(Case(case_name, (50.0, 0.0, 0.0)),),
                      shape="Z", h=30.0, b1=16.0, tw=1.2, length=400.0, t=1.0, b=100.0, pitch=20.0, d=4.0)

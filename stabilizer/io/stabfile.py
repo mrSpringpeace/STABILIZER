@@ -9,9 +9,10 @@ from pathlib import Path
 from ..model.material import material_from
 from ..model.project import KINDS, ONSETS, Case, Part, Project
 
-FORMAT, VERSION = "stabilizer", 3
+FORMAT, VERSION = "stabilizer", 4
 ADDED = {2: {"plate": {"radius": 0.0, "rivets": "", "pitch": 0.0}},   # co přibylo ve které verzi souboru a co to znamenalo dřív
-         3: {"panel": {"cm": 2.0, "cs": 3.5}}}
+         3: {"panel": {"cm": 2.0, "cs": 3.5}},
+         4: {"panel": {"rib": 0.0}}}
 LOADED = {3: {"panel": 2}}                                            # kolik složek zatížení přibylo na konci, dřív byly nulové
 
 

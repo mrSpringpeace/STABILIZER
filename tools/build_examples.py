@@ -3,7 +3,7 @@ from pathlib import Path
 
 from stabilizer.io.stabfile import save
 from stabilizer.model.material import Material, find
-from stabilizer.model.project import Case, Panel, Plate, Profile, Project, Web
+from stabilizer.model.project import Case, Girder, Panel, Plate, Profile, Project, Web
 
 ROOT = Path(__file__).resolve().parents[1]
 KSI, INCH = 6.894757293168, 25.4
@@ -89,8 +89,9 @@ def panels() -> Project:
               reason="potah se v provozu smí vlnit až nad provozním zatížením",
               cases=(Case("Stav 1", (200.0, 20.0, -20.0)), Case("Stav 2", (-250.0, 25.0, 30.0)))),
         Panel(name="Panel trupu, klobouk", material=find("2024-T3", 1.0), skin=find("2024-T3", 1.0), shape="H", h=25.0, b1=20.0, b2=14.0,
-              tw=1.0, length=500.0, t=1.0, b=130.0, pitch=18.0, d=4.0, pull=1500.0, onset="percent", percent=40.0,
-              reason="potah smí po vyboulení nést dál", cases=(Case("Stav 1", (170.0, 0.0, 0.0)), Case("Stav 2", (30.0, 12.0, -40.0)))),
+              tw=1.0, length=500.0, t=1.0, b=130.0, pitch=18.0, d=4.0, pull=3200.0, rib=250.0, onset="percent", percent=20.0,
+              reason="potah smí po vyboulení nést dál", cases=(Case("Stav 1", (170.0, 0.0, 0.0)), Case("Stav 2", (30.0, 12.0, -40.0)),
+                                                                    Case("Stav 3", (40.0, 45.0, 0.0)))),
     ), "Panely")
 
 
@@ -106,8 +107,33 @@ def webs() -> Project:
     ), "Stojiny")
 
 
+def girders() -> Project:
+    def inch(**sizes: float) -> dict:
+        return {k: round(v * INCH, 4) for k, v in sizes.items()}
+    niu = Material("7075-T6 (Niu)", "sheet", "", 0.0, 0.0, 10500 * KSI, 0.33, 80 * KSI, 71 * KSI, 71 * KSI, 48 * KSI, 71 * KSI, 20,
+                   "Niu, p. 498", "")
+    web = Material("7075-T6 Alclad (Niu)", "sheet", "", 0.0, 0.0, 10500 * KSI, 0.33, 72 * KSI, 64 * KSI, 63 * KSI, 43 * KSI, 63 * KSI, 20,
+                   "Niu, p. 498", "")
+    return Project((
+        Girder(name="Str. 498: stojina s úhelníky", material=niu, skin=web, shape="L",
+               cases=(Case("V = 30 000 lb", (round(2.483 * FLOW, 2),)),),
+               onset="percent", percent=30.0, reason="kniha počátek boulení nepředepisuje",
+               cap=round(0.918 * INCH ** 2, 1), stiff=round(1.2 * INCH ** 4), twin=False, pull=6500.0, joint=9000.0, seam=520.0,
+               **inch(h=1.0, b1=1.0, tw=0.125, t=0.085, b=8.0, depth=12.08, length=10.4, clear=9.7, tf=0.156, pitch=0.75)),
+        Girder(name="NACA: nosník V-12-10S", material=find("2024-T3", 3.3), skin=find("2024-T3", 2.65), shape="L",
+               cases=(Case("zatížení při zkoušce", (round(34.5 / 11.58 * FLOW, 2),)),), onset="percent", percent=30.0,
+               reason="zkoušela se únosnost", cap=round(2.32 * INCH ** 2, 1), stiff=round(1.474 * INCH ** 4), pull=9000.0, joint=5000.0,
+               seam=800.0, **inch(h=0.625, b1=0.625, tw=0.1283, t=0.1043, b=7.0, depth=11.58, length=9.875, clear=9.875, tf=0.375,
+                      pitch=0.75)),
+        Girder(name="Stojina zadního nosníku", material=find("2024-T3", 1.6), skin=find("2024-T3 Alclad", 1.0), shape="Z", h=20.0, b1=12.0,
+               b2=16.0, tw=1.6, t=1.0, b=130.0, depth=200.0, length=186.0, clear=160.0, cap=250.0, stiff=25000.0, tf=2.5, pitch=18.0,
+               pull=2000.0, joint=6000.0, seam=130.0, onset="percent", percent=30.0, reason="bez vln při ustáleném letu",
+               cases=(Case("Stav 1", (55.0,)), Case("Stav 2", (-35.0,)))),
+    ), "Stojiny s výztuhami")
+
+
 EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields, "curved.stab": curved, "profiles.stab": profiles, "webs.stab": webs,
-            "panels.stab": panels}
+            "girders.stab": girders, "panels.stab": panels}
 
 if __name__ == "__main__":
     (ROOT / "examples").mkdir(exist_ok=True)

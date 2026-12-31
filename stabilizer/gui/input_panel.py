@@ -31,7 +31,7 @@ from ..i18n import say, tr
 from ..labels import EDGES, HOLES, MARKS, ONSETS, RIVETS, SECTIONS, rf_text, state_text
 from ..model.material import Material
 from ..model.new import free_name, new_part
-from ..model.project import KINDS, Case, Panel, Part, Profile
+from ..model.project import KINDS, Case, Girder, Panel, Part, Profile
 from .fields import ChoiceBox, CommitField, force_from, number_from, number_text
 from .materials import MaterialDialog
 from .session import Session
@@ -357,20 +357,62 @@ def panel_sections(form: Form) -> list[Section]:
              tip=tr("Pro moment od tlaku na potah uprostřed mezi žebry. 1 je kloub, 4 vetknutí, Niu doporučuje 2."))
     skin.add(tr("Uložení cs"), form.number(tr("uložení nad žebrem"), "cs"),
              tip=tr("Pro moment od tlaku na potah nad žebrem. 1 je kloub, 4 vetknutí, Niu doporučuje 3,5."))
+    skin.add(tr("Plocha pásnice žebra"), form.number(tr("plocha žebra"), "rib", 0.0), "mm²",
+             tr("Průřez pásnice žebra na potahu. Potřebuje ji výpočet diagonálního tahu, když se potah smykem vyboulí."))
     stringer = shape_section(form, tr("Výztuha"), Panel.ALLOWED)
-    rivets = Section(tr("Nýty"))
-    rivets.add(tr("Hlava"), form.choice(tr("nýty"), "rivets", lambda _x: [(tr(v), k) for k, v in RIVETS.items() if k]))
-    rivets.add(tr("Rozteč nýtů"), form.number(tr("rozteč nýtů"), "pitch"), "mm")
+    rivets = rivet_section(form, tr("Nýty"))
     rivets.add(tr("Průměr nýtu d"), form.number(tr("průměr"), "d"), "mm")
-    rivets.add(tr("Vzdálenost od stojiny"), form.number(tr("vzdálenost nýtů"), "offset", 0.0), "mm",
-               tr("Od střednice stojiny k řadě nýtů. Prázdné pole je střed paty."))
     rivets.add(tr("Únosnost v tahu"), form.number(tr("únosnost nýtu"), "pull", 0.0), "N",
                tr("Jednoho nýtu včetně protažení hlavy potahem. Bez ní program neposoudí zvlnění potahu."))
     return [skin, stringer, rivets]
 
 
+def rivet_section(form: Form, title: str) -> Section:
+    rivets = Section(title)
+    rivets.add(tr("Hlava"), form.choice(tr("nýty"), "rivets", lambda _x: [(tr(v), k) for k, v in RIVETS.items() if k]))
+    rivets.add(tr("Rozteč nýtů"), form.number(tr("rozteč nýtů"), "pitch"), "mm")
+    rivets.add(tr("Vzdálenost od stojiny"), form.number(tr("vzdálenost nýtů"), "offset", 0.0), "mm",
+               tr("Od střednice stojiny k řadě nýtů. Prázdné pole je střed paty."))
+    return rivets
+
+
+def girder_sections(form: Form) -> list[Section]:
+    web = Section(tr("Stojina"))
+    web.add(tr("Tloušťka t"), form.number(tr("tloušťka"), "t"), "mm")
+    web.add(tr("Materiál stojiny"), form.material(tr("materiál stojiny"), "skin"))
+    web.add(tr("Výška he"), form.number(tr("výška"), "depth"), "mm",
+            tr("Mezi těžišti pásnic. Smykový tok q je posouvající síla dělená he."))
+    web.add(tr("Výška pole hc"), form.number(tr("výška pole"), "clear"), "mm",
+            tr("Světlá výška mezi pásnicemi. Když je pásnice jen z jedné strany stojiny, měří se mezi řadami nýtů."))
+    web.add(tr("Výška mezi nýty hR"), form.number(tr("výška mezi nýty"), "gauge", 0.0), "mm",
+            tr("Mezi řadami nýtů stojiny v horní a dolní pásnici. Prázdné pole znamená stejně jako he."))
+    posts = Section(tr("Rozmístění výztuh"))
+    posts.add(tr("Výztuhy"), form.choice(tr("strany výztuh"), "double", lambda _x: [
+        (tr("z jedné strany"), False), (tr("z obou stran"), True)]), tip=tr("Z obou stran znamená dvojici stejných výztuh proti sobě."))
+    posts.add(tr("Rozteč výztuh b"), form.number(tr("rozteč výztuh"), "b"), "mm")
+    posts.add(tr("Délka hU"), form.number(tr("délka"), "length"), "mm", tr("Mezi nýty, které výztuhu drží v horní a dolní pásnici."))
+    upright = shape_section(form, tr("Průřez výztuhy"), Girder.ALLOWED)
+    caps = Section(tr("Pásnice"))
+    caps.add(tr("Plocha AF"), form.number(tr("plocha pásnice"), "cap"), "mm²", tr("Menší z obou pásnic."))
+    caps.add(tr("Tuhost IT + IC"), form.number(tr("tuhost pásnic"), "stiff"), "mm⁴",
+             tr("Součet momentů setrvačnosti obou pásnic k jejich vlastním těžištím, pro ohyb v rovině stojiny."))
+    caps.add(tr("Tloušťka ramene tF"), form.number(tr("tloušťka"), "tf"), "mm", tr("Ramene, které leží na stojině."))
+    caps.add(tr("Pásnice drží stojinu"), form.choice(tr("strany pásnic"), "twin", lambda _x: [
+        (tr("z obou stran"), True), (tr("z jedné strany"), False)]))
+    rivets = rivet_section(form, tr("Nýty výztuhy"))
+    rivets.add(tr("Únosnost v tahu"), form.number(tr("únosnost nýtu"), "pull", 0.0), "N",
+               tr("Jednoho nýtu včetně protažení hlavy stojinou."))
+    form.shown(rivets.add(tr("Únosnost ve střihu"), form.number(tr("únosnost nýtu"), "cut", 0.0), "N",
+                          tr("Jednoho nýtu v jednom střihu. Drží dvojici výztuh pohromadě.")), lambda x: x.double)
+    rivets.add(tr("Konec výztuhy"), form.number(tr("únosnost nýtů"), "joint", 0.0), "N",
+               tr("Únosnost všech nýtů, které spojují konec výztuhy s pásnicí."))
+    rivets.add(tr("Stojina v pásnici"), form.number(tr("únosnost nýtů"), "seam", 0.0), "N/mm",
+               tr("Únosnost řady nýtů mezi stojinou a pásnicí na milimetr délky."))
+    return [web, posts, upright, caps, rivets]
+
+
 FORMS: dict[str, Callable[[Form], list[Section]]] = {"plate": plate_sections, "profile": profile_sections, "web": web_sections,
-                                                     "panel": panel_sections}
+                                                     "girder": girder_sections, "panel": panel_sections}
 
 
 # ── tabulky ─────────────────────────────────────────────────────────────────
