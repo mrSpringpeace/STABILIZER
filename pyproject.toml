@@ -1,0 +1,17 @@
+[project]
+name = "stabilizer"
+version = "0.1.0"
+description = "Stability of thin-walled metal parts"
+requires-python = ">=3.12"
+dependencies = ["PySide6_Essentials==6.12.1", "numpy==2.6.0", "scipy==1.18.1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B008", "RUF001"]

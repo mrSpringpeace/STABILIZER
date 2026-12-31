@@ -1,0 +1,126 @@
+{
+ "format": "stabilizer",
+ "version": 1,
+ "parts": [
+  {
+   "kind": "plate",
+   "name": "Str. 462: deska 8 × 6 × 0,04 in",
+   "material": {
+    "name": "Al, E = 10·10⁶ psi",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.0,
+    "high": 0.0,
+    "e": 68947.57293168,
+    "nu": 0.33,
+    "ftu": 406.790680296912,
+    "fty": 268.89553443355203,
+    "fcy": 268.89553443355203,
+    "fsu": 255.106019847216,
+    "core": 268.89553443355203,
+    "n": 20,
+    "source": "Niu, p. 462",
+    "n_source": ""
+   },
+   "cases": [
+    {
+     "name": "tlak",
+     "loads": [
+      8.7563,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "smyk",
+     "loads": [
+      0.0,
+      0.0,
+      0.0,
+      17.5127
+     ]
+    },
+    {
+     "name": "ohyb v rovině",
+     "loads": [
+      0.0,
+      52.5381,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "",
+   "a": 203.2,
+   "b": 152.39999999999998,
+   "t": 1.016,
+   "edges": "SSSS",
+   "flow": true
+  },
+  {
+   "kind": "plate",
+   "name": "Str. 463: deska 9 × 3 × 0,125 in",
+   "material": {
+    "name": "2024-T3 Alclad (Niu)",
+    "form": "sheet",
+    "clad": "1230",
+    "low": 0.0,
+    "high": 0.0,
+    "e": 72394.95157826401,
+    "nu": 0.33,
+    "ftu": 406.790680296912,
+    "fty": 268.89553443355203,
+    "fcy": 268.89553443355203,
+    "fsu": 255.106019847216,
+    "core": 268.89553443355203,
+    "n": 17,
+    "source": "Niu, p. 463",
+    "n_source": ""
+   },
+   "cases": [
+    {
+     "name": "tlak",
+     "loads": [
+      525.3805,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "smyk",
+     "loads": [
+      0.0,
+      0.0,
+      0.0,
+      175.1268
+     ]
+    },
+    {
+     "name": "tlak a smyk",
+     "loads": [
+      525.3805,
+      0.0,
+      0.0,
+      175.1268
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "",
+   "a": 228.6,
+   "b": 76.19999999999999,
+   "t": 3.175,
+   "edges": "SSSS",
+   "flow": true
+  }
+ ],
+ "title": "Niu",
+ "ultimate": true,
+ "safety": 1.5,
+ "required": 1.0
+}

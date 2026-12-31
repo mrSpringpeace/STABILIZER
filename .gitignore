@@ -1,0 +1,21 @@
+# Private working documents and sources: never track
+/docs/
+.superpowers/
+.claude/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.spec
+!STABILIZER.spec
+*.egg-info/
+.venv/
+venv/
+.idea/
+.vscode/
+*.pdf
+Thumbs.db
+.DS_Store

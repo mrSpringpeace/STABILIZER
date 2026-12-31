@@ -1,0 +1,145 @@
+"""Rovná deska proti příkladům z Niua, Airframe Stress Analysis and Sizing, str. 462–464 a 471."""
+import math
+from dataclasses import replace
+
+import pytest
+
+from stabilizer.calc import expr
+from stabilizer.calc.plasticity import eta, reduced
+from stabilizer.calc.solve import solve_part
+from stabilizer.model.project import Case, Plate, Project
+
+from .conftest import INCH, KSI, metal
+
+FLOW = KSI * INCH                              # 1000 lb/in v N/mm
+
+
+def plate(a, b, t, *loads, m=None, **more):
+    cases = tuple(Case(f"{i}", tuple(x * FLOW for x in v)) for i, v in enumerate(loads))
+    return Plate(**{"name": "p", "material": m or metal(10, 45), "a": a * INCH, "b": b * INCH, "t": t * INCH, "cases": cases,
+                    "onset": "ultimate"} | more)
+
+
+def run(part, **rules):
+    return solve_part(Project((part,), **rules), part)
+
+
+def values(part, case=0, check=0):
+    return run(part).cases[case].checks[check].sheet.values
+
+
+def test_example_1_thin_plate():
+    p = plate(8, 6, 0.04, (0.01, 0, 0, 0), (0, 0, 0, 0.01), (0, 0.01, 0, 0))
+    assert values(p, 0)["F_c"] / KSI == pytest.approx(1.6 * 4.34 / 4, rel=0.03)       # přesně k = 4,34, kniha bere minimum křivky 4
+    assert values(p, 1)["F_s"] / KSI == pytest.approx(3.111, rel=0.04)
+    assert values(p, 2)["F_b"] / KSI == pytest.approx(9.6, rel=0.025)
+    free = replace(p, edges="SSSF", cases=p.cases[:1])
+    assert values(free)["F_c"] / KSI == pytest.approx(0.4, rel=0.03)
+
+
+@pytest.mark.parametrize("n", [8, 13, 20])
+def test_example_2_clad_plate_in_compression(n):
+    clad = metal(10.5, 39, n, "1230")
+    assert values(plate(9, 3, 0.125, (1, 0, 0, 0), m=clad))["F_c"] / KSI == pytest.approx(35.0, rel=0.02)
+    v = values(plate(9, 3, 0.063, (1, 0, 0, 0), m=clad))
+    assert v["lam"] == 0.9 and v["F_c"] / KSI == pytest.approx(13.503, rel=0.03)         # K = 3,69, kniha zaokrouhluje na 3,6
+
+
+def test_example_3_shear():
+    """Graf v knize dává 22,7 ksi, rovnice pro n = 13 až 20 dává 23,4 až 22,3 ksi."""
+    found = [values(plate(9, 3, 0.125, (0, 0, 0, 1), m=metal(10.5, 39, n, "1230")))["F_s"] / KSI for n in (13, 17, 20)]
+    assert found == sorted(found, reverse=True) and found[0] < 23.6 and found[-1] > 22.0
+
+
+def test_interaction_example():
+    """Str. 471: z grafu MS 0,15, rovnice pro hodnoty z knihy dává 0,138."""
+    assert expr.evaluate("2/(c + sqrt(c**2 + 4*s**2))", {"c": 25263 / 35000, "s": 8421 / 22700}) == pytest.approx(1.138, abs=0.001)
+    result = run(plate(9, 3, 0.125, (3, 0, 0, 1), m=metal(10.5, 39, 17, "1230"))).cases[0]
+    assert result.checks[0].rf == pytest.approx(1.15, abs=0.02)
+
+
+def test_elastic_combination_is_solved_at_once():
+    """V pružné oblasti je Rs² + Rc = 1 mírně na bezpečné straně a rozhoduje společná úloha."""
+    v = values(plate(9, 3, 0.03, (0.05, 0, 0, 0.05)))
+    assert v["eta"] > 0.99 and v["x_i"] < v["x_cr"] < 1.08 * v["x_i"]
+    assert v["x_cr"] == pytest.approx(v["x_el"] * v["eta"])
+
+
+def test_plastic_combination_never_beats_the_book():
+    for loads in ((3, 0, 0, 1), (1, 0, 0, 2), (0, 3, 0, 1.5), (2, 2, 0, 0)):
+        v = values(plate(9, 3, 0.125, loads, m=metal(10.5, 39, 13, "1230")))
+        assert v["eta"] < 0.95 and v["x_cr"] <= v["x_i"] * 1.0001
+
+
+def test_tension_helps_and_alone_never_buckles():
+    pushed, held = (values(plate(6, 3, 0.03, (0.05, 0, y, 0)))["x_cr"] for y in (0, -0.05))
+    assert held > pushed
+    result = run(plate(6, 3, 0.03, (-0.05, 0, 0, 0))).cases[0]
+    assert result.checks[0].state == "ok" and result.checks[0].rf == 1e6
+    assert result.governing.key == "strength"
+
+
+def test_rf_multiplies_the_load():
+    p = plate(9, 3, 0.05, (0.5, 0.1, 0.05, 0.4))
+    rf = run(p).cases[0].checks[0].rf
+    again = replace(p, cases=(Case("x", tuple(v * rf for v in p.cases[0].loads)),))
+    assert run(again).cases[0].checks[0].rf == pytest.approx(1, rel=1e-4)
+
+
+def test_stress_and_flow_give_the_same():
+    p = plate(9, 3, 0.05, (0.3, 0, 0, 0.2), m=metal(10.5, 39, 13, "1230"))
+    q = replace(p, flow=False, cases=(Case("x", tuple(v / p.t for v in p.cases[0].loads)),))
+    assert run(p).cases[0].checks[0].rf == pytest.approx(run(q).cases[0].checks[0].rf)
+    assert run(p).cases[0].checks[1].rf == pytest.approx(run(q).cases[0].checks[1].rf)
+
+
+# ── co se má posoudit a co se nesmí schovat ─────────────────────────────────
+
+def test_nothing_is_green_before_the_onset_is_chosen():
+    result = run(plate(9, 3, 0.125, (0.1, 0, 0, 0), onset=""))
+    assert result.state == "open" and result.cases[0].checks[0].rf is None and result.cases[0].checks[0].reason
+
+
+def test_allowed_buckling_leaves_the_ultimate_strength_open():
+    p = plate(9, 3, 0.05, (0.45, 0, 0, 0), onset="limit")
+    x = values(p)["x_cr"]
+    scaled = replace(p, cases=(Case("x", tuple(v * x / 1.2 * 1.5 for v in p.cases[0].loads)),))     # vyboulí se při 1,2násobku provozního
+    checks = run(scaled).cases[0].checks
+    assert checks[0].state == "ok" and checks[0].rf == pytest.approx(1.2, rel=1e-3)
+    assert [c.key for c in checks] == ["onset", "strength", "post"] and run(scaled).state == "open"
+
+
+def test_limit_and_ultimate_loads():
+    p = plate(9, 3, 0.05, (0.2, 0, 0, 0))
+    base = run(p).cases[0].checks
+    limit = run(p, ultimate=False).cases[0].checks
+    assert limit[0].rf == pytest.approx(base[0].rf / 1.5) and limit[1].rf < base[1].rf
+    percent = run(replace(p, onset="percent", percent=50), ultimate=False).cases[0].checks[0]
+    assert percent.rf == pytest.approx(base[0].rf / 0.5)
+
+
+def test_strength_of_a_stocky_plate():
+    m = metal(10.5, 39, 13, ftu=62, fsu=37)
+    v = run(plate(3, 3, 0.25, (0, 0, 0, 10), m=m)).cases[0].checks[1]
+    assert v.rf == pytest.approx(min(37 / 40, 39 / (math.sqrt(3) * 40 / 1.5)), rel=1e-3) and v.state == "bad"
+
+
+@pytest.mark.parametrize("change", [{"t": 0.0}, {"a": 0.0}, {"a": 1e5}, {"edges": "FFSF"}, {"cases": ()},
+                                    {"edges": "SSSF", "cases": (Case("s", (0, 0, 0, 1.0)),)},
+                                    {"cases": (Case("0", (0, 0, 0, 0)),)}, {"onset": "percent", "percent": 0.0}])
+def test_wrong_input_is_refused(change):
+    p = replace(plate(9, 3, 0.05, (0.2, 0, 0, 0)), **change)
+    assert p.problems() and run(p) is None
+
+
+def test_formula_in_the_sheet_gives_the_written_value():
+    for check in run(plate(9, 3, 0.125, (3, 0.5, 0.2, 1), m=metal(10.5, 39, 13, "1230"))).cases[0].checks:
+        for s in check.sheet.steps:
+            if s.formula:
+                assert expr.evaluate(s.formula, dict(s.values)) == s.value
+
+
+def test_plastic_reduction_solves_its_equation():
+    for elastic in (5.0, 200.0, 900.0):
+        f = reduced(elastic, 72000, 270, 12)
+        assert f == pytest.approx(eta(f, 72000, 270, 12) * elastic) and f <= elastic

@@ -1,0 +1,148 @@
+{
+ "format": "stabilizer",
+ "version": 1,
+ "parts": [
+  {
+   "kind": "plate",
+   "name": "Pole potahu",
+   "material": {
+    "name": "2024-T3 Alclad",
+    "form": "sheet",
+    "clad": "1230",
+    "low": 0.26,
+    "high": 1.57,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 406.8,
+    "fty": 268.9,
+    "fcy": 248.2,
+    "fsu": 255.1,
+    "core": 268.9,
+    "n": 13.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(e1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(b)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      6.0,
+      0.0,
+      0.0,
+      3.0
+     ]
+    },
+    {
+     "name": "Stav 2",
+     "loads": [
+      2.0,
+      0.0,
+      -1.0,
+      6.0
+     ]
+    }
+   ],
+   "onset": "limit",
+   "percent": 100.0,
+   "reason": "hladkost povrchu křídla",
+   "a": 250.0,
+   "b": 100.0,
+   "t": 0.8,
+   "edges": "SSSS",
+   "flow": true
+  },
+  {
+   "kind": "plate",
+   "name": "Pole stojiny",
+   "material": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      0.0,
+      8.0,
+      0.0,
+      30.0
+     ]
+    },
+    {
+     "name": "Stav 2",
+     "loads": [
+      4.0,
+      20.0,
+      0.0,
+      12.0
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "stojina bez diagonálního tahu",
+   "a": 180.0,
+   "b": 120.0,
+   "t": 1.0,
+   "edges": "SSSS",
+   "flow": true
+  },
+  {
+   "kind": "plate",
+   "name": "Příruba s volným okrajem",
+   "material": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      150.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "příruba nese tlak i po vyboulení stojiny",
+   "a": 300.0,
+   "b": 22.0,
+   "t": 1.6,
+   "edges": "SSSF",
+   "flow": true
+  }
+ ],
+ "title": "Potah",
+ "ultimate": true,
+ "safety": 1.5,
+ "required": 1.0
+}

@@ -1,0 +1,69 @@
+"""Výsledek kontroly. Zelená je jen tehdy, když je posouzené všechno, co se dílu týká."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from ..i18n import Note
+from .sheet import Sheet
+
+ONSET, ULTIMATE = "onset", "ultimate"          # počátek boulení, konečné porušení
+OK, BAD, BEYOND, OPEN = "ok", "bad", "beyond", "open"   # vyhovuje, nevyhovuje, mimo platnost metody, neposouzeno
+RF_MAX = 1e6
+
+
+@dataclass(frozen=True)
+class Check:
+    key: str
+    title: Note
+    track: str
+    state: str
+    rf: float | None = None
+    sheet: Sheet = field(default_factory=Sheet, compare=False)
+    reason: Note | None = None                 # proč není posouzeno nebo proč metoda neplatí
+    picture: object = field(default=None, compare=False)    # tvar vyboulení nebo graf s odečtem
+
+
+@dataclass(frozen=True)
+class CaseResult:
+    name: str
+    checks: tuple[Check, ...]
+
+    @property
+    def governing(self) -> Check | None:
+        found = [c for c in self.checks if c.rf is not None and c.state in (OK, BAD)]
+        return min(found, key=lambda c: c.rf, default=None)  # type: ignore[arg-type, return-value]
+
+    @property
+    def state(self) -> str:
+        return worst(c.state for c in self.checks)
+
+
+@dataclass(frozen=True)
+class PartResult:
+    cases: tuple[CaseResult, ...]
+    notes: tuple[Note, ...] = ()
+
+    @property
+    def state(self) -> str:
+        return worst(c.state for c in self.cases)
+
+    @property
+    def governing(self) -> tuple[int, Check] | None:
+        found = [(i, c.governing) for i, c in enumerate(self.cases) if c.governing]
+        return min(found, key=lambda x: x[1].rf, default=None)  # type: ignore[arg-type, return-value, union-attr]
+
+
+def worst(states) -> str:
+    """Nevyhovující má přednost, neposouzené nikdy nezmizí za vyhovujícím."""
+    found = set(states)
+    return next((s for s in (BAD, BEYOND, OPEN) if s in found), OK if found else OPEN)
+
+
+def judged(key: str, title: Note, track: str, rf: float, required: float, sheet: Sheet, picture: object = None) -> Check:
+    rf = min(rf, RF_MAX)
+    return Check(key, title, track, OK if rf >= required else BAD, rf, sheet, picture=picture)
+
+
+def unjudged(key: str, title: Note, track: str, reason: Note, state: str = OPEN, sheet: Sheet | None = None,
+             picture: object = None) -> Check:
+    return Check(key, title, track, state, None, sheet or Sheet(), reason, picture)

@@ -1,0 +1,57 @@
+"""Soubor projektu: co se uloží, to se otevře, a poškozený soubor se odmítne."""
+import json
+from dataclasses import replace
+
+import pytest
+
+from stabilizer.gui.main_window import EXAMPLE_DIR
+from stabilizer.io.stabfile import FileError, load, save, to_text
+from stabilizer.model.new import new_part
+from stabilizer.model.project import KINDS, Case, Project
+
+
+def test_round_trip_of_every_kind(tmp_path):
+    parts = tuple(new_part(k, k, "a") for k in KINDS)
+    project = Project(parts, "Křídlo", False, 1.4, 1.1)
+    path = tmp_path / "a.stab"
+    save(path, project)
+    assert load(path) == project and not list(tmp_path.glob("*.tmp"))
+
+
+def test_examples_are_what_the_tool_builds(tmp_path):
+    from tools.build_examples import EXAMPLES
+    assert sorted(p.name for p in EXAMPLE_DIR.glob("*.stab")) == sorted(EXAMPLES)
+    for name, build in EXAMPLES.items():
+        assert load(EXAMPLE_DIR / name) == build()
+
+
+@pytest.mark.parametrize("change", [
+    lambda d: d.pop("parts"), lambda d: d.pop("ultimate"), lambda d: d["parts"][0].pop("a"), lambda d: d["parts"][0].update(kind="x"),
+    lambda d: d["parts"][0].update(a="1"), lambda d: d["parts"][0].update(edges="SSS"), lambda d: d["parts"][0].update(edges="SSSX"),
+    lambda d: d["parts"][0].update(onset="x"), lambda d: d["parts"][0]["cases"][0].update(loads=[1, 2]),
+    lambda d: d["parts"][0]["material"].pop("n"), lambda d: d["parts"][0].update(flow=1), lambda d: d.update(safety=float("nan")),
+    lambda d: d.update(format="x"), lambda d: d.update(version=99), lambda d: d.update(version="1")])
+def test_damaged_files_are_refused(plate, tmp_path, change):
+    data = json.loads(to_text(plate))
+    change(data)
+    path = tmp_path / "a.stab"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(FileError):
+        load(path)
+
+
+@pytest.mark.parametrize("content", [b"", b"\xff\xfe\x00", b"[1]", b"{}", b"[" * 100000])
+def test_foreign_files_are_refused(tmp_path, content):
+    path = tmp_path / "a.stab"
+    path.write_bytes(content)
+    with pytest.raises(FileError):
+        load(path)
+
+
+def test_save_refuses_what_it_could_not_open(plate, tmp_path):
+    path = tmp_path / "a.stab"
+    save(path, plate)
+    part = replace(plate.parts[0], cases=(Case("x", (1e13, 0, 0, 0)),))
+    with pytest.raises(FileError):
+        save(path, replace(plate, parts=(part,)))
+    assert load(path) == plate

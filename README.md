@@ -1,0 +1,79 @@
+<h1>
+  <img src="stabilizer/data/icon.png" alt="" width="44" valign="middle">
+  STABILIZER
+</h1>
+
+**Desktop application for the stability of thin-walled metal parts.** Enter a part, its supports and load cases;
+STABILIZER finds when it starts to buckle, whether it carries the ultimate load, and shows the whole calculation.
+
+Python · PySide6 · NumPy · SciPy · python-docx.
+
+**In development.** Functions, results and the project file format may still change between versions.
+
+![STABILIZER – a web panel in shear and bending: the input, the buckled shape and the results](assets/window.png)
+
+> ### ⚠️ Disclaimer
+>
+> STABILIZER is an **engineering aid**, not a certified design tool. It is provided **as is**, without any warranty (see
+> [LICENSE](LICENSE)). Results may contain errors. **Always verify any result with an independent method** before using
+> it in design, analysis or certification.
+
+---
+
+## Features
+
+- **Flat plates** — compression, shear, in-plane bending, biaxial load and any combination of them; every edge hinged,
+  clamped or free. The buckling coefficient is computed directly and checked by textbook formulas.
+- **Calculation sheet** — every step with the formula, the substitution, the result and the source. The number is
+  evaluated from the very formula that is printed next to it.
+- **Two limit states** — the onset of buckling and the ultimate failure are kept apart. You choose the load up to which
+  a part must not buckle and write why; the program never picks it silently.
+- **Four states of a result** — passes, fails, outside the method, not assessed. A part turns green only when everything
+  that concerns it has been assessed.
+- **Plasticity and cladding** — with the sensitivity to the exponent of the stress-strain curve.
+- **Materials** — aluminium alloys and steel from MIL-HDBK-5J with the table they come from, plus your own.
+- **Load cases** — limit or ultimate, as flow or stress, pasted from Excel.
+- **Report** — PDF, Word or HTML with the drawing, all checks and the calculation sheets.
+- **English and Czech** user interface, light, grey and dark theme.
+
+## Running from source
+
+Python 3.12 or newer on Windows:
+
+```
+py -3 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+STABILIZER.bat
+```
+
+[BUILD_EXECUTABLE.md](BUILD_EXECUTABLE.md) describes how to build the `.exe`.
+
+## Documentation
+
+The manual is inside the program under `F1`, in [English](stabilizer/data/manual/en/manual.md) and in
+[Czech](stabilizer/data/manual/cs/manual.md). *File → Examples* opens finished projects.
+
+## Verification
+
+| Case | Source | Source value | STABILIZER |
+|---|---|---:|---:|
+| Plate in compression, a/b = √2, coefficient *k* | exact solution | 4.500 | 4.500 |
+| Square plate in shear, hinged, *k* | Timoshenko, Gere | 9.34 | 9.32 |
+| Square plate in shear, clamped, *k* | Timoshenko, Gere | 14.71 | 14.64 |
+| Clad plate 9 × 3 × 0.125 in, compression | Niu, p. 463 | 35.0 ksi | 35.4 ksi |
+| The same plate, shear | Niu, p. 464 | 22.7 ksi | 22.6 ksi |
+| Compression with shear, RF | Niu, p. 471 | 1.15 | 1.14 |
+
+The plate values depend on the exponent n of the stress-strain curve, which the book does not state; the table uses n = 17.
+
+## Tests
+
+```
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest -n auto
+```
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). The libraries in the executable keep their own licenses, listed in
+[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

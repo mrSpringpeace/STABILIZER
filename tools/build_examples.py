@@ -1,0 +1,50 @@
+"""Zapíše příklady do složky examples."""
+from pathlib import Path
+
+from stabilizer.io.stabfile import save
+from stabilizer.model.material import Material, find
+from stabilizer.model.project import Case, Plate, Project
+
+ROOT = Path(__file__).resolve().parents[1]
+KSI, INCH = 6.894757293168, 25.4
+FLOW = KSI * INCH
+
+
+def book(name: str, e: float, fcy: float, n: float, clad: str, page: str) -> Material:
+    """Materiál tak, jak ho zadává kniha; pevnosti, které příklad nepotřebuje, jsou z MIL-HDBK-5J."""
+    return Material(name, "sheet", clad, 0.0, 0.0, e * 1000 * KSI, 0.33, 59 * KSI, 39 * KSI, fcy * KSI, 37 * KSI, fcy * KSI, n,
+                    f"Niu, {page}", "")
+
+
+def niu() -> Project:
+    thin = book("Al, E = 10·10⁶ psi", 10, 39, 20, "", "p. 462")
+    clad = book("2024-T3 Alclad (Niu)", 10.5, 39, 17, "1230", "p. 463")
+
+    def case(name: str, *loads: float) -> Case:
+        return Case(name, tuple(round(v * FLOW, 4) for v in loads))
+    small = dict(material=thin, a=8 * INCH, b=6 * INCH, t=round(0.04 * INCH, 4), onset="ultimate")
+    large = dict(material=clad, a=9 * INCH, b=3 * INCH, t=round(0.125 * INCH, 4), onset="ultimate")
+    return Project((
+        Plate(name="Str. 462: deska 8 × 6 × 0,04 in", cases=(
+            case("tlak", 0.05, 0, 0, 0), case("smyk", 0, 0, 0, 0.1), case("ohyb v rovině", 0, 0.3, 0, 0)), **small),
+        Plate(name="Str. 463: deska 9 × 3 × 0,125 in", cases=(
+            case("tlak", 3, 0, 0, 0), case("smyk", 0, 0, 0, 1), case("tlak a smyk", 3, 0, 0, 1)), **large)), "Niu")
+
+
+def fields() -> Project:
+    return Project((
+        Plate(name="Pole potahu", material=find("2024-T3 Alclad", 0.8), a=250.0, b=100.0, t=0.8, onset="limit",
+              reason="hladkost povrchu křídla", cases=(Case("Stav 1", (6.0, 0.0, 0.0, 3.0)), Case("Stav 2", (2.0, 0.0, -1.0, 6.0)))),
+        Plate(name="Pole stojiny", material=find("2024-T3", 1.0), a=180.0, b=120.0, t=1.0, onset="ultimate",
+              reason="stojina bez diagonálního tahu",
+              cases=(Case("Stav 1", (0.0, 8.0, 0.0, 30.0)), Case("Stav 2", (4.0, 20.0, 0.0, 12.0)))),
+        Plate(name="Příruba s volným okrajem", material=find("2024-T3", 1.6), a=300.0, b=22.0, t=1.6, edges="SSSF", onset="ultimate",
+              reason="příruba nese tlak i po vyboulení stojiny", cases=(Case("Stav 1", (150.0, 0.0, 0.0, 0.0)),))), "Potah")
+
+
+EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields}
+
+if __name__ == "__main__":
+    (ROOT / "examples").mkdir(exist_ok=True)
+    for name, build in EXAMPLES.items():
+        save(ROOT / "examples" / name, build())

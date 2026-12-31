@@ -1,0 +1,25 @@
+"""Výchozí hodnoty nového dílu."""
+from __future__ import annotations
+
+from dataclasses import replace
+
+from .material import find
+from .project import Case, Part, Plate, Project
+
+
+def new_part(kind: str, name: str, case_name: str) -> Part:
+    if kind == "plate":
+        return Plate(name=name, material=find("2024-T3", 1.0), cases=(Case(case_name, (0.0, 0.0, 0.0, 20.0)),), a=180.0, b=120.0, t=1.0)
+    raise KeyError(kind)
+
+
+def new_project(part_name: str, case_name: str) -> Project:
+    return Project((new_part("plate", part_name, case_name),))
+
+
+def free_name(word: str, taken: set[str]) -> str:
+    return next(name for n in range(1, len(taken) + 2) if (name := f"{word} {n}") not in taken)
+
+
+def with_part(project: Project, index: int, part: Part) -> Project:
+    return replace(project, parts=(*project.parts[:index], part, *project.parts[index + 1:]))

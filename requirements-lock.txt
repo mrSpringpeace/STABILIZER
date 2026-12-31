@@ -1,0 +1,9 @@
+# Versions the released executable is built with. After a change run tools/update_licenses.py.
+PySide6_Essentials==6.12.1
+shiboken6==6.12.1
+numpy==2.6.0
+scipy==1.18.1
+python-docx==1.2.0
+lxml==6.2.1
+typing_extensions==4.16.0
+pyinstaller==6.22.3
