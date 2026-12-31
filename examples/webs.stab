@@ -1,0 +1,139 @@
+{
+ "format": "stabilizer",
+ "version": 1,
+ "parts": [
+  {
+   "kind": "web",
+   "name": "Str. 536: lemované otvory",
+   "material": {
+    "name": "7075-T6",
+    "form": "sheet",
+    "clad": "",
+    "low": 1.02,
+    "high": 3.17,
+    "e": 71016.0,
+    "nu": 0.33,
+    "ftu": 537.8,
+    "fty": 468.8,
+    "fcy": 475.7,
+    "fsu": 324.1,
+    "core": 475.7,
+    "n": 20.0,
+    "source": "MIL-HDBK-5J, Table 3.7.6.0(b1), A-basis",
+    "n_source": ""
+   },
+   "cases": [
+    {
+     "name": "q = 350 lb/in",
+     "loads": [
+      61.2944
+     ]
+    }
+   ],
+   "onset": "percent",
+   "percent": 70.0,
+   "reason": "kniha počátek boulení neposuzuje",
+   "h": 68.58,
+   "t": 1.016,
+   "b": 76.2,
+   "hole": "flanged",
+   "d": 38.1,
+   "height": 0.0,
+   "radius": 0.0,
+   "row": true,
+   "edge": "S"
+  },
+  {
+   "kind": "web",
+   "name": "Žebro s prolisovanými otvory",
+   "material": {
+    "name": "2024-T3 Alclad",
+    "form": "sheet",
+    "clad": "1230",
+    "low": 0.26,
+    "high": 1.57,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 406.8,
+    "fty": 268.9,
+    "fcy": 248.2,
+    "fsu": 255.1,
+    "core": 268.9,
+    "n": 13.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(e1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(b)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      10.0
+     ]
+    },
+    {
+     "name": "Stav 2",
+     "loads": [
+      -8.0
+     ]
+    }
+   ],
+   "onset": "limit",
+   "percent": 100.0,
+   "reason": "bez viditelných vln v provozu",
+   "h": 110.0,
+   "t": 0.8,
+   "b": 90.0,
+   "hole": "beaded",
+   "d": 36.0,
+   "height": 0.0,
+   "radius": 0.0,
+   "row": true,
+   "edge": "S"
+  },
+  {
+   "kind": "web",
+   "name": "Výřez pro táhlo",
+   "material": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      18.0
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "výřez nemá lem ani výztuhu",
+   "h": 180.0,
+   "t": 1.6,
+   "b": 260.0,
+   "hole": "rect",
+   "d": 110.0,
+   "height": 80.0,
+   "radius": 15.0,
+   "row": false,
+   "edge": "S"
+  }
+ ],
+ "title": "Stojiny",
+ "ultimate": true,
+ "safety": 1.5,
+ "required": 1.0
+}

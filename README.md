@@ -26,6 +26,8 @@ Python · PySide6 · NumPy · SciPy · python-docx.
   clamped or free. The buckling coefficient is computed directly and checked by textbook formulas.
 - **Profiles** — U, Z, L, T, I, hat, tube or your own section in compression and bending: buckling of the whole section
   by finite strips including distortion, crippling, and column buckling by bending and twist together.
+- **Webs with holes** — shear in webs with flanged, beaded or plain round holes, oblong and rectangular cutouts: buckling
+  by the finite element method, collapse from NACA tests, net sections and the load for the rivets.
 - **Calculation sheet** — every step with the formula, the substitution, the result and the source. The number is
   evaluated from the very formula that is printed next to it.
 - **Two limit states** — the onset of buckling and the ultimate failure are kept apart. You choose the load up to which
@@ -65,11 +67,14 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Clad plate 9 × 3 × 0.125 in, compression | Niu, p. 463 | 35.0 ksi | 35.4 ksi |
 | The same plate, shear | Niu, p. 464 | 22.7 ksi | 22.6 ksi |
 | Compression with shear, RF | Niu, p. 471 | 1.15 | 1.14 |
-
 | Extruded zed, crippling | Niu, p. 445 | 66.4 ksi | 66.3 ksi |
 | Johnson-Euler column, L'/ρ = 42 | Niu, p. 450 | 33.0 ksi | 32.8 ksi |
 | Formed sections, crippling, 14 tests | NACA TN 3784 | measured | 7 % lower on average, at most 12 % |
 | Channel in bending, 16 points | Niu, Fig. 10.7.13 | tests | 7 to 30 % lower |
+| Square plate with a hole, d/b = 0.2 / 0.4 / 0.6, buckling | NASA CR-132548 | 3940 / 3014 / 2482 lb | 3862 / 2940 / 2489 lb |
+| Web with flanged holes | Niu, p. 538 | 377 lb/in | 387 lb/in |
+| Webs with flanged holes, 18 tests | NACA WR L-323 | measured | always lower, both buckling and collapse |
+| Webs with beaded holes, 12 tests | NACA WR L-402 | measured | 7 to 22 % lower |
 
 The plate values depend on the exponent n of the stress-strain curve, which the book does not state; the table uses n = 17.
 

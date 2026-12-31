@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Webs with holes in shear: round with a 45° flange or a bead, plain round, oblong and rectangular cutouts, in a row or
+  one in a panel
+- Buckling of a web with holes by the finite element method, collapse of flanged and beaded webs from tests
+- Strength of the posts between holes and of the strips above them
+
 ## 0.2.0
 
 - Profiles U, Z, L, T, I, hat, rectangular tube and sections entered by walls

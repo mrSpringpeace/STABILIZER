@@ -3,7 +3,7 @@ from pathlib import Path
 
 from stabilizer.io.stabfile import save
 from stabilizer.model.material import Material, find
-from stabilizer.model.project import Case, Plate, Profile, Project
+from stabilizer.model.project import Case, Plate, Profile, Project, Web
 
 ROOT = Path(__file__).resolve().parents[1]
 KSI, INCH = 6.894757293168, 25.4
@@ -59,7 +59,19 @@ def profiles() -> Project:
     ), "Profily")
 
 
-EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields, "profiles.stab": profiles}
+def webs() -> Project:
+    return Project((
+        Web(name="Str. 536: lemované otvory", material=find("7075-T6", 1.016), h=round(2.7 * INCH, 3), t=1.016, b=76.2, d=38.1,
+            onset="percent", percent=70.0, reason="kniha počátek boulení neposuzuje",
+            cases=(Case("q = 350 lb/in", (round(0.35 * FLOW, 4),)),)),
+        Web(name="Žebro s prolisovanými otvory", material=find("2024-T3 Alclad", 0.8), h=110.0, t=0.8, b=90.0, hole="beaded", d=36.0,
+            onset="limit", reason="bez viditelných vln v provozu", cases=(Case("Stav 1", (10.0,)), Case("Stav 2", (-8.0,)))),
+        Web(name="Výřez pro táhlo", material=find("2024-T3", 1.6), h=180.0, t=1.6, b=260.0, hole="rect", d=110.0, height=80.0, radius=15.0,
+            row=False, onset="ultimate", reason="výřez nemá lem ani výztuhu", cases=(Case("Stav 1", (18.0,)),)),
+    ), "Stojiny")
+
+
+EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields, "profiles.stab": profiles, "webs.stab": webs}
 
 if __name__ == "__main__":
     (ROOT / "examples").mkdir(exist_ok=True)

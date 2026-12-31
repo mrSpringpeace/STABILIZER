@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import say, tr
-from ..labels import EDGES, MARKS, ONSETS, SECTIONS, rf_text, state_text
+from ..labels import EDGES, HOLES, MARKS, ONSETS, SECTIONS, rf_text, state_text
 from ..model.material import Material
 from ..model.new import free_name, new_part
 from ..model.project import KINDS, Case, Part
@@ -308,7 +308,33 @@ def profile_sections(form: Form) -> list[Section]:
     return [size, held]
 
 
-FORMS: dict[str, Callable[[Form], list[Section]]] = {"plate": plate_sections, "profile": profile_sections}
+def _with_hole(part: Part, hole: str) -> Part:
+    """Nový tvar převezme rozměry předchozího, aby bylo zadání hned úplné."""
+    height = part.height or part.d
+    return replace(part, hole=hole, height=height if hole in ("slot", "rect") else 0.0,
+                   radius=part.radius or round(min(part.d, height) / 5, 1) if hole == "rect" else 0.0)
+
+
+def web_sections(form: Form) -> list[Section]:
+    size = Section(tr("Stojina a materiál"))
+    size.add(tr("Výška h"), form.number(tr("výška"), "h"), "mm", tr("Mezi řadami nýtů, u ohýbaných pásnic mezi jejich těžišti."))
+    size.add(tr("Tloušťka t"), form.number(tr("tloušťka"), "t"), "mm")
+    size.add(tr("Materiál"), form.material(tr("materiál")))
+    holes = Section(tr("Otvory"))
+    holes.add(tr("Tvar"), form.choice(tr("tvar otvoru"), "hole", lambda _x: [(tr(v), k) for k, v in HOLES.items()],
+                                      put=_with_hole))
+    layout = form.choice(tr("uspořádání otvorů"), "row", lambda _x: [(tr("řada s roztečí b"), True), (tr("jeden v poli délky b"), False)])
+    form.shown(holes.add(tr("Uspořádání"), layout, tip=tr("Pole s jedním otvorem má výztuhy po obou stranách.")), lambda x: not x.formed)
+    holes.add(tr("Rozteč nebo délka b"), form.number(tr("rozteč"), "b"), "mm")
+    holes.add(tr("Průměr nebo šířka D"), form.number(tr("průměr"), "d"), "mm", tr("Světlý rozměr otvoru ve směru délky stojiny."))
+    form.shown(holes.add(tr("Výška otvoru Dy"), form.number(tr("výška otvoru"), "height"), "mm"), lambda x: x.hole in ("slot", "rect"))
+    form.shown(holes.add(tr("Zaoblení rohů r"), form.number(tr("zaoblení"), "radius"), "mm"), lambda x: x.hole == "rect")
+    form.shown(holes.add(tr("Okraje stojiny"), form.choice(tr("okraje"), "edge", lambda _x: [(tr(EDGES[k]), k) for k in "SC"])),
+               lambda x: not x.formed)
+    return [size, holes]
+
+
+FORMS: dict[str, Callable[[Form], list[Section]]] = {"plate": plate_sections, "profile": profile_sections, "web": web_sections}
 
 
 # ── tabulky ─────────────────────────────────────────────────────────────────

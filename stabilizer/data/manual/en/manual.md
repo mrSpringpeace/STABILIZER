@@ -119,6 +119,31 @@ For a force with a moment the ratios are added and the bending grows with the de
 
 The coefficient c describes the end supports: the effective length is L/√c. A hinge has c = 1.
 
+## Web with holes
+
+A web of depth h loaded by the shear flow q. The holes form a row with the pitch b, or there is one in a panel of
+length b between two stiffeners. The depth h is measured between rivet lines; for bent flanges between their centroids.
+
+| Hole | Onset of buckling | Strength |
+|---|---|---|
+| round with a 45° flange | finite elements or NACA tests | Niu, Ch. 13.2, 2024 and 7075-T6 sheet |
+| round with a bead | finite elements | NACA tests, 2024 sheet |
+| round, oblong, rectangular without a flange | finite elements | only up to the onset of buckling |
+
+The method for flanges and beads is valid only in the range of the tests. Outside it the program says which value does
+not comply and leaves the strength unassessed. The flange must have the width per Niu, Fig. 13.2.2; the sheet gives it.
+
+The finite element method computes the buckling of a web with a plain hole. It ignores the flange or bead, so the real
+buckling comes later: it was higher in all 18 tests of NACA WR L-323. For a web without a flange that buckles below
+ultimate load there is no data and its strength stays unassessed.
+
+The strength of net sections treats the post between the holes and the strip above a hole as short beams in shear and
+bending. The strip above a hole is computed without help from the flange of the beam.
+
+The calculation is valid for a web in which the beam flanges carry the bending. Large holes in a beam with high bending
+reduce the strength more; such a case needs a test. The sheet also gives the peak stress at the edge of the hole for
+a fatigue check; at corners with a small radius the real peak is even higher.
+
 ## Material, plasticity and cladding
 
 The library holds values from MIL-HDBK-5J with the table number. The handbook is cancelled and superseded by MMPDS; use
@@ -161,8 +186,10 @@ Projects are saved to a `.stab` file, which is readable JSON text.
 
 ## Sources
 
-- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, Ch. 10 and 11
+- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, Ch. 10, 11 and 13
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part I*, NACA TN 3781
 - G. Gerard, *Handbook of Structural Stability, Part IV*, NACA TN 3784
+- P. Kuhn, NACA WR L-402 and L-323, 1942
+- J. P. Grosskurth et al., *Shear Buckling of Square Perforated Plates*, NASA CR-132548
 - S. P. Timoshenko, J. M. Gere, *Theory of Elastic Stability*
 - MIL-HDBK-5J, 2003

@@ -14,11 +14,13 @@ ONSETS = {"": "nezvoleno", "ultimate": "početního zatížení", "limit": "prov
 EDGES = {"S": "kloub", "C": "vetknutí", "F": "volný"}
 SECTIONS = {"U": "U, i s lemy", "Z": "Z, i s lemy", "L": "L", "T": "T", "I": "I", "H": "klobouk", "O": "obdélníková trubka",
             "own": "vlastní"}
+HOLES = {"flanged": "kruhový s lemem 45°", "beaded": "kruhový s prolisem", "round": "kruhový bez lemu", "slot": "podlouhlý bez lemu",
+         "rect": "obdélníkový bez lemu"}
 GAP = "\u202f"
 
 
 def source_texts() -> list[str]:
-    return [t for group in (STATES, TRACKS, FORMS, ONSETS, EDGES, SECTIONS) for t in group.values()]
+    return [t for group in (STATES, TRACKS, FORMS, ONSETS, EDGES, SECTIONS, HOLES) for t in group.values()]
 
 
 def rf_text(rf: float | None) -> str:

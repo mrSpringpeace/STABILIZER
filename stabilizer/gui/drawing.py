@@ -3,18 +3,21 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from functools import lru_cache
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath
 from PySide6.QtWidgets import QSizePolicy, QWidget
+from scipy.interpolate import LinearNDInterpolator
 
+from ..calc.cutout import Hole
 from ..calc.profile import Moved, WallWave
 from ..calc.ritz import Shape
 from ..calc.strips import Mode
 from ..i18n import tr
 from ..labels import rf_text
-from ..model.project import Part, Plate, Profile
+from ..model.project import Part, Plate, Profile, Web
 from ..model.section import Section
 from .canvas import Canvas, font
 
@@ -237,14 +240,89 @@ def _paint_member(c: Canvas, area: QRectF, part: Profile, picture: object, loads
     c.label(QPointF(side, (top + bottom) / 2), f"L = {part.length:g}")
 
 
-PAINTERS: dict[str, Callable] = {"plate": paint_plate, "profile": paint_profile}
+@lru_cache(maxsize=16)
+def hole_wave(found: tuple, pitches: int) -> Shape:
+    """Výchylka několika roztečí vedle sebe na pravidelné síti; uvnitř otvoru ji překryje kresba."""
+    hole: Hole = found[0]
+    n = max(41, min(int(80 * hole.mesh.length), 241))
+    x, y = np.meshgrid(np.linspace(-0.5, 0.5, n) * hole.mesh.length, np.linspace(-0.5, 0.5, 81))
+    w = np.nan_to_num(LinearNDInterpolator(hole.mesh.xy, hole.w)(x, y))
+    fields = [np.real(w * np.exp(1j * hole.phase * (i - pitches // 2))) for i in range(pitches)]
+    whole = np.concatenate([*(f[:, :-1] for f in fields[:-1]), fields[-1]], 1)
+    return Shape(whole / np.abs(whole).max(), hole.mesh.length * pitches)
+
+
+class _Same(tuple):
+    """Klíč podle totožnosti objektu; pole numpy se hashovat nedají."""
+
+    def __hash__(self) -> int:
+        return id(self[0])
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Same) and self[0] is other[0]
+
+
+def paint_web(p: QPainter, area: QRectF, session, colors: dict, text: int) -> None:
+    part: Web = session.part
+    q, check = part.cases[session.case].loads[0], session.check
+    found = check.picture if check and isinstance(check.picture, Hole) else None
+    row = part.row or part.formed
+    side, above = 96, 74
+    pitches = 1 if not row else min(max(3, 2 * int(part.h * 1.6 / part.b / 2) + 1), 7)
+    length = pitches * part.b
+    k = min((area.width() - 2 * side) / length, (area.height() - 2 * above) / part.h)
+    if k <= 0:
+        return
+    c = Canvas(p, colors, QPointF(area.center().x() - length * k / 2, area.center().y() + part.h * k / 2), k, text, area)
+    box = QRectF(c.at(0, part.h), c.at(length, 0))
+    if found:
+        image = wave_image(hole_wave(_Same((found,)), pitches), colors)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawImage(box, image if q >= 0 else image.mirrored(True, False))
+    else:
+        p.fillRect(box, QColor(colors["part"]))
+    width, height, radius = part.opening
+    ring = {"flanged": 1.11, "beaded": 1 + 30 / width}.get(part.hole, 0)
+    for i in range(pitches):
+        middle = c.at((i + 0.5) * part.b, part.h / 2)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(middle.x() - width * k / 2, middle.y() - height * k / 2, width * k, height * k), radius * k, radius * k)
+        p.fillPath(path, QColor(colors["canvas"]))
+        c.pen("line", 1.6)
+        p.drawPath(path)
+        if ring:
+            c.pen("dim", 1)
+            p.drawEllipse(middle, width * ring * k / 2, width * ring * k / 2)
+    kind = "S" if part.formed else part.edge
+    for a, b, out in (((length, 0), (0, 0), (0, -1)), ((0, part.h), (length, part.h), (0, 1))):
+        edge_line(c, kind, a, b, out)
+    if row:
+        c.pen("dim", 1, Qt.PenStyle.DashDotLine)
+        for x in (0, length):
+            c.line(x, 0, x, part.h)
+    else:
+        edge_line(c, kind, (0, 0), (0, part.h), (-1, 0))
+        edge_line(c, kind, (length, part.h), (length, 0), (1, 0))
+    if q:
+        shear_arrows(c, box, q, 9)
+        c.label(QPointF(box.right() + 30, box.top() - 14), load_text(part, 0, q), "force", back=False)
+    first = (pitches // 2) * part.b
+    c.dimension((first, 0) if not row else (first + part.b / 2, 0), (first + part.b, 0) if not row else (first + 1.5 * part.b, 0), 40,
+                f"b = {part.b:g}")
+    c.dimension((length, 0), (length, part.h), 44, f"h = {part.h:g}")
+    middle = c.at(first + part.b / 2, part.h / 2)
+    size = f"{width:g} × {height:g}" if part.hole in ("slot", "rect") else f"⌀{width:g}"
+    c.label(middle, size, back=False)
+
+
+PAINTERS: dict[str, Callable] = {"plate": paint_plate, "profile": paint_profile, "web": paint_web}
 
 
 def captions(session) -> list[str]:
     """Věty pod výkresem: co je na obrázku a při jakém zatížení to nastane."""
     out = []
     check = session.check
-    if check and isinstance(check.picture, Shape):
+    if check and isinstance(check.picture, Shape | Hole):
         x = check.sheet.values.get("x_cr")
         out.append(tr("Tvar vyboulení při {x} násobku zadaného zatížení. Velikost výchylky výpočet neurčuje.", x=rf_text(x)))
     if check and isinstance(check.picture, Mode | Moved | WallWave):
@@ -254,7 +332,9 @@ def captions(session) -> list[str]:
         out.append(kind + " " + tr("Velikost výchylky výpočet neurčuje."))
     if session.part.KIND == "profile":
         out.append(tr("T těžiště, S střed smyku. Kóty jsou mezi střednicemi stěn."))
-    if session.part.KIND == "plate":
+    if session.part.KIND == "web" and (session.part.row or session.part.formed):
+        out.append(tr("Řada otvorů pokračuje na obě strany."))
+    if session.part.KIND in ("plate", "web"):
         out.append(tr("Okraje: plná čára kloub, šrafa vetknutí, čárkovaná volný."))
     return out
 

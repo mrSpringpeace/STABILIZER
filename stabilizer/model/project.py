@@ -15,6 +15,7 @@ from .section import SHAPES, Section, Wall, fault, section, shaped
 ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl nesmí boulit; prázdné = nezvoleno
 EDGES = ("S", "C", "F")
 EPS = 1e-6
+HOLES = ("flanged", "beaded", "round", "slot", "rect")
 
 
 @dataclass(frozen=True)
@@ -198,7 +199,55 @@ class Profile(Part):
         return min(self.h, self.b1, self.b2 or self.b1) <= 2 * max(self.thinnest) or self.c1 + self.c2 > room
 
 
-KINDS: dict[str, type[Part]] = {c.KIND: c for c in (Plate, Profile)}
+@dataclass(frozen=True, kw_only=True)
+class Web(Part):
+    """Stojina s otvory zatížená smykovým tokem. ``row``: řada otvorů s roztečí b, jinak jeden otvor v poli délky b."""
+    h: float
+    t: float
+    b: float
+    hole: str = "flanged"
+    d: float                                   # průměr nebo šířka otvoru
+    height: float = 0.0                        # výška podlouhlého a obdélníkového otvoru
+    radius: float = 0.0                        # zaoblení rohů obdélníkového otvoru
+    row: bool = True
+    edge: str = "S"                            # uložení okrajů stojiny u holých otvorů
+
+    KIND = "web"
+    TITLE = N_("Stojina s otvory")
+    LOADS = (Load("s", "q", N_("Smykový tok ve stojině")),)
+
+    @property
+    def formed(self) -> bool:
+        """Kruhový otvor s lemem nebo prolisem: metoda platí pro řadu otvorů a okraje bere jako klouby."""
+        return self.hole in ("flanged", "beaded")
+
+    @property
+    def opening(self) -> tuple[float, float, float]:
+        """Šířka, výška a zaoblení otvoru."""
+        if self.hole == "slot":
+            return self.d, self.height, min(self.d, self.height) / 2
+        return (self.d, self.height, self.radius) if self.hole == "rect" else (self.d, self.d, self.d / 2)
+
+    @property
+    def thinnest(self) -> tuple[float, ...]:
+        return (self.t,)
+
+    def is_sound(self) -> bool:
+        return self.hole in HOLES and self.edge in ("S", "C")
+
+    def problems(self) -> list[Note]:
+        found = super().problems()
+        width, height, radius = self.opening
+        if min(self.h, self.b, width, height) <= 0:
+            return [*found, N_("Rozměry stojiny a otvoru musí být větší než nula.")]
+        if width >= self.b or height >= self.h:
+            found.append(N_("Otvor se do stojiny nevejde: šířka musí být menší než rozteč b a výška menší než h."))
+        if self.hole == "rect" and not 0 < radius <= min(width, height) / 2 + EPS:
+            found.append(N_("Zaoblení rohů musí být větší než nula a nejvýš polovina menšího rozměru otvoru."))
+        return found
+
+
+KINDS: dict[str, type[Part]] = {c.KIND: c for c in (Plate, Profile, Web)}
 
 
 @dataclass(frozen=True)

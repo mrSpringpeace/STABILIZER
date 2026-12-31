@@ -18,7 +18,7 @@ from PySide6.QtPrintSupport import QPrinter
 from .. import __version__
 from ..calc.result import CaseResult, Check, PartResult
 from ..i18n import say, tr
-from ..labels import EDGES, FORMS, ONSETS, SECTIONS, TRACKS, rf_text, state_text
+from ..labels import EDGES, FORMS, HOLES, ONSETS, SECTIONS, TRACKS, rf_text, state_text
 from ..model.project import Part, Project
 from . import theme
 from .canvas import font
@@ -33,6 +33,7 @@ SOURCES = (
     "Plasticita, plátování a interakce: Niu, Airframe Stress Analysis and Sizing, kap. 11.",
     "Crippling: Niu, kap. 10.7, kontrola podle Gerarda, NACA TN 3784. Vzpěr: klasické řešení ohybu se zkrutem, Johnson-Euler podle "
     "Niua, kap. 10.8. Boulení celého průřezu: metoda konečných pásů.",
+    "Stojiny s otvory: boulení metodou konečných prvků, únosnost s lemem podle Niua, kap. 13.2, s prolisem podle NACA WR L-402.",
     "Pevnosti a exponenty n z knihovny: MIL-HDBK-5J (2003), zrušená a nahrazená MMPDS. Pro průkaz použijte platné hodnoty.")
 
 
@@ -103,6 +104,13 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
         rows += [(tr("Stěny (střednice × tloušťka) [mm]"), walls),
                  ("A [mm²] / Iy / Iz [mm⁴]", f"{s.area:.5g} / {s.iy:.5g} / {s.iz:.5g}"), (tr("Délka [mm]"), f"{part.length:g}"),
                  (tr("Součinitele uložení c: ohyb k y, k z, zkrut"), f"{part.cy:g} / {part.cz:g} / {part.ct:g}")]
+    if part.KIND == "web":
+        width, height, radius = part.opening
+        size = f"{width:g} × {height:g}, r = {radius:g}" if part.hole in ("slot", "rect") else f"⌀{width:g}"
+        rows = [("h × t [mm]", f"{part.h:g} × {part.t:g}"), (tr("Otvor [mm]"), f"{tr(HOLES[part.hole])}, {size}"),
+                (tr("Rozteč otvorů [mm]") if part.row or part.formed else tr("Délka pole s jedním otvorem [mm]"), f"{part.b:g}")]
+        if not part.formed:
+            rows.append((tr("Okraje stojiny"), tr(EDGES[part.edge])))
     return rows
 
 

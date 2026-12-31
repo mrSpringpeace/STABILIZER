@@ -118,6 +118,31 @@ poměry sčítají a ohyb se zvětší o přírůstek průhybu.
 
 Součinitel c vyjadřuje uložení konců: vzpěrná délka je L/√c. Pro kloub je c = 1.
 
+## Stojina s otvory
+
+Stojina výšky h zatížená smykovým tokem q. Otvory jsou v řadě s roztečí b, nebo je jeden v poli délky b mezi dvěma
+výztuhami. Výška h se měří mezi řadami nýtů, u ohýbaných pásnic mezi jejich těžišti.
+
+| Otvor | Počátek boulení | Únosnost |
+|---|---|---|
+| kruhový s lemem 45° | konečné prvky nebo zkoušky NACA | Niu, kap. 13.2, plech 2024 a 7075-T6 |
+| kruhový s prolisem | konečné prvky | zkoušky NACA, plech 2024 |
+| kruhový, podlouhlý, obdélníkový bez lemu | konečné prvky | jen do počátku boulení |
+
+Metoda pro lemy a prolisy platí jen v rozsahu zkoušek. Mimo něj program napíše, která hodnota nevyhovuje, a únosnost
+neposoudí. Lem musí mít šířku podle Niua, obr. 13.2.2; list ji uvádí.
+
+Boulení počítá metoda konečných prvků na stojině s holým otvorem. Lem ani prolis nezapočítává, takže skutečné boulení
+přijde později: ve všech 18 zkouškách NACA WR L-323 bylo výš. Pro stojinu bez lemu, která se vyboulí dřív než při
+početním zatížení, nejsou podklady a únosnost zůstane neposouzená.
+
+Pevnost oslabených průřezů bere sloupek mezi otvory a pás nad otvorem jako krátké nosníky se smykem a ohybem. Pás nad
+otvorem se počítá bez pomoci pásnice.
+
+Výpočet platí pro stojinu, kde ohyb nosníku nesou pásnice. Velké otvory v silně ohýbaném nosníku snižují únosnost víc,
+takový případ je potřeba ověřit zkouškou. List uvádí i špičku napětí u okraje otvoru pro posouzení únavy; u rohů
+s malým zaoblením bývá ve skutečnosti ještě vyšší.
+
 ## Materiál, plasticita a plátování
 
 Knihovna má hodnoty z MIL-HDBK-5J s číslem tabulky. Příručka je zrušená a nahrazená MMPDS, pro průkaz použijte platné
@@ -159,8 +184,10 @@ Zadání se ukládá do souboru `.stab`, což je čitelný text ve formátu JSON
 
 ## Zdroje
 
-- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, kap. 10 a 11
+- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, kap. 10, 11 a 13
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part I*, NACA TN 3781
 - G. Gerard, *Handbook of Structural Stability, Part IV*, NACA TN 3784
+- P. Kuhn, NACA WR L-402 a L-323, 1942
+- J. P. Grosskurth a další, *Shear Buckling of Square Perforated Plates*, NASA CR-132548
 - S. P. Timoshenko, J. M. Gere, *Theory of Elastic Stability*
 - MIL-HDBK-5J, 2003
