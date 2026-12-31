@@ -30,6 +30,7 @@ WIDTH = 624           # šířka textu na stránce [px při 96 dpi]
 FINE = 3              # obrázky v trojnásobném rozlišení
 SOURCES = (
     "Boulení rovných desek: Ritzova metoda, kontrola vzorci z NACA TN 3781 (Gerard a Becker).",
+    "Vyztužené panely: Niu, kap. 14; G. Gerard, Handbook of Structural Stability, Part V, NACA TN 3785.",
     "Zakřivené desky: lineární teorie s redukcí podle NASA SP-8007 a NACA TN 3783. Boulení mezi nýty: Niu, kap. 14.3.",
     "Plasticita, plátování a interakce: Niu, Airframe Stress Analysis and Sizing, kap. 11.",
     "Crippling: Niu, kap. 10.7, kontrola podle Gerarda, NACA TN 3784. Vzpěr: klasické řešení ohybu se zkrutem, Johnson-Euler podle "
@@ -98,7 +99,7 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
             rows.append((tr("Poloměr zakřivení [mm]"), f"{part.radius:g}"))
         if part.rivets:
             rows.append((tr("Nýty v okrajích, rozteč [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g}"))
-    if part.KIND == "profile":
+    if part.KIND in ("profile", "panel"):
         s = part.section
         rows = [(tr("Průřez"), tr(SECTIONS[part.shape]))]
         if part.shape != "own":
@@ -107,8 +108,17 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
             rows.append((tr("Vnější rozměry [mm]"), ", ".join(f"{name} = {v:g}" for name, v in sizes if v)))
         walls = ", ".join(f"{i + 1}: {s.width(i):.4g} × {w[2]:g}" for i, w in enumerate(s.walls))
         rows += [(tr("Stěny (střednice × tloušťka) [mm]"), walls),
-                 ("A [mm²] / Iy / Iz [mm⁴]", f"{s.area:.5g} / {s.iy:.5g} / {s.iz:.5g}"), (tr("Délka [mm]"), f"{part.length:g}"),
-                 (tr("Součinitele uložení c: ohyb k y, k z, zkrut"), f"{part.cy:g} / {part.cz:g} / {part.ct:g}")]
+                 ("A [mm²] / Iy / Iz [mm⁴]", f"{s.area:.5g} / {s.iy:.5g} / {s.iz:.5g}"), (tr("Délka [mm]"), f"{part.length:g}")]
+    if part.KIND == "profile":
+        rows.append((tr("Součinitele uložení c: ohyb k y, k z, zkrut"), f"{part.cy:g} / {part.cz:g} / {part.ct:g}"))
+    if part.KIND == "panel":
+        rows += [(tr("Potah t, rozteč výztuh b [mm]"), f"{part.t:g}, {part.b:g}"),
+                 (tr("Uložení konců c"), f"{part.c:g}"),
+                 (tr("Nýty: hlava, rozteč × průměr [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g} × {part.d:g}")]
+        if part.offset:
+            rows.append((tr("Řada nýtů od stojiny [mm]"), f"{part.offset:g}"))
+        if part.pull:
+            rows.append((tr("Únosnost nýtu v tahu [N]"), f"{part.pull:g}"))
     if part.KIND == "web":
         width, height, radius = part.opening
         size = f"{width:g} × {height:g}, r = {radius:g}" if part.hole in ("slot", "rect") else f"⌀{width:g}"
@@ -164,12 +174,15 @@ def _part(project: Project, part: Part, result: PartResult, colors: dict) -> lis
     pictured = next((c for c in result.cases[at].checks if c.picture is not None), check)
     now = Snapshot(project, part, result, at, pictured)
     out.append(Pictures([picture(WIDTH, 360, lambda p, area: paint_drawing(p, area, now, colors, 11))]))
-    m = part.material
+    materials = [(part.material, "")]
+    if part.KIND == "panel":
+        materials = [(part.material, f" ({tr('výztuha')})"), (part.skin, f" ({tr('potah')})")]
     onset = tr(ONSETS[part.onset]) + (f" ({part.percent:g} %)" if part.onset == "percent" else "")
     out.append(Table((tr("Zadání"), ""), [
-        *input_rows(part), (tr("Materiál"), f"{m.title} ({tr(FORMS[m.form])})"),
-        ("E / Ftu / Fty / Fcy / Fsu [MPa]", f"{m.e:.0f} / {m.ftu:.0f} / {m.fty:.0f} / {m.fcy:.0f} / {m.fsu:.0f}"),
-        (tr("Zdroj hodnot"), m.source), (tr("Nesmí se boulit do"), onset), (tr("Důvod"), part.reason or "–")]))
+        *input_rows(part), *(row for m, of in materials for row in (
+            (tr("Materiál") + of, f"{m.title} ({tr(FORMS[m.form])})"),
+            ("E / Ftu / Fty / Fcy / Fsu [MPa]", f"{m.e:.0f} / {m.ftu:.0f} / {m.fty:.0f} / {m.fcy:.0f} / {m.fsu:.0f}"),
+            (tr("Zdroj hodnot"), m.source))), (tr("Nesmí se boulit do"), onset), (tr("Důvod"), part.reason or "–")]))
     heads = [f"{s} [{u}]" for s, u in part.columns()]
     rows, marks = [], {}
     for i, (case, found) in enumerate(zip(part.cases, result.cases, strict=True)):

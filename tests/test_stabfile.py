@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from stabilizer.gui.main_window import EXAMPLE_DIR
-from stabilizer.io.stabfile import FileError, load, save, to_text
+from stabilizer.io.stabfile import FileError, from_data, load, save, to_text
 from stabilizer.model.new import new_part
 from stabilizer.model.project import KINDS, Case, Project
 
@@ -55,3 +55,16 @@ def test_save_refuses_what_it_could_not_open(plate, tmp_path):
     with pytest.raises(FileError):
         save(path, replace(plate, parts=(part,)))
     assert load(path) == plate
+
+
+def test_files_from_older_versions_open():
+    """Verze 1 neznala zakřivení ani nýty; díl z ní je rovná deska."""
+    data = json.loads(to_text(Project((new_part("plate", "A", "S"),))))
+    data["version"] = 1
+    for name in ("radius", "rivets", "pitch"):
+        del data["parts"][0][name]
+    part = from_data(data).parts[0]
+    assert (part.radius, part.rivets, part.pitch) == (0.0, "", 0.0)
+    data["version"] = 2
+    with pytest.raises(FileError):
+        from_data(data)

@@ -1,0 +1,249 @@
+{
+ "format": "stabilizer",
+ "version": 2,
+ "parts": [
+  {
+   "kind": "panel",
+   "name": "Str. 633: panel s výztuhou J",
+   "material": {
+    "name": "7075-T6 (Niu)",
+    "form": "extrusion",
+    "clad": "",
+    "low": 0.0,
+    "high": 0.0,
+    "e": 73773.90303689761,
+    "nu": 0.33,
+    "ftu": 551.58058345344,
+    "fty": 482.63301052176,
+    "fcy": 461.94873864225605,
+    "fsu": 310.26407819256,
+    "core": 461.94873864225605,
+    "n": 22,
+    "source": "Niu, p. 633, 636",
+    "n_source": ""
+   },
+   "cases": [
+    {
+     "name": "N = 10 000 lb/in",
+     "loads": [
+      1751.268
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "kniha počátek boulení potahu nepředepisuje",
+   "shape": "own",
+   "h": 50.0,
+   "b1": 50.0,
+   "b2": 0.0,
+   "c1": 0.0,
+   "c2": 0.0,
+   "tw": 2.4,
+   "t1": 0.0,
+   "t2": 0.0,
+   "walls": [
+    [
+     -25.654,
+     0.0,
+     0.0,
+     0.0,
+     2.7432
+    ],
+    [
+     0.0,
+     0.0,
+     25.654,
+     0.0,
+     2.7432
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     47.9552,
+     2.4384
+    ],
+    [
+     0.0,
+     47.9552,
+     -19.05,
+     47.9552,
+     2.4384
+    ]
+   ],
+   "length": 762.0,
+   "skin": {
+    "name": "7075-T651 (Niu)",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.0,
+    "high": 0.0,
+    "e": 72394.95157826401,
+    "nu": 0.33,
+    "ftu": 551.58058345344,
+    "fty": 482.63301052176,
+    "fcy": 461.94873864225605,
+    "fsu": 310.26407819256,
+    "core": 461.94873864225605,
+    "n": 12,
+    "source": "Niu, p. 633, 636",
+    "n_source": ""
+   },
+   "t": 3.937,
+   "b": 129.03199999999998,
+   "c": 1.5,
+   "rivets": "countersunk",
+   "pitch": 23.876,
+   "d": 4.7625,
+   "offset": 14.478,
+   "pull": 5836.0
+  },
+  {
+   "kind": "panel",
+   "name": "Panel křídla, výztuha Z",
+   "material": {
+    "name": "7075-T6",
+    "form": "sheet",
+    "clad": "",
+    "low": 1.02,
+    "high": 3.17,
+    "e": 71016.0,
+    "nu": 0.33,
+    "ftu": 537.8,
+    "fty": 468.8,
+    "fcy": 475.7,
+    "fsu": 324.1,
+    "core": 475.7,
+    "n": 20.0,
+    "source": "MIL-HDBK-5J, Table 3.7.6.0(b1), A-basis",
+    "n_source": ""
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      300.0
+     ]
+    },
+    {
+     "name": "Stav 2",
+     "loads": [
+      -250.0
+     ]
+    }
+   ],
+   "onset": "limit",
+   "percent": 100.0,
+   "reason": "potah se v provozu smí vlnit až nad provozním zatížením",
+   "shape": "Z",
+   "h": 32.0,
+   "b1": 16.0,
+   "b2": 18.0,
+   "c1": 0.0,
+   "c2": 0.0,
+   "tw": 1.6,
+   "t1": 0.0,
+   "t2": 0.0,
+   "walls": [],
+   "length": 350.0,
+   "skin": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "t": 1.6,
+   "b": 90.0,
+   "c": 1.0,
+   "rivets": "universal",
+   "pitch": 20.0,
+   "d": 4.0,
+   "offset": 0.0,
+   "pull": 2000.0
+  },
+  {
+   "kind": "panel",
+   "name": "Panel trupu, klobouk",
+   "material": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      170.0
+     ]
+    }
+   ],
+   "onset": "percent",
+   "percent": 40.0,
+   "reason": "potah smí po vyboulení nést dál",
+   "shape": "H",
+   "h": 25.0,
+   "b1": 20.0,
+   "b2": 14.0,
+   "c1": 0.0,
+   "c2": 0.0,
+   "tw": 1.0,
+   "t1": 0.0,
+   "t2": 0.0,
+   "walls": [],
+   "length": 500.0,
+   "skin": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "t": 1.0,
+   "b": 130.0,
+   "c": 1.0,
+   "rivets": "universal",
+   "pitch": 18.0,
+   "d": 4.0,
+   "offset": 0.0,
+   "pull": 1500.0
+  }
+ ],
+ "title": "Panely",
+ "ultimate": true,
+ "safety": 1.5,
+ "required": 1.0
+}

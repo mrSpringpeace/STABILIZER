@@ -9,7 +9,8 @@ from pathlib import Path
 from ..model.material import material_from
 from ..model.project import KINDS, ONSETS, Case, Part, Project
 
-FORMAT, VERSION = "stabilizer", 1
+FORMAT, VERSION = "stabilizer", 2
+ADDED = {2: {"plate": {"radius": 0.0, "rivets": "", "pitch": 0.0}}}   # co přibylo ve které verzi souboru a co to znamenalo dřív
 
 
 class FileError(ValueError):
@@ -54,9 +55,17 @@ def from_data(data: object) -> Project:
     if not isinstance(data.get("version"), int) or data["version"] > VERSION:
         raise FileError("Soubor je z novější verze programu.")
     try:
-        return Project(**_plain(data, Project, {"parts"}), parts=tuple(_part(p) for p in data["parts"]))
+        return Project(**_plain(data, Project, {"parts"}), parts=tuple(_part(_upgraded(p, data["version"])) for p in data["parts"]))
     except (KeyError, TypeError, ValueError, AttributeError):
         raise FileError("Soubor je poškozený.") from None
+
+
+def _upgraded(data: dict, version: int) -> dict:
+    """Díl ze starší verze souboru s hodnotami, které tehdy platily."""
+    for added, kinds in ADDED.items():
+        if version < added:
+            data = {**kinds.get(data["kind"], {}), **data}
+    return data
 
 
 def _part(data: dict) -> Part:
@@ -64,7 +73,8 @@ def _part(data: dict) -> Part:
     cases = tuple(Case(**_plain(c, Case, {"loads"}), loads=tuple(_number(v) for v in c["loads"])) for c in data["cases"])
     if any(len(c.loads) != len(kind.LOADS) for c in cases):
         raise ValueError("loads")
-    part = kind(**_plain(data, kind, {"material", "cases"}), material=material_from(data["material"]), cases=cases)
+    materials = {f.name: material_from(data[f.name]) for f in fields(kind) if str(f.type) == "Material"}
+    part = kind(**_plain(data, kind, {"cases", *materials}), **materials, cases=cases)
     if part.onset not in ONSETS or not part.is_sound():
         raise ValueError("part")
     return part

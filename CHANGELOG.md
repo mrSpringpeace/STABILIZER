@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Stiffened panels in compression: skin and stringer buckling, column strength with effective skin, inter-rivet buckling
+  and skin wrinkling with the load on the rivets
+- Fixed: files with plates saved by 0.3.0 and older did not open in 0.4.0
+
 ## 0.4.0
 
 - Curved plates in compression, shear and their combination

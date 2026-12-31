@@ -12,12 +12,13 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from scipy.interpolate import LinearNDInterpolator
 
 from ..calc.cutout import Hole
+from ..calc.panel import SkinWave
 from ..calc.profile import Moved, WallWave
 from ..calc.ritz import Shape
 from ..calc.strips import Mode
 from ..i18n import tr
 from ..labels import rf_text
-from ..model.project import Part, Plate, Profile, Web
+from ..model.project import Panel, Part, Plate, Profile, Shaped, Web
 from ..model.section import Section
 from .canvas import Canvas, font
 
@@ -171,6 +172,30 @@ def moved_lines(s: Section, picture: object) -> list[tuple[np.ndarray, np.ndarra
     return out
 
 
+def _paint_walls(c: Canvas, s: Section, picture: object) -> None:
+    """Stěny průřezu; s tvarem vybočení zeslabené a přes ně vybočené."""
+    p, k = c.p, c.k
+    size = np.ptp(s.points, axis=0)
+    shown = isinstance(picture, Mode | Moved | WallWave)
+    for a, b, t in s.walls:
+        c.pen("dim" if shown else "line", max(t * k, 1.5))
+        pen = p.pen()
+        pen.setCapStyle(Qt.PenCapStyle.SquareCap if not shown else Qt.PenCapStyle.FlatCap)
+        if shown:
+            pen.setColor(QColor(c.c["part"]))
+        p.setPen(pen)
+        c.line(*s.points[a], *s.points[b])
+    if shown:
+        reach = 0.12 * float(max(size))
+        for (_, _, t), (line, shift) in zip(s.walls, moved_lines(s, picture), strict=True):
+            c.pen("up", max(t * k * 0.6, 2.0))
+            pen = p.pen()
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            p.drawPolyline([c.at(*q) for q in line + shift * reach])
+
+
 def paint_profile(p: QPainter, area: QRectF, session, colors: dict, text: int) -> None:
     part: Profile = session.part
     s, check = part.section, session.check
@@ -185,25 +210,7 @@ def paint_profile(p: QPainter, area: QRectF, session, colors: dict, text: int) -
     middle = (low + high) / 2
     c = Canvas(p, colors, QPointF(room.center().x() - 10 - middle[0] * k, room.center().y() + middle[1] * k), k, text, area)
     picture = check.picture if check else None
-    shown = isinstance(picture, Mode | Moved | WallWave)
-    for a, b, t in s.walls:
-        c.pen("dim" if shown else "line", max(t * k, 1.5))
-        pen = p.pen()
-        pen.setCapStyle(Qt.PenCapStyle.SquareCap if not shown else Qt.PenCapStyle.FlatCap)
-        if shown:
-            shade = QColor(colors["part"])
-            pen.setColor(shade)
-        p.setPen(pen)
-        c.line(*s.points[a], *s.points[b])
-    if shown:
-        reach = 0.12 * float(max(size))
-        for (_, _, t), (line, shift) in zip(s.walls, moved_lines(s, picture), strict=True):
-            c.pen("up", max(t * k * 0.6, 2.0))
-            pen = p.pen()
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-            p.setPen(pen)
-            p.drawPolyline([c.at(*q) for q in line + shift * reach])
+    _paint_walls(c, s, picture)
     p.setFont(font(text))
     for i in range(len(s.walls)):
         a, b = s.ends(i)
@@ -229,7 +236,7 @@ def paint_profile(p: QPainter, area: QRectF, session, colors: dict, text: int) -
     _paint_member(c, QRectF(room.right(), area.top(), side, area.height()), part, picture, (n, my, mz))
 
 
-def _paint_member(c: Canvas, area: QRectF, part: Profile, picture: object, loads: tuple[float, ...]) -> None:
+def _paint_member(c: Canvas, area: QRectF, part: Shaped, picture: object, loads: tuple[float, ...]) -> None:
     """Prut z boku: podpory, délka, zatížení a při vybočení prutu i jeho tvar."""
     n = loads[0]
     x, top, bottom = area.center().x() - 12, area.top() + 78, area.bottom() - 46
@@ -335,7 +342,53 @@ def paint_web(p: QPainter, area: QRectF, session, colors: dict, text: int) -> No
     c.label(middle, size, back=False)
 
 
-PAINTERS: dict[str, Callable] = {"plate": paint_plate, "profile": paint_profile, "web": paint_web}
+def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> None:
+    """Dvě sousední výztuhy na potahu při pohledu podél výztuh."""
+    part: Panel = session.part
+    s, check = part.section, session.check
+    picture, v = (check.picture, check.sheet.values) if check else (None, {})
+    side = min(150.0, area.width() * 0.26)
+    room = area.adjusted(0, 0, -side, 0)
+    low, high = s.points.min(0), s.points.max(0)
+    skin = float(low[1]) - (s.walls[part.rows[0].wall][2] + part.t) / 2
+    reach = float(max(high[0], -low[0])) + 0.12 * part.b
+    height = float(high[1]) - skin
+    k = min((room.width() - 110) / (part.b + 2 * reach), (room.height() - 130) / height)
+    if k <= 0:
+        return
+    zero = QPointF(room.center().x() + 14 - part.b / 2 * k, room.center().y() + (float(high[1]) + skin) / 2 * k)
+    c = Canvas(p, colors, zero, k, text, area)
+    waved = isinstance(picture, SkinWave)
+    c.pen("part" if waved else "line", max(part.t * k, 1.5))
+    c.line(-reach, skin, part.b + reach, skin)
+    rows = [r.y for r in part.rows]
+    if waved:
+        c.pen("up", max(part.t * k * 0.6, 2.0))
+        fields = [(rows[0] + n * part.b, rows[-1] + n * part.b) for n in (0, 1)] if picture.inner else [(rows[-1], rows[0] + part.b)]
+        for y0, y1 in fields:
+            p.drawPolyline([c.at(y0 + (y1 - y0) * g, skin - 0.1 * (y1 - y0) * math.sin(math.pi * g)) for g in np.linspace(0, 1, 41)])
+    if check and check.key == "column" and "w_1" in v:       # potah, který po vyboulení nese
+        c.pen("down", max(part.t * k, 3.0))
+        half = v["w_1"] / 2
+        inner = v.get("w_2", 0.0) / 2
+        for n in (0, 1):
+            for y0, y1 in ((rows[0] - half, rows[0] + inner), (rows[-1] - inner, rows[-1] + half)):
+                c.line(max(y0 + n * part.b, -reach), skin, min(y1 + n * part.b, part.b + reach), skin)
+    for n in (0, 1):
+        near = Canvas(p, colors, zero + QPointF(n * part.b * k, 0), k, text, area)
+        _paint_walls(near, s, picture)
+        near.pen("edge", max(min(part.d * k * 0.5, 5.0), 1.6))
+        for row in part.rows:
+            foot = float(low[1]) + s.walls[row.wall][2] / 2
+            near.line(row.y, skin - part.t / 2 - 1.5 / k, row.y, foot + 3 / k)
+    c.dimension((rows[0], skin), (rows[0] + part.b, skin), 44, f"b = {part.b:g}")
+    c.dimension((-reach, float(low[1])), (-reach, float(high[1])), -26, f"{high[1] - low[1]:.4g}")
+    p.setFont(font(text))
+    c.label(c.at(part.b + reach, skin) + QPointF(-6, 14), f"t = {part.t:g}", back=False)
+    _paint_member(c, QRectF(room.right(), area.top(), side, area.height()), part, picture, part.cases[session.case].loads)
+
+
+PAINTERS: dict[str, Callable] = {"plate": paint_plate, "profile": paint_profile, "web": paint_web, "panel": paint_panel}
 
 
 def captions(session) -> list[str]:
@@ -346,10 +399,16 @@ def captions(session) -> list[str]:
         x = check.sheet.values.get("x_cr")
         out.append(tr("Tvar vyboulení při {x} násobku zadaného zatížení. Velikost výchylky výpočet neurčuje.", x=rf_text(x)))
     if check and isinstance(check.picture, Mode | Moved | WallWave):
-        kind = {"onset": tr("Tvar vyboulení průřezu."), "column": tr("Tvar vybočení prutu.")}.get(check.key, "")
+        kind = {"onset": tr("Tvar vyboulení průřezu."), "column": tr("Tvar vybočení prutu."),
+                "stringer": tr("Tvar vyboulení výztuhy.")}.get(check.key, "")
         if isinstance(check.picture, Mode):
             kind += " " + tr("Půlvlna má délku {a:.0f} mm.", a=check.picture.wave)
         out.append(kind + " " + tr("Velikost výchylky výpočet neurčuje."))
+    if check and isinstance(check.picture, SkinWave):
+        out.append(tr("Tvar vyboulení potahu.") + " " + tr("Velikost výchylky výpočet neurčuje."))
+    if session.part.KIND == "panel":
+        out.append(tr("Pohled podél výztuh na dvě sousední.") + (" " + tr("Zvýrazněný potah nese i po vyboulení.")
+                                                               if check and check.key == "column" and "w_1" in check.sheet.values else ""))
     if session.part.KIND == "profile":
         out.append(tr("T těžiště, S střed smyku. Kóty jsou mezi střednicemi stěn."))
     if session.part.KIND == "web" and (session.part.row or session.part.formed):

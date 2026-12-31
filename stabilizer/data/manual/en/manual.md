@@ -162,6 +162,37 @@ The calculation is valid for a web in which the beam flanges carry the bending. 
 reduce the strength more; such a case needs a test. The sheet also gives the peak stress at the edge of the hole for
 a fatigue check; at corners with a small radius the real peak is even higher.
 
+## Stiffened panel
+
+Skin with parallel stringers in compression along the stringers. The load Nx is per unit width of the panel. The stringer
+stands on the skin with its foot; the foot is always at the bottom, so a T section is turned with its flange to the
+skin. In your own section the lowest horizontal walls are the foot.
+
+| Check | What it guards | Basis |
+|---|---|---|
+| Skin buckling | first waves between rivet rows, edges as hinges | Niu, Ch. 11.3 |
+| Stringer buckling | stringer walls and its tripping about the rivet row | finite strip method |
+| Panel column strength | collapse of the stringer with the skin that still carries load after buckling | Niu, Ch. 14; NACA TN 3785 |
+| Inter-rivet buckling | the sheet between two rivets of one row | Niu, Ch. 14.3 |
+| Skin wrinkling | the skin wrinkles together with the stringer foot and pulls on the rivets | NACA TN 3785 |
+
+After buckling the skin carries load only near the rivet rows. The effective width depends on the stress and the stress on
+the effective width; the program solves both together and highlights the effective skin in the drawing.
+
+On p. 633 to 638 Niu calculates the same panel by two procedures and the results differ by 21 %. The program decides by the
+lower one, which includes stringer crippling; the sheet shows the other only for comparison. For U, Z and hat stringers
+the strength is also limited by a formula from tests of short panels.
+
+A stringer with a single rivet row can trip about that row. The program does not count the help of the skin stiffness, so
+long panels with Z, U or L stringers come out on the safe side. The sheet also shows the strength without tripping, so you
+can see how much it matters.
+
+Skin wrinkling needs the tensile strength of one rivet. Until you enter it, the check stays not assessed and the program
+says how much the rivet must carry.
+
+Shear in the panel, lateral air pressure and load eccentricity are not included. In tension only the full section without
+rivet holes is checked.
+
 ## Material, plasticity and cladding
 
 The library holds values from MIL-HDBK-5J with the table number. The handbook is cancelled and superseded by MMPDS; use
@@ -209,6 +240,7 @@ Projects are saved to a `.stab` file, which is readable JSON text.
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part III*, NACA TN 3783
 - NASA SP-8007, *Buckling of Thin-Walled Circular Cylinders*
 - G. Gerard, *Handbook of Structural Stability, Part IV*, NACA TN 3784
+- G. Gerard, *Handbook of Structural Stability, Part V*, NACA TN 3785
 - P. Kuhn, NACA WR L-402 and L-323, 1942
 - J. P. Grosskurth et al., *Shear Buckling of Square Perforated Plates*, NASA CR-132548
 - S. P. Timoshenko, J. M. Gere, *Theory of Elastic Stability*

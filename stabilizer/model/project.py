@@ -8,6 +8,8 @@ import math
 from dataclasses import dataclass
 from typing import ClassVar
 
+import numpy as np
+
 from ..i18n import N_, Note
 from .material import Material
 from .section import SHAPES, Section, Wall, fault, section, shaped
@@ -32,6 +34,16 @@ class Load:
     text: Note
     unit: str = "N/mm"
     stress: str = ""                           # symbol napětí, když se dá zadat i v MPa
+
+
+def ill_fitting(material: Material, t: float) -> list[Note]:
+    """Proč se pro tloušťku ``t`` nedají použít hodnoty materiálu."""
+    if t <= 0:
+        return [N_("Tloušťka musí být větší než nula.")]
+    if material.high and t > material.high + EPS:
+        return [N_("Tloušťka {t:g} mm: hodnoty materiálu {m} platí nejvýš do {s:g} mm. Vyberte jiný materiál.",
+                   t=t, m=material.name, s=material.high)]
+    return []
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -63,11 +75,7 @@ class Part:
     def problems(self) -> list[Note]:
         found: list[Note] = []
         for t in dict.fromkeys(self.thinnest):
-            if t <= 0:
-                found.append(N_("Tloušťka musí být větší než nula."))
-            elif self.material.high and t > self.material.high + EPS:
-                found.append(N_("Tloušťka {t:g} mm: hodnoty materiálu {m} platí nejvýš do {s:g} mm. Vyberte jiný materiál.",
-                                t=t, m=self.material.name, s=self.material.high))
+            found += ill_fitting(self.material, t)
         if not self.cases:
             found.append(N_("Zadejte aspoň jeden zatěžovací stav."))
         if self.onset == "percent" and not 0 < self.percent <= 150:
@@ -138,8 +146,8 @@ class Plate(Part):
 
 
 @dataclass(frozen=True, kw_only=True)
-class Profile(Part):
-    """Tenkostěnný profil délky ``length``: boulení stěn, crippling a vzpěr. Rozměry jsou vnější, nulové b2, t1, t2 znamená stejné."""
+class Shaped(Part):
+    """Díl s tenkostěnným průřezem. Rozměry jsou vnější, nulové b2, t1, t2 znamená stejné."""
     shape: str = "U"
     h: float
     b1: float
@@ -151,15 +159,8 @@ class Profile(Part):
     t2: float = 0.0
     walls: tuple[Wall, ...] = ()               # jen pro vlastní průřez
     length: float
-    cy: float = 1.0                            # součinitel uložení pro ohyb k ose y, L' = L/√c
-    cz: float = 1.0
-    ct: float = 1.0
 
-    KIND = "profile"
-    TITLE = N_("Profil")
-    LOADS = (Load("n", "N", N_("Osová síla v těžišti, tlak kladně"), "N"),
-             Load("y", "My", N_("Ohyb k ose y, kladný tlačí horní vlákna"), "N·m"),
-             Load("z", "Mz", N_("Ohyb k ose z, kladný tlačí pravá vlákna"), "N·m"))
+    ALLOWED: ClassVar[tuple[str, ...]] = SHAPES
 
     @property
     def outline(self) -> tuple[Wall, ...]:
@@ -177,36 +178,135 @@ class Profile(Part):
         return tuple(w[4] for w in self.outline)
 
     def is_sound(self) -> bool:
-        return self.shape in SHAPES
+        return self.shape in self.ALLOWED
 
     def problems(self) -> list[Note]:
         found = super().problems()
         if self.length <= 0:
             found.append(N_("Délka musí být větší než nula."))
-        if not all(0.25 <= c <= 4 for c in (self.cy, self.cz, self.ct)):
-            found.append(N_("Součinitel uložení c musí být mezi 0,25 a 4."))
+        return found
+
+    def misshapen(self) -> list[Note]:
+        """Chyby průřezu; s prázdným seznamem jde průřez spočítat."""
         if any(t <= 0 for t in self.thinnest):
-            return found
+            return [N_("Tloušťka musí být větší než nula.")]
         if self.shape != "own" and (min(self.h, self.b1) <= 0 or min(self.b2, self.c1, self.c2, self.t1, self.t2) < 0):
-            return [*found, N_("Rozměry průřezu musí být větší než nula.")]
+            return [N_("Rozměry průřezu musí být větší než nula.")]
         lines = self.outline
         if self.shape != "own":
             if any(math.dist(w[:2], w[2:4]) < 2 * w[4] for w in lines) or self._flipped():
-                found.append(N_("Stěna průřezu je kratší než dvojnásobek tloušťky. Zadávají se vnější rozměry."))
+                return [N_("Stěna průřezu je kratší než dvojnásobek tloušťky. Zadávají se vnější rozměry.")]
         elif why := fault(lines):
-            found.append({"short": N_("Zadejte stěny průřezu, žádná nesmí mít nulovou délku."),
-                          "loop": N_("Vlastní průřez musí být otevřený. Pro uzavřený použijte trubku z nabídky."),
-                          "apart": N_("Stěny průřezu na sebe nenavazují. Souřadnice společných bodů musí být stejné."),
-                          "cross": N_("Stěny průřezu se kříží mimo zadané body. Rozdělte je v průsečíku.")}[why])
+            return [{"short": N_("Zadejte stěny průřezu, žádná nesmí mít nulovou délku."),
+                     "loop": N_("Vlastní průřez musí být otevřený. Pro uzavřený použijte trubku z nabídky."),
+                     "apart": N_("Stěny průřezu na sebe nenavazují. Souřadnice společných bodů musí být stejné."),
+                     "cross": N_("Stěny průřezu se kříží mimo zadané body. Rozdělte je v průsečíku.")}[why]]
         elif len(section(lines).walls) < 2 or min(section(lines).iy, section(lines).iz) < 1e-6 * section(lines).area:
-            found.append(N_("Průřez musí mít aspoň dvě stěny, které neleží v jedné přímce."))
-        return found
+            return [N_("Průřez musí mít aspoň dvě stěny, které neleží v jedné přímce.")]
+        return []
 
     def _flipped(self) -> bool:
         """Lem delší než stojina nebo pásnice užší než stojina otočí stěnu na druhou stranu."""
         t1 = self.t1 or self.tw
         room = self.h - t1 - (self.t2 or t1)
         return min(self.h, self.b1, self.b2 or self.b1) <= 2 * max(self.thinnest) or self.c1 + self.c2 > room
+
+
+@dataclass(frozen=True, kw_only=True)
+class Profile(Shaped):
+    """Tenkostěnný profil délky ``length``: boulení stěn, crippling a vzpěr."""
+    cy: float = 1.0                            # součinitel uložení pro ohyb k ose y, L' = L/√c
+    cz: float = 1.0
+    ct: float = 1.0
+
+    KIND = "profile"
+    TITLE = N_("Profil")
+    LOADS = (Load("n", "N", N_("Osová síla v těžišti, tlak kladně"), "N"),
+             Load("y", "My", N_("Ohyb k ose y, kladný tlačí horní vlákna"), "N·m"),
+             Load("z", "Mz", N_("Ohyb k ose z, kladný tlačí pravá vlákna"), "N·m"))
+
+    def problems(self) -> list[Note]:
+        found = super().problems()
+        if not all(0.25 <= c <= 4 for c in (self.cy, self.cz, self.ct)):
+            found.append(N_("Součinitel uložení c musí být mezi 0,25 a 4."))
+        return found + [note for note in self.misshapen() if note not in found]
+
+
+@dataclass(frozen=True)
+class Row:
+    """Řada nýtů v patě výztuhy."""
+    wall: int                                  # stěna průřezu, která leží na potahu
+    web: int                                   # bod, kde na patu navazuje stojina
+    tip: int
+    y: float                                   # poloha řady od těžiště výztuhy
+
+
+@dataclass(frozen=True, kw_only=True)
+class Panel(Shaped):
+    """Potah s rovnoběžnými výztuhami v tlaku. ``material`` a průřez patří výztuze, která stojí patou na potahu."""
+    skin: Material
+    t: float                                   # potah
+    b: float                                   # rozteč výztuh
+    c: float = 1.0                             # uložení konců pro ohyb kolmo k potahu, L' = L/√c
+    rivets: str = "universal"
+    pitch: float
+    d: float                                   # průměr nýtu
+    offset: float = 0.0                        # od střednice stojiny k řadě nýtů, 0 = střed paty
+    pull: float = 0.0                          # únosnost jednoho nýtu v tahu [N], 0 = neznámá
+
+    KIND = "panel"
+    TITLE = N_("Vyztužený panel")
+    LOADS = (Load("n", "Nx", N_("Tlak na jednotku šířky panelu, podél výztuh, tah záporně")),)
+    ALLOWED = tuple(s for s in SHAPES if s != "O")
+
+    @property
+    def outline(self) -> tuple[Wall, ...]:
+        """Pata je vždy dole; T se proto otočí pásnicí k potahu."""
+        lines = super().outline
+        return tuple((y1, -z1, y2, -z2, t) for y1, z1, y2, z2, t in lines) if self.shape == "T" else lines
+
+    @property
+    def rows(self) -> tuple[Row, ...]:
+        s, out = self.section, []
+        low = float(s.points[:, 1].min())
+        for i, (a, b, _) in enumerate(s.walls):
+            if max(s.points[a][1], s.points[b][1]) > low + 1e-3:
+                continue
+
+            def rise(node: int) -> float:
+                return max((s.width(j) for j, w in enumerate(s.walls) if node in w[:2]
+                            and max(s.points[w[0]][1], s.points[w[1]][1]) > low + 1e-3), default=0.0)
+            web, tip = (a, b) if rise(a) >= rise(b) else (b, a)
+            if rise(web):
+                part = (self.offset or s.width(i) / 2) / s.width(i)
+                out.append(Row(i, web, tip, float(s.points[web][0] + (s.points[tip][0] - s.points[web][0]) * part)))
+        return tuple(sorted(out, key=lambda r: r.y))
+
+    @property
+    def spread(self) -> float:
+        """Vzdálenost krajních řad nýtů jedné výztuhy."""
+        return self.rows[-1].y - self.rows[0].y
+
+    def is_sound(self) -> bool:
+        return super().is_sound() and self.rivets in RIVETS
+
+    def problems(self) -> list[Note]:
+        found = super().problems()
+        found += [note for note in ill_fitting(self.skin, self.t) if note not in found]
+        if not 0.25 <= self.c <= 4:
+            found.append(N_("Součinitel uložení c musí být mezi 0,25 a 4."))
+        if min(self.pitch, self.d) <= 0 or min(self.offset, self.pull) < 0:
+            found.append(N_("Zadejte rozteč a průměr nýtů."))
+        if bad := self.misshapen():
+            return found + [note for note in bad if note not in found]
+        s, rows = self.section, self.rows
+        if not rows:
+            found.append(N_("Výztuha musí mít dole vodorovnou patu, která leží na potahu a navazuje na stojinu."))
+        elif self.offset and self.offset >= min(s.width(r.wall) for r in rows):
+            found.append(N_("Řada nýtů leží mimo patu výztuhy."))
+        elif self.b <= max(float(np.ptp(s.points[:, 0])), 1.2 * self.spread):
+            found.append(N_("Rozteč výztuh musí být větší než jejich šířka."))
+        return found
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -257,7 +357,7 @@ class Web(Part):
         return found
 
 
-KINDS: dict[str, type[Part]] = {c.KIND: c for c in (Plate, Profile, Web)}
+KINDS: dict[str, type[Part]] = {c.KIND: c for c in (Plate, Profile, Web, Panel)}
 
 
 @dataclass(frozen=True)

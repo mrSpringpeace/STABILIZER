@@ -41,7 +41,8 @@ EXAMPLES = {
     "niu_plates.stab": "Rovné desky podle Niua, kap. 11", "skin_fields.stab": "Pole potahu a stojiny",
     "curved.stab": "Zakřivené desky: příklad z Niua, potah trupu s nýty",
     "profiles.stab": "Profily: sloupek U, Z podle Niua, klobouk",
-    "webs.stab": "Stojiny s otvory: příklad z Niua, prolisy, velký výřez"}
+    "webs.stab": "Stojiny s otvory: příklad z Niua, prolisy, velký výřez",
+    "panels.stab": "Vyztužené panely: panel J podle Niua, Z a klobouk"}
 THEMES = {"grey": "Šedý", "light": "Světlý", "dark": "Tmavý"}
 
 

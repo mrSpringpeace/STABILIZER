@@ -1,6 +1,6 @@
 {
  "format": "stabilizer",
- "version": 1,
+ "version": 2,
  "parts": [
   {
    "kind": "plate",

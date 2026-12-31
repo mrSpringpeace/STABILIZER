@@ -58,7 +58,8 @@ def _strip(b: float, t: float, s1: float, s2: float, e: float, nu: float) -> tup
 class Strips:
     """Průřez s napětím v bodech; matice se sestaví jednou, délka vlny se jen dosazuje."""
 
-    def __init__(self, s: Section, stress: np.ndarray, e: float, nu: float, thin: Callable[[float], float] = lambda t: t):
+    def __init__(self, s: Section, stress: np.ndarray, e: float, nu: float, thin: Callable[[float], float] = lambda t: t,
+                 held: tuple[tuple[int, int, float], ...] = ()):
         self.section, xy, st = s, [tuple(p) for p in s.points], [float(f) for f in stress]
         self.chains: list[list[int]] = []
         pieces = []
@@ -85,6 +86,12 @@ class Strips:
             for whole, piece in zip(self.k, stiff, strict=True):
                 whole[at] += turn.T @ piece @ turn
             self.load[at] += turn.T @ load @ turn
+
+        for wall, start, part in held:         # řada nýtů drží posun v rovině průřezu, natočení ne
+            chain = self.chains[wall] if s.walls[wall][0] == start else self.chains[wall][::-1]
+            node = chain[min(math.ceil(part * DIV - 1e-6), DIV)]
+            for q in (4 * node, 4 * node + 2):
+                self.k[0][q, q] += 1e6 * self.k[0].diagonal().max()
 
     def _solve(self, length: float) -> tuple[float, np.ndarray]:
         mu = math.pi / length

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from stabilizer.io.stabfile import save
 from stabilizer.model.material import Material, find
-from stabilizer.model.project import Case, Plate, Profile, Project, Web
+from stabilizer.model.project import Case, Panel, Plate, Profile, Project, Web
 
 ROOT = Path(__file__).resolve().parents[1]
 KSI, INCH = 6.894757293168, 25.4
@@ -71,6 +71,28 @@ def curved() -> Project:
     ), "Křivé desky")
 
 
+def panels() -> Project:
+    def metal(name: str, form: str, e: float, n: float) -> Material:      # tabulka cripplingu na str. 636 počítá s Fcy 67 ksi
+        return Material(name, form, "", 0.0, 0.0, e * 1000 * KSI, 0.33, 80 * KSI, 70 * KSI, 67 * KSI, 45 * KSI, 67 * KSI, n,
+                        "Niu, p. 633, 636", "")
+    stringer = ((-1.01, 0, 0, 0, 0.108), (0, 0, 1.01, 0, 0.108), (0, 0, 0, 1.888, 0.096), (0, 1.888, -0.75, 1.888, 0.096))
+    return Project((
+        Panel(name="Str. 633: panel s výztuhou J", material=metal("7075-T6 (Niu)", "extrusion", 10.7, 22),
+              skin=metal("7075-T651 (Niu)", "sheet", 10.5, 12), shape="own", h=50.0, b1=50.0, tw=2.4,
+              walls=tuple(tuple(round(v * INCH, 4) for v in w) for w in stringer), length=30 * INCH, t=0.155 * INCH, b=5.08 * INCH, c=1.5,
+              rivets="countersunk", pitch=round(0.94 * INCH, 3), d=round(0.1875 * INCH, 4), offset=round(0.57 * INCH, 3), pull=5836.0,
+              onset="ultimate", reason="kniha počátek boulení potahu nepředepisuje",
+              cases=(Case("N = 10 000 lb/in", (round(10 * FLOW, 3),)),)),
+        Panel(name="Panel křídla, výztuha Z", material=find("7075-T6", 1.6), skin=find("2024-T3", 1.6), shape="Z", h=32.0, b1=16.0, b2=18.0,
+              tw=1.6, length=350.0, t=1.6, b=90.0, pitch=20.0, d=4.0, pull=2000.0, onset="limit",
+              reason="potah se v provozu smí vlnit až nad provozním zatížením",
+              cases=(Case("Stav 1", (300.0,)), Case("Stav 2", (-250.0,)))),
+        Panel(name="Panel trupu, klobouk", material=find("2024-T3", 1.0), skin=find("2024-T3", 1.0), shape="H", h=25.0, b1=20.0, b2=14.0,
+              tw=1.0, length=500.0, t=1.0, b=130.0, pitch=18.0, d=4.0, pull=1500.0, onset="percent", percent=40.0,
+              reason="potah smí po vyboulení nést dál", cases=(Case("Stav 1", (170.0,)),)),
+    ), "Panely")
+
+
 def webs() -> Project:
     return Project((
         Web(name="Str. 536: lemované otvory", material=find("7075-T6", 1.016), h=round(2.7 * INCH, 3), t=1.016, b=76.2, d=38.1,
@@ -83,7 +105,8 @@ def webs() -> Project:
     ), "Stojiny")
 
 
-EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields, "curved.stab": curved, "profiles.stab": profiles, "webs.stab": webs}
+EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields, "curved.stab": curved, "profiles.stab": profiles, "webs.stab": webs,
+            "panels.stab": panels}
 
 if __name__ == "__main__":
     (ROOT / "examples").mkdir(exist_ok=True)

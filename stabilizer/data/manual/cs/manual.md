@@ -158,6 +158,37 @@ Výpočet platí pro stojinu, kde ohyb nosníku nesou pásnice. Velké otvory v 
 takový případ je potřeba ověřit zkouškou. List uvádí i špičku napětí u okraje otvoru pro posouzení únavy; u rohů
 s malým zaoblením bývá ve skutečnosti ještě vyšší.
 
+## Vyztužený panel
+
+Potah s rovnoběžnými výztuhami v tlaku podél výztuh. Zatížení Nx je na jednotku šířky panelu. Výztuha stojí patou na
+potahu; pata je vždy dole, průřez T se proto otočí pásnicí k potahu. U vlastního průřezu jsou patou nejnižší vodorovné
+stěny.
+
+| Kontrola | Co hlídá | Podklad |
+|---|---|---|
+| Boulení potahu | první vlny mezi řadami nýtů, okraje jako klouby | Niu, kap. 11.3 |
+| Boulení výztuhy | stěny výztuhy a její klopení kolem řady nýtů | metoda konečných pásů |
+| Vzpěr panelu | zhroucení výztuhy s potahem, který po vyboulení ještě nese | Niu, kap. 14; NACA TN 3785 |
+| Boulení mezi nýty | plech mezi dvěma nýty jedné řady | Niu, kap. 14.3 |
+| Zvlnění potahu | potah se zvlní i s patou výztuhy a táhne za nýty | NACA TN 3785 |
+
+Po vyboulení nese potah jen u řad nýtů. Nosná šířka závisí na napětí a napětí na nosné šířce, program obojí řeší
+společně a nosný potah ve výkresu zvýrazní.
+
+Niu na str. 633 až 638 počítá tentýž panel dvěma postupy a výsledky se liší o 21 %. Program rozhoduje podle nižšího, který
+zahrnuje crippling výztuhy; druhý uvádí v listu jen pro srovnání. U výztuh U, Z a klobouk navíc únosnost omezí
+vzorcem ze zkoušek krátkých panelů.
+
+Výztuha s jednou řadou nýtů se může klopit kolem této řady. Tuhost, kterou by jí v tom pomáhal potah, program
+nezapočítává, takže dlouhé panely s výztuhou Z, U nebo L vycházejí na bezpečné straně. List uvádí i únosnost bez klopení,
+aby bylo vidět, kolik to dělá.
+
+Zvlnění potahu potřebuje únosnost jednoho nýtu v tahu. Dokud ji nezadáte, zůstane kontrola neposouzená a program
+napíše, kolik nýt musí unést.
+
+Smyk v panelu, příčné zatížení tlakem vzduchu ani excentricitu zatížení výpočet nezahrnuje. V tahu kontroluje jen plný
+průřez bez děr pro nýty.
+
 ## Materiál, plasticita a plátování
 
 Knihovna má hodnoty z MIL-HDBK-5J s číslem tabulky. Příručka je zrušená a nahrazená MMPDS, pro průkaz použijte platné
@@ -204,6 +235,7 @@ Zadání se ukládá do souboru `.stab`, což je čitelný text ve formátu JSON
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part III*, NACA TN 3783
 - NASA SP-8007, *Buckling of Thin-Walled Circular Cylinders*
 - G. Gerard, *Handbook of Structural Stability, Part IV*, NACA TN 3784
+- G. Gerard, *Handbook of Structural Stability, Part V*, NACA TN 3785
 - P. Kuhn, NACA WR L-402 a L-323, 1942
 - J. P. Grosskurth a další, *Shear Buckling of Square Perforated Plates*, NASA CR-132548
 - S. P. Timoshenko, J. M. Gere, *Theory of Elastic Stability*

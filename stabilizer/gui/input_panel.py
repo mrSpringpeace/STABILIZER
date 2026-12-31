@@ -31,7 +31,7 @@ from ..i18n import say, tr
 from ..labels import EDGES, HOLES, MARKS, ONSETS, RIVETS, SECTIONS, rf_text, state_text
 from ..model.material import Material
 from ..model.new import free_name, new_part
-from ..model.project import KINDS, Case, Part
+from ..model.project import KINDS, Case, Panel, Part, Profile
 from .fields import ChoiceBox, CommitField, force_from, number_from, number_text
 from .materials import MaterialDialog
 from .session import Session
@@ -285,9 +285,9 @@ def _with_shape(part: Part, shape: str) -> Part:
     return replace(part, shape=shape, walls=walls if shape == "own" else ())
 
 
-def profile_sections(form: Form) -> list[Section]:
-    size = Section(tr("Průřez a materiál"))
-    size.add(tr("Tvar"), form.choice(tr("tvar průřezu"), "shape", lambda _x: [(tr(v), k) for k, v in SECTIONS.items()], put=_with_shape))
+def shape_section(form: Form, title: str, shapes: tuple[str, ...]) -> Section:
+    size = Section(title)
+    size.add(tr("Tvar"), form.choice(tr("tvar průřezu"), "shape", lambda _x: [(tr(SECTIONS[k]), k) for k in shapes], put=_with_shape))
     same = tr("Prázdné pole znamená stejně jako předchozí.")
 
     def row(label: str, what: str, name: str, shapes: str, empty: float | None = None, tip: str = "") -> None:
@@ -305,6 +305,11 @@ def profile_sections(form: Form) -> list[Section]:
     form.shown(size.add_wide(table), lambda x: x.shape == "own")
     form.walls = table
     size.add(tr("Materiál"), form.material(tr("materiál")))
+    return size
+
+
+def profile_sections(form: Form) -> list[Section]:
+    size = shape_section(form, tr("Průřez a materiál"), Profile.ALLOWED)
     held = Section(tr("Délka a uložení"))
     held.add(tr("Délka L"), form.number(tr("délka"), "length"), "mm", tr("Mezi podporami, které brání posunu i natočení průřezu."))
     tip = tr("Vzpěrná délka je L/√c. Kloub má c = 1, vetknutí na obou koncích c = 4. Skutečné vetknutí bývá mnohem měkčí.")
@@ -340,7 +345,28 @@ def web_sections(form: Form) -> list[Section]:
     return [size, holes]
 
 
-FORMS: dict[str, Callable[[Form], list[Section]]] = {"plate": plate_sections, "profile": profile_sections, "web": web_sections}
+def panel_sections(form: Form) -> list[Section]:
+    skin = Section(tr("Potah a rozteč"))
+    skin.add(tr("Tloušťka potahu t"), form.number(tr("tloušťka"), "t"), "mm")
+    skin.add(tr("Materiál potahu"), form.material(tr("materiál potahu"), "skin"))
+    skin.add(tr("Rozteč výztuh b"), form.number(tr("rozteč výztuh"), "b"), "mm")
+    skin.add(tr("Délka L"), form.number(tr("délka"), "length"), "mm", tr("Mezi žebry nebo přepážkami, které panel podpírají."))
+    skin.add(tr("Uložení c"), form.number(tr("uložení"), "c"),
+             tip=tr("Vzpěrná délka je L/√c. Kloub má c = 1. Pro běžný panel křídla přes žebra uvádí Niu c = 1,5."))
+    stringer = shape_section(form, tr("Výztuha"), Panel.ALLOWED)
+    rivets = Section(tr("Nýty"))
+    rivets.add(tr("Hlava"), form.choice(tr("nýty"), "rivets", lambda _x: [(tr(v), k) for k, v in RIVETS.items() if k]))
+    rivets.add(tr("Rozteč nýtů"), form.number(tr("rozteč nýtů"), "pitch"), "mm")
+    rivets.add(tr("Průměr nýtu d"), form.number(tr("průměr"), "d"), "mm")
+    rivets.add(tr("Vzdálenost od stojiny"), form.number(tr("vzdálenost nýtů"), "offset", 0.0), "mm",
+               tr("Od střednice stojiny k řadě nýtů. Prázdné pole je střed paty."))
+    rivets.add(tr("Únosnost v tahu"), form.number(tr("únosnost nýtu"), "pull", 0.0), "N",
+               tr("Jednoho nýtu včetně protažení hlavy potahem. Bez ní program neposoudí zvlnění potahu."))
+    return [skin, stringer, rivets]
+
+
+FORMS: dict[str, Callable[[Form], list[Section]]] = {"plate": plate_sections, "profile": profile_sections, "web": web_sections,
+                                                     "panel": panel_sections}
 
 
 # ── tabulky ─────────────────────────────────────────────────────────────────
