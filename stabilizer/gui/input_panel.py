@@ -183,7 +183,7 @@ class Form:
 # ── rozměry podle druhu dílu ────────────────────────────────────────────────
 
 def edge_options(free: bool = True) -> Options:
-    return lambda _x: [(tr(EDGES[k]), k) for k in ("S", "C", "F") if free or k != "F"]
+    return lambda _x: [(tr(EDGES[k]), k) for k in ("S", "E", "C", "F") if free or k != "F"]
 
 
 def plate_sections(form: Form) -> list[Section]:
@@ -198,7 +198,19 @@ def plate_sections(form: Form) -> list[Section]:
     for i, name in enumerate((tr("Levý (x = 0)"), tr("Pravý (x = a)"), tr("Dolní (y = 0)"), tr("Horní (y = b)"))):
         edges.add(name, form.choice(tr("okraje"), "edges", edge_options(), get=lambda x, i=i: x.edges[i], key=f"edge{i}",
                                     put=lambda x, v, i=i: replace(x, edges=x.edges[:i] + v + x.edges[i + 1:])),
-                  tip=tr("Vetknutí volte, jen když okraj opravdu drží natočení. Plech přinýtovaný k tenké výztuze je blíž kloubu."))
+                  tip=tr("Vetknutí volte, jen když okraj opravdu drží natočení. Plech přinýtovaný k tenké výztuze je blíž kloubu.") + " " +
+                  tr("Výztuha drží okraj rovný a natočení mu brání jen svou tuhostí v kroucení."))
+    twist = tr("Moment tuhosti výztuhy v kroucení. Najdete ho ve výpočtovém listu dílu Profil se stejným průřezem.")
+    polar = tr("Polární moment průřezu výztuhy k čáře styku s plechem, Ip = Iy + Iz + A·e², kde e je vzdálenost těžiště od této čáry. "
+               "Potřebný jen u tlačené výztuhy.")
+    for name, x, y, sides in ((tr("Výztuhy ve směru x"), "jx", "ix", slice(2, 4)), (tr("Výztuhy ve směru y"), "jy", "iy", slice(0, 2))):
+        for label, key, tip in (("J", x, twist), ("Ip", y, polar)):
+            form.shown(edges.add(f"{name}: {label}", form.number(tr("výztuha v okraji"), key, 0.0), "mm⁴", tip),
+                       lambda part, sides=sides: "E" in part.edges[sides])
+    shared = form.flag(tr("Za výztuhou pokračuje další pole"), "shared")
+    shared.setToolTip(tr("Sousední pole se boulí na opačnou stranu a kroutí tutéž výztuhu, na každé z obou "
+                         "proto připadá polovina její tuhosti."))
+    form.shown(edges.add_wide(shared), lambda part: "E" in part.edges)
     edges.add(tr("Nýty v okrajích"), form.choice(tr("nýty"), "rivets", lambda _x: [(tr(v), k) for k, v in RIVETS.items()],
                                                  put=lambda x, v: replace(x, rivets=v, pitch=x.pitch or 20.0)),
               tip=tr("Řady nýtů v dolním a horním okraji. Program zkontroluje, že se plech nevyboulí mezi nýty."))

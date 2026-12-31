@@ -89,7 +89,7 @@ def test_every_kind_can_be_added_drawn_and_reported(window, tmp_path, kind):
         assert not window.grab().isNull()
     for name, field in window.inputs.form.fields.items():
         assert field.isEnabled(), name
-    assert window.write_report(tmp_path / "a.html")
+    assert window.write_report(tmp_path / "a.html") and window.write_excel(tmp_path / "a.xlsx")
 
 
 def test_parts_list(window):
@@ -279,3 +279,23 @@ def test_end_of_the_girder_shows_only_its_fields(window):
     assert seen["bay"] == {"bay", "bay_t", "bay_h", "post", "post_out", "post_crush"}
     enter(fields["pitch"], "20")
     assert window.session.part.pitch == 20 and fields["pitch"].text() == "20"
+
+
+def test_edge_stiffener_shows_its_fields(window):
+    fields = window.inputs.form.fields
+
+    def shown():
+        return {n for n in ("jx", "ix", "jy", "iy", "shared") if not fields[n].isHidden()}
+    assert shown() == set()
+    choose(fields["edge2"], "E")
+    assert shown() == {"jx", "ix", "shared"} and not window.act_excel.isEnabled()      # bez J se deska nespočítá
+    enter(fields["jx"], "100")
+    assert window.session.result is not None and window.act_excel.isEnabled()
+    choose(fields["edge0"], "E")
+    assert shown() == {"jx", "ix", "jy", "iy", "shared"}
+    window.grab()
+
+
+def test_locked_workbook_is_reported(window, warned, tmp_path):
+    (tmp_path / "a.xlsx").mkdir()
+    assert not window.write_excel(tmp_path / "a.xlsx") and warned

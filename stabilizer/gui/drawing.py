@@ -34,7 +34,7 @@ def wave_image(shape: Shape, colors: dict) -> QImage:
 
 
 def edge_line(c: Canvas, kind: str, a: tuple[float, float], b: tuple[float, float], out: tuple[float, float]) -> None:
-    """Okraj: plná čára kloub, šrafa vetknutí, čárkovaná volný."""
+    """Okraj: plná čára kloub, šrafa vetknutí, čárkovaná volný, obrys vně desky výztuha."""
     if kind == "F":
         c.pen("line", 1.2, Qt.PenStyle.DashLine)
         c.line(*a, *b)
@@ -48,6 +48,10 @@ def edge_line(c: Canvas, kind: str, a: tuple[float, float], b: tuple[float, floa
         for i in range(count):
             start = p + along * (i + 0.5)
             c.p.drawLine(start, start + QPointF(out[0] * 7, -out[1] * 7) + along * 0.6)
+    if kind == "E":
+        c.pen("edge", 1.2)
+        side = QPointF(out[0] * 6, -out[1] * 6)
+        c.p.drawPolyline([p, p + side, q + side, q])
     c.pen("line", 2.2)
     c.p.drawLine(p, q)
 
@@ -119,7 +123,7 @@ def paint_plate(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
             edge_loads(c, c.at(0, py), c.at(a, py), QPointF(0, out), math.copysign(1, y), math.copysign(1, y))
         c.label(QPointF(box.center().x(), box.top() - 56), load_text(part, 2, y), "force")
     if s:
-        shear_arrows(c, box, s)
+        shear_arrows(c, box, s, 12 if "E" in part.edges else 6)
         c.label(QPointF(box.right() + 58, box.top() - 12), load_text(part, 3, s), "force", back=False)
     if part.rivets:
         c.pen("line", 1)
@@ -525,7 +529,7 @@ def captions(session) -> list[str]:
     if session.part.KIND == "web" and (session.part.row or session.part.formed):
         out.append(tr("Řada otvorů pokračuje na obě strany."))
     if session.part.KIND in ("plate", "web"):
-        out.append(tr("Okraje: plná čára kloub, šrafa vetknutí, čárkovaná volný."))
+        out.append(tr("Okraje: plná čára kloub, šrafa vetknutí, čárkovaná volný, dvojitá výztuha."))
     return out
 
 

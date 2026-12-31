@@ -1,6 +1,6 @@
 {
  "format": "stabilizer",
- "version": 5,
+ "version": 6,
  "parts": [
   {
    "kind": "plate",
@@ -52,7 +52,12 @@
    "flow": true,
    "radius": 0.0,
    "rivets": "",
-   "pitch": 0.0
+   "pitch": 0.0,
+   "jx": 0.0,
+   "ix": 0.0,
+   "jy": 0.0,
+   "iy": 0.0,
+   "shared": true
   },
   {
    "kind": "plate",
@@ -104,7 +109,12 @@
    "flow": true,
    "radius": 0.0,
    "rivets": "",
-   "pitch": 0.0
+   "pitch": 0.0,
+   "jx": 0.0,
+   "ix": 0.0,
+   "jy": 0.0,
+   "iy": 0.0,
+   "shared": true
   },
   {
    "kind": "plate",
@@ -147,7 +157,69 @@
    "flow": true,
    "radius": 0.0,
    "rivets": "",
-   "pitch": 0.0
+   "pitch": 0.0,
+   "jx": 0.0,
+   "ix": 0.0,
+   "jy": 0.0,
+   "iy": 0.0,
+   "shared": true
+  },
+  {
+   "kind": "plate",
+   "name": "Pole mezi úhelníky L 20 × 20 × 2",
+   "material": {
+    "name": "2024-T3 Alclad",
+    "form": "sheet",
+    "clad": "1230",
+    "low": 0.26,
+    "high": 1.57,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 406.8,
+    "fty": 268.9,
+    "fcy": 248.2,
+    "fsu": 255.1,
+    "core": 268.9,
+    "n": 13.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(e1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(b)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      12.0,
+      0.0,
+      0.0,
+      3.0
+     ]
+    },
+    {
+     "name": "Stav 2",
+     "loads": [
+      2.0,
+      0.0,
+      -1.0,
+      6.0
+     ]
+    }
+   ],
+   "onset": "limit",
+   "percent": 100.0,
+   "reason": "hladkost povrchu křídla",
+   "a": 250.0,
+   "b": 100.0,
+   "t": 0.8,
+   "edges": "SSEE",
+   "flow": true,
+   "radius": 0.0,
+   "rivets": "",
+   "pitch": 0.0,
+   "jx": 101.3,
+   "ix": 10300.0,
+   "jy": 0.0,
+   "iy": 0.0,
+   "shared": true
   }
  ],
  "title": "Potah",

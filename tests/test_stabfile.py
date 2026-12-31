@@ -90,3 +90,12 @@ def test_girder_from_version_four_opens_with_open_questions():
     opened = from_data(data).parts[0]
     assert opened.cases[0].loads == (50.0, 0.0) and opened.chord == opened.material
     assert (opened.end, opened.crush) == ("", 0.0)
+
+
+def test_plate_from_version_five_has_no_edge_stiffeners():
+    data = json.loads(to_text(Project((new_part("plate", "A", "S"),))))
+    data["version"] = 5
+    for name in ("jx", "ix", "jy", "iy", "shared"):
+        del data["parts"][0][name]
+    part = from_data(data).parts[0]
+    assert (part.jx, part.ix, part.jy, part.iy, part.shared) == (0.0, 0.0, 0.0, 0.0, True)

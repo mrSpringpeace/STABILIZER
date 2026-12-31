@@ -39,7 +39,10 @@ def fields() -> Project:
               reason="stojina bez diagonálního tahu",
               cases=(Case("Stav 1", (0.0, 8.0, 0.0, 30.0)), Case("Stav 2", (4.0, 20.0, 0.0, 12.0)))),
         Plate(name="Příruba s volným okrajem", material=find("2024-T3", 1.6), a=300.0, b=22.0, t=1.6, edges="SSSF", onset="ultimate",
-              reason="příruba nese tlak i po vyboulení stojiny", cases=(Case("Stav 1", (150.0, 0.0, 0.0, 0.0)),))), "Potah")
+              reason="příruba nese tlak i po vyboulení stojiny", cases=(Case("Stav 1", (150.0, 0.0, 0.0, 0.0)),)),
+        Plate(name="Pole mezi úhelníky L 20 × 20 × 2", material=find("2024-T3 Alclad", 0.8), a=250.0, b=100.0, t=0.8, edges="SSEE",
+              jx=101.3, ix=10300.0, onset="limit", reason="hladkost povrchu křídla",
+              cases=(Case("Stav 1", (12.0, 0.0, 0.0, 3.0)), Case("Stav 2", (2.0, 0.0, -1.0, 6.0))))), "Potah")
 
 
 def profiles() -> Project:

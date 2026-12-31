@@ -12,7 +12,7 @@ FILE = ROOT / "THIRD_PARTY_LICENSES.txt"
 RULE = "=" * 78
 KEPT = ("GNU LESSER GENERAL PUBLIC LICENSE 3", "GNU GENERAL PUBLIC LICENSE 3", "COMPONENTS INSIDE QT",
         "PYTHON 3.12", "OPENSSL 3")
-PACKAGES = ("numpy", "scipy", "python-docx", "lxml", "typing_extensions", "pyinstaller")
+PACKAGES = ("numpy", "scipy", "python-docx", "XlsxWriter", "lxml", "typing_extensions", "pyinstaller")
 HEAD = """THIRD-PARTY LICENSES OF STABILIZER
 
 STABILIZER itself is licensed under the Apache License 2.0 (see LICENSE). The
@@ -27,6 +27,7 @@ Python 3.12 (with OpenSSL, libffi, bzip2 and others) | PSF-2.0 and others | http
 NumPy {numpy} (with OpenBLAS and the GCC runtime) | BSD-3-Clause and others | https://numpy.org
 SciPy {scipy} (with OpenBLAS and the GCC runtime) | BSD-3-Clause and others | https://scipy.org
 python-docx {docx} | MIT | https://github.com/python-openxml/python-docx
+XlsxWriter {xlsx} | BSD-2-Clause | https://github.com/jmcnamara/XlsxWriter
 lxml {lxml} (with libxml2, libxslt, zlib and libiconv) | BSD-3-Clause and others | https://lxml.de
 typing_extensions {typing} | PSF-2.0 | https://github.com/python/typing_extensions
 PyInstaller bootloader {pyinstaller} | GPL-2.0 with the bootloader exception | https://pyinstaller.org
@@ -75,7 +76,7 @@ def main() -> None:
         return distribution(name).version
     qt = version("PySide6_Essentials")
     head = HEAD.format(qt=qt, qt_minor=qt.rpartition(".")[0], numpy=version("numpy"), scipy=version("scipy"),
-                       docx=version("python-docx"), lxml=version("lxml"),
+                       docx=version("python-docx"), xlsx=version("XlsxWriter"), lxml=version("lxml"),
                        typing=version("typing_extensions"), pyinstaller=version("pyinstaller"))
     texts = {k: v.strip("\n") for k, v in sections(FILE.read_text(encoding="utf-8")).items() if k.startswith(KEPT)}
     if len(texts) != len(KEPT):

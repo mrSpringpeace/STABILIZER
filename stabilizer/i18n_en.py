@@ -105,7 +105,8 @@ EN: dict[str, str] = {
     "Rb^1,75 + Rc = 1, Niu, obr. 11.5.4": "Rb^1.75 + Rc = 1, Niu, Fig. 11.5.4",
     "Tvar vyboulení při {x} násobku zadaného zatížení. Velikost výchylky výpočet neurčuje.":
         "Buckled shape at {x} times the entered load. The calculation does not give the size of the deflection.",
-    "Okraje: plná čára kloub, šrafa vetknutí, čárkovaná volný.": "Edges: solid line hinged, hatching clamped, dashed free.",
+    "Okraje: plná čára kloub, šrafa vetknutí, čárkovaná volný, dvojitá výztuha.":
+        "Edges: solid line hinged, hatching clamped, dashed free, double stiffener.",
     "Rozměry a materiál": "Dimensions and material",
     "Délka a (směr x)": "Length a (x direction)",
     "Šířka b (směr y)": "Width b (y direction)",
@@ -1371,4 +1372,77 @@ EN: dict[str, str] = {
     "Údaje pásnic a konce stojiny nesmí být záporné.": "The flange and web end data must not be negative.",
     "Šířka pole": "Bay width",
     "šířka krajního pole": "width of the end bay",
+    "výztuha v okraji": "edge stiffener",
+    "Výztuhy v okrajích": "Edge stiffeners",
+    "podíl výztuhy na toto pole, druhou část kroutí sousední pole":
+        "share of the stiffener for this panel, the neighbouring panel twists the other part",
+    "podíl výztuhy na toto pole, za výztuhou plech nepokračuje":
+        "share of the stiffener for this panel, the sheet does not continue behind it",
+    "modul výztuhy ve smyku, stejný materiál jako deska": "shear modulus of the stiffener, same material as the plate",
+    "ohybová tuhost desky": "bending stiffness of the plate",
+    "výztuhy ve směru x: moment tuhosti v kroucení": "stiffeners in x: torsion constant",
+    "výztuhy ve směru y: moment tuhosti v kroucení": "stiffeners in y: torsion constant",
+    "polární moment průřezu výztuhy k čáře styku s plechem":
+        "polar moment of the stiffener section about the line of contact with the sheet",
+    "poměrná tuhost výztuhy v kroucení": "relative torsional stiffness of the stiffener",
+    "poměrné zeslabení výztuhy jejím tlakem": "relative weakening of the stiffener by its compression",
+    "Výztuha má v podélném směru stejné napětí jako okraj desky. Její tuhost v deplanaci se nezapočítává, to je bezpečné. "
+    "Výpočet předpokládá, že výztuha okraj udrží rovný a že ji nýty natáčejí s plechem.":
+        "The stiffener has the same axial stress as the plate edge. Its warping stiffness is not counted, which is safe. The "
+        "calculation assumes that the stiffener keeps the edge straight and that the rivets make it rotate with the sheet.",
+    "Výztuha v okraji se tlakem zkroutí dřív, než se vyboulí plech, takže okraj neudrží. Zadejte okraj jako kloub a "
+    "výztuhu posuďte zvlášť, nebo použijte tužší.":
+        "The edge stiffener twists under compression before the sheet buckles, so it does not hold the edge. Enter the edge as "
+        "hinged and assess the stiffener separately, or use a stiffer one.",
+    "pro srovnání: kloub místo výztuh": "for comparison: hinged instead of stiffeners",
+    "pro srovnání: vetknutí místo výztuh": "for comparison: clamped instead of stiffeners",
+    "Zadejte moment tuhosti výztuhy v kroucení.": "Enter the torsion constant of the edge stiffener.",
+    "Výztuha v okraji je tlačená. Zadejte její polární moment průřezu, tlak ji v kroucení zeslabuje.":
+        "The edge stiffener is in compression. Enter its polar moment, compression weakens it in torsion.",
+    "Výztuha drží okraj rovný a natočení mu brání jen svou tuhostí v kroucení.":
+        "A stiffener keeps the edge straight and resists rotation only by its torsional stiffness.",
+    "Moment tuhosti výztuhy v kroucení. Najdete ho ve výpočtovém listu dílu Profil se stejným průřezem.":
+        "Torsion constant of the stiffener. You find it in the calculation sheet of a Profile part with the same section.",
+    "Polární moment průřezu výztuhy k čáře styku s plechem, Ip = Iy + Iz + A·e², kde e je vzdálenost těžiště od této čáry. "
+    "Potřebný jen u tlačené výztuhy.":
+        "Polar moment of the stiffener section about the line of contact with the sheet, Ip = Iy + Iz + A·e², where e is the "
+        "distance of the centroid from that line. Needed only for a stiffener in compression.",
+    "Výztuhy ve směru x": "Stiffeners in x",
+    "Výztuhy ve směru y": "Stiffeners in y",
+    "Za výztuhou pokračuje další pole": "Another panel continues behind the stiffener",
+    "Sousední pole se boulí na opačnou stranu a kroutí tutéž výztuhu, na každé z obou proto připadá polovina její tuhosti.":
+        "The neighbouring panel buckles to the other side and twists the same stiffener, so each of the two gets half of its "
+        "stiffness.",
+    "Výztuhy ve směru x: J, Ip [mm⁴]": "Stiffeners in x: J, Ip [mm⁴]",
+    "Výztuhy ve směru y: J, Ip [mm⁴]": "Stiffeners in y: J, Ip [mm⁴]",
+    "ano": "yes",
+    "ne": "no",
+    "Pole mezi úhelníky L 20 × 20 × 2": "Bay between angles L 20 × 20 × 2",
+    "Uložit výpočet do Excelu…": "Save calculation to Excel…",
+    "Uložit výpočet do Excelu": "Save calculation to Excel",
+    "Výpočet uložen: {name}": "Calculation saved: {name}",
+    "Značka": "Symbol",
+    "Hodnota": "Value",
+    "Jednotka": "Unit",
+    "Původ": "Origin",
+    "Vzorec": "Formula",
+    "Hodnota z programu": "Value from program",
+    "zadáno": "input",
+    "vzorec": "formula",
+    "z programu": "from program",
+    "Hodnoty odpovídají výpočtu programu.": "The values match the calculation of the program.",
+    "Zadání se liší od programu. Přepočítaly se jen vzorce. Hodnoty označené „z programu“ i volba vzorců platí pro původní "
+    "zadání, výsledek proto neplatí jako posudek.":
+        "The input differs from the program. Only the formulas were recalculated. The values marked “from program” and the "
+        "choice of formulas hold for the original input, so the result is not valid as an assessment.",
+    "RF podle programu": "RF from program",
+    "Souhrn": "Summary",
+    "RF v tomto souhrnu jsou výsledky programu a v Excelu se nepřepočítávají.":
+        "The RF values in this summary are results of the program and Excel does not recalculate them.",
+    "Každá kontrola má výpočtový list pro stav, kde má nejnižší RF.":
+        "Every check has a calculation sheet for the case with its lowest RF.",
+    "Barvy v listech": "Colours in the sheets",
+    "zadáno: jde přepsat": "input: can be overwritten",
+    "vzorec: přepočítá se": "formula: recalculated",
+    "z programu: nepřepočítá se": "from program: not recalculated",
 }

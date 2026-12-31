@@ -59,6 +59,18 @@ def worst(states) -> str:
     return next((s for s in (BAD, BEYOND, OPEN) if s in found), OK if found else OPEN)
 
 
+def worst_cases(result: PartResult) -> list[tuple[int, Check]]:
+    """Každý druh kontroly jednou, ve stavu, kde je na tom nejhůř."""
+    found: dict[str, tuple[int, Check]] = {}
+    for i, case in enumerate(result.cases):
+        for check in case.checks:
+            now = found.get(check.key)
+            size = -1.0 if check.rf is None else check.rf
+            if now is None or size < (-1.0 if now[1].rf is None else now[1].rf):
+                found[check.key] = i, check
+    return list(found.values())
+
+
 def judged(key: str, title: Note, track: str, rf: float, required: float, sheet: Sheet, picture: object = None) -> Check:
     rf = min(rf, RF_MAX)
     return Check(key, title, track, OK if rf >= required else BAD, rf, sheet, picture=picture)

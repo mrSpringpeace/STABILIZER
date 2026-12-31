@@ -16,7 +16,7 @@ from PySide6.QtGui import QColor, QFont, QImage, QPageLayout, QPageSize, QPainte
 from PySide6.QtPrintSupport import QPrinter
 
 from .. import __version__
-from ..calc.result import CaseResult, Check, PartResult
+from ..calc.result import CaseResult, Check, PartResult, worst_cases
 from ..i18n import say, tr
 from ..labels import EDGES, FORMS, HOLES, ONSETS, RIVETS, SECTIONS, TRACKS, rf_text, state_text
 from ..model.project import ENDS, Part, Project
@@ -96,6 +96,12 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
     if part.KIND == "plate":
         rows = [("a × b × t [mm]", f"{part.a:g} × {part.b:g} × {part.t:g}"),
                 (tr("Okraje levý, pravý, dolní, horní"), ", ".join(tr(EDGES[e]) for e in part.edges))]
+        for name, used, twist, polar in ((tr("Výztuhy ve směru x: J, Ip [mm⁴]"), "E" in part.edges[2:], part.jx, part.ix),
+                                         (tr("Výztuhy ve směru y: J, Ip [mm⁴]"), "E" in part.edges[:2], part.jy, part.iy)):
+            if used:
+                rows.append((name, f"{twist:g}, {polar:g}"))
+        if "E" in part.edges:
+            rows.append((tr("Za výztuhou pokračuje další pole"), tr("ano") if part.shared else tr("ne")))
         if part.radius:
             rows.append((tr("Poloměr zakřivení [mm]"), f"{part.radius:g}"))
         if part.rivets:
@@ -153,18 +159,6 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
         if not part.formed:
             rows.append((tr("Okraje stojiny"), tr(EDGES[part.edge])))
     return rows
-
-
-def _worst_cases(result: PartResult) -> list[tuple[int, Check]]:
-    """Každý druh kontroly jednou, ve stavu, kde je na tom nejhůř."""
-    found: dict[str, tuple[int, Check]] = {}
-    for i, case in enumerate(result.cases):
-        for check in case.checks:
-            now = found.get(check.key)
-            size = -1.0 if check.rf is None else check.rf
-            if now is None or size < (-1.0 if now[1].rf is None else now[1].rf):
-                found[check.key] = i, check
-    return list(found.values())
 
 
 def build(project: Project, results: list[PartResult], name: str) -> list[Block]:
@@ -229,7 +223,7 @@ def _part(project: Project, part: Part, result: PartResult, colors: dict) -> lis
     out.append(Table((tr("Stav"), tr("Mezní stav"), tr("Kontrola"), tr("Posouzení"), "RF"), rows, 4, marks))
     for text in dict.fromkeys([say(c.reason) for case in result.cases for c in case.checks if c.reason] + [say(n) for n in result.notes]):
         out.append(("li", text))
-    for i, c in _worst_cases(result):
+    for i, c in worst_cases(result):
         if not c.sheet.steps:
             continue
         out.append(("h2", tr("Výpočtový list: {check}, {case}", check=say(c.title), case=result.cases[i].name)))

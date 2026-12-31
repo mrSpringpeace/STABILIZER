@@ -23,7 +23,7 @@ Python · PySide6 · NumPy · SciPy · python-docx.
 ## Features
 
 - **Flat plates** — compression, shear, in-plane bending, biaxial load and any combination of them; every edge hinged,
-  clamped or free. The buckling coefficient is computed directly and checked by textbook formulas.
+  clamped, free or held by a stiffener with its torsional stiffness. The buckling coefficient is computed directly and checked by textbook formulas.
 - **Curved plates** — skin panels with a radius in compression and shear, with the reduction for real imperfect shape;
   buckling of the sheet between rivets.
 - **Profiles** — U, Z, L, T, I, hat, tube or your own section in compression and bending: buckling of the whole section
@@ -45,6 +45,8 @@ Python · PySide6 · NumPy · SciPy · python-docx.
 - **Materials** — aluminium alloys and steel from MIL-HDBK-5J with the table they come from, plus your own.
 - **Load cases** — limit or ultimate, as flow or stress, pasted from Excel.
 - **Report** — PDF, Word or HTML with the drawing, all checks and the calculation sheets.
+- **Export to Excel** — the calculation sheets with live formulas. Values that Excel cannot compute, such as an eigenvalue,
+  are marked, and the sheet warns when the input no longer matches the program.
 - **English and Czech** user interface, light, grey and dark theme.
 
 ## Running from source
@@ -71,6 +73,8 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Plate in compression, a/b = √2, coefficient *k* | exact solution | 4.500 | 4.500 |
 | Square plate in shear, hinged, *k* | Timoshenko, Gere | 9.34 | 9.32 |
 | Square plate in shear, clamped, *k* | Timoshenko, Gere | 14.71 | 14.64 |
+| Long plate in compression, edges elastically restrained, ε = 1 / 5 / 20 | NACA TN 3781, Fig. 15 | 4.36 / 5.13 / 6.04 | 4.34 / 5.12 / 6.06 |
+| Plate between stiffeners stiff in torsion, 12 cases | exact solution | – | within 0.1 % |
 | Clad plate 9 × 3 × 0.125 in, compression | Niu, p. 463 | 35.0 ksi | 35.4 ksi |
 | The same plate, shear | Niu, p. 464 | 22.7 ksi | 22.6 ksi |
 | Compression with shear, RF | Niu, p. 471 | 1.15 | 1.14 |

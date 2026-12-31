@@ -1,6 +1,7 @@
 """Hlavní okno: zadání, výkres a výpočtový list, výsledky."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..i18n import DEFAULT, say, set_language, tr
+from ..io import xlsx
 from ..io.stabfile import FileError, load
 from ..model.new import new_project
 from ..model.project import Plate, Project
@@ -160,6 +162,7 @@ class MainWindow(QMainWindow):
         self.act_save = a(tr("Uložit"), self.save, std.Save, "save")
         self.act_save_as = a(tr("Uložit jako…"), self.save_as, "Ctrl+Shift+S")
         self.act_report = a(tr("Uložit protokol…"), self.report_dialog, "Ctrl+R", "report")
+        self.act_excel = a(tr("Uložit výpočet do Excelu…"), self.excel_dialog, "Ctrl+E", "table")
         self.act_print = a(tr("Tisknout protokol…"), self.print_dialog, std.Print, "print")
         self.act_quit = a(tr("Konec"), self.close)
         self.act_undo = a(tr("Zpět"), self._undo, std.Undo, "undo")
@@ -182,7 +185,7 @@ class MainWindow(QMainWindow):
             action.setEnabled((EXAMPLE_DIR / name).is_file())
         menu.addActions([self.act_save, self.act_save_as])
         menu.addSeparator()
-        menu.addActions([self.act_report, self.act_print])
+        menu.addActions([self.act_report, self.act_excel, self.act_print])
         menu.addSeparator()
         menu.addAction(self.act_quit)
         menu = bar.addMenu(tr("Úpravy"))
@@ -199,7 +202,7 @@ class MainWindow(QMainWindow):
         top = QToolBar(tr("Hlavní lišta"), objectName="top", movable=False)
         top.setIconSize(QSize(20, 20))
         for group in ([self.act_new, self.act_open, self.act_save], [self.act_undo, self.act_redo],
-                      [self.act_add, self.act_remove], [self.act_materials], [self.act_report, self.act_print]):
+                      [self.act_add, self.act_remove], [self.act_materials], [self.act_report, self.act_excel, self.act_print]):
             top.addActions(group)
             top.addSeparator()
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, top)
@@ -243,6 +246,7 @@ class MainWindow(QMainWindow):
         self.act_remove.setEnabled(len(s.part.cases) > 1)
         whole = bool(s.results) and None not in s.results
         self.act_report.setEnabled(whole)
+        self.act_excel.setEnabled(whole)
         self.act_print.setEnabled(whole)
         lines = [say(n) for n in s.problems]
         lines += [f"{p.name}: {say(n)}" for p in s.project.parts for n in p.problems()]
@@ -366,9 +370,12 @@ class MainWindow(QMainWindow):
 
     # ── protokol ────────────────────────────────────────────────────────────
 
+    @property
+    def _source(self) -> str:
+        return self.session.path.name if self.session.path else tr("neuložené zadání")
+
     def _report(self) -> list[report.Block]:
-        name = self.session.path.name if self.session.path else tr("neuložené zadání")
-        return report.build(self.session.project, self.session.results, name)
+        return report.build(self.session.project, self.session.results, self._source)
 
     def report_dialog(self) -> None:
         if not self._ready() or not self.act_report.isEnabled():
@@ -380,15 +387,30 @@ class MainWindow(QMainWindow):
             self.write_report(path)
 
     def write_report(self, path: Path) -> bool:
+        return self._write(path, lambda: report.write(self._report(), path), tr("Protokol uložen: {name}", name=path.name))
+
+    def excel_dialog(self) -> None:
+        if not self._ready() or not self.act_excel.isEnabled():
+            return
+        stem = self.session.path.stem if self.session.path else tr("stabilita")
+        path = self._ask_path(tr("Uložit výpočet do Excelu"), Path(self._folder()) / f"{stem}.xlsx", {"Excel": ".xlsx"})
+        if path:
+            self.write_excel(path)
+
+    def write_excel(self, path: Path) -> bool:
+        s = self.session
+        return self._write(path, lambda: xlsx.write(s.project, s.results, self._source, path), tr("Výpočet uložen: {name}", name=path.name))
+
+    def _write(self, path: Path, run: Callable[[], None], done: str) -> bool:
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            report.write(self._report(), path)
+            run()
         except OSError as e:
             QApplication.restoreOverrideCursor()
             self._complain(tr("Soubor {name} nejde uložit.", name=path.name), str(e))
             return False
         QApplication.restoreOverrideCursor()
-        self.show_message(tr("Protokol uložen: {name}", name=path.name))
+        self.show_message(done)
         return True
 
     def print_dialog(self) -> None:

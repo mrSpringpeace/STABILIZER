@@ -56,6 +56,9 @@ def _steps() -> dict[str, Callable[[], str]]:
                 path = Path(folder) / f"a{suffix}"
                 assert window.write_report(path), suffix
                 sizes.append(f"{suffix[1:]} {path.stat().st_size // 1024} KB")
+            path = Path(folder) / "a.xlsx"
+            assert window.write_excel(path)
+            sizes.append(f"xlsx {path.stat().st_size // 1024} KB")
         return ", ".join(sizes)
 
     def files() -> str:

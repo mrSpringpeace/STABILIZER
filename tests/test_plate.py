@@ -143,3 +143,32 @@ def test_plastic_reduction_solves_its_equation():
     for elastic in (5.0, 200.0, 900.0):
         f = reduced(elastic, 72000, 270, 12)
         assert f == pytest.approx(eta(f, 72000, 270, 12) * elastic) and f <= elastic
+
+
+def held(**more):
+    return plate(8, 4, 0.04, (0.05, 0, 0, 0), **{"edges": "SSEE", "jx": 100.0, "ix": 9000.0} | more)
+
+
+def test_edge_stiffener_enters_the_sheet():
+    v = values(held())
+    d = v["E"] * v["t"] ** 3 / 12 / (1 - v["nu"] ** 2)
+    assert v["g_x"] == pytest.approx(0.5 * v["E"] / 2 / (1 + v["nu"]) * 100 / d / v["b"])
+    assert v["i_x"] == pytest.approx(0.5 * 9000 / v["t"] / v["b"] ** 3)
+    assert v["k_c_S"] < v["k_c"] < v["k_c_C"]
+    assert v["k_c"] < values(held(shared=False))["k_c"]                                   # celá výztuha drží víc než polovina
+    curved = run(held(radius=1000.0)).cases[0].checks[0]
+    assert curved.sheet.values["k_c0"] == pytest.approx(v["k_c"]) and curved.state in ("ok", "bad")
+
+
+def test_stiffener_that_twists_first_is_not_accepted():
+    check = run(held(jx=5.0, ix=60000.0)).cases[0].checks[0]
+    assert (check.state, check.rf) == ("beyond", None) and "zkroutí" in check.reason[0]
+    assert check.sheet.values["k_c"] == check.sheet.values["k_c_S"]
+
+
+def test_edge_stiffener_needs_its_data():
+    assert held().problems() == []
+    assert len(held(jx=0.0).problems()) == 1
+    assert len(held(ix=0.0).problems()) == 1                                               # tlačená výztuha bez Ip
+    assert held(ix=0.0, cases=(Case("s", (0, 0, 0, 5.0)),)).problems() == []
+    assert len(held(edges="EESS").problems()) == 1                                         # výztuha je v druhém směru

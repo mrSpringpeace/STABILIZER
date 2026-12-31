@@ -62,7 +62,7 @@ oddělovače tisíců; když některý řádek nejde přečíst, nevloží se ni
 
 ## Deska
 
-Obdélník a × b s tloušťkou t. Každý okraj může být kloubový, vetknutý nebo volný. Vetknutí volte, jen když okraj
+Obdélník a × b s tloušťkou t. Každý okraj může být kloubový, vetknutý, volný nebo držený výztuhou. Vetknutí volte, jen když okraj
 opravdu drží natočení; plech přinýtovaný k tenké výztuze je blíž kloubu.
 
 | Zatížení | Význam |
@@ -81,6 +81,26 @@ U kombinace zatížení se počítají všechny složky najednou. V pružné obl
 sníží napětí o víc než 5 %, rozhoduje přísnější z něj a z interakční rovnice.
 
 Výkres ukazuje tvar vyboulení. Jeho velikost výpočet neurčuje.
+
+### Okraj s výztuhou
+
+Volba *výztuha* je mezi kloubem a vetknutím. Výztuha drží okraj rovný a natočení mu brání jen svou tuhostí v kroucení.
+Zadávají se dvě hodnoty, zvlášť pro výztuhy ve směru x a y:
+
+| Hodnota | Význam |
+|---|---|
+| J | moment tuhosti v kroucení; je ve výpočtovém listu dílu *Profil* se stejným průřezem |
+| Ip | polární moment průřezu k čáře styku s plechem, Ip = Iy + Iz + A·e², e je vzdálenost těžiště od této čáry |
+
+Ip je potřeba u tlačené výztuhy: vlastní tlak ji v kroucení zeslabuje. Když by se tím zkroutila dřív, než se vyboulí
+plech, okraj neudrží a výsledek je mimo platnost metody.
+
+Zaškrtnuté *Za výztuhou pokračuje další pole* počítá s polovinou tuhosti výztuhy, protože druhou polovinu potřebuje
+sousední pole. V listu jsou pro srovnání i součinitele s kloubem a s vetknutím.
+
+Výpočet předpokládá, že se výztuha natáčí s plechem jako tuhý celek. Poddajnost příruby a nýtů okraj změkčí, tuhost
+v deplanaci ho naopak zpevní; ani jedno se nezapočítává. Shoda s přesným řešením je ověřená, zkoušku s udanými rozměry
+výztuh podklady neobsahují.
 
 ### Zakřivená deska
 
@@ -275,6 +295,20 @@ stavů, kde každá kontrola vychází nejhůř.
 
 Zadání se ukládá do souboru `.stab`, což je čitelný text ve formátu JSON.
 
+## Export do Excelu
+
+*Soubor → Uložit výpočet do Excelu* zapíše sešit se souhrnem a s výpočtovým listem každé kontroly pro stav, kde vychází
+nejhůř.
+
+| Původ hodnoty | Význam |
+|---|---|
+| zadáno | vstup, jde přepsat |
+| vzorec | živý vzorec, Excel ho přepočítá |
+| z programu | hodnota, kterou Excel neumí spočítat: součinitel z vlastního čísla, kořen rovnice, odečet z křivky |
+
+Po změně zadání se přepočítají jen vzorce. Nad tabulkou se objeví upozornění, že hodnoty z programu a volba vzorců platí
+pro původní zadání. Takový sešit ukazuje vliv změny přibližně; pro posudek zadejte změnu v programu.
+
 ## Klávesové zkratky
 
 | Klávesa | Akce |
@@ -284,6 +318,7 @@ Zadání se ukládá do souboru `.stab`, což je čitelný text ve formátu JSON
 | `Ctrl+D` | přidat stav |
 | `Ctrl+K` | materiály |
 | `Ctrl+R`, `Ctrl+P` | uložit a tisknout protokol |
+| `Ctrl+E` | uložit výpočet do Excelu |
 | `F1` | manuál |
 
 ## Zdroje

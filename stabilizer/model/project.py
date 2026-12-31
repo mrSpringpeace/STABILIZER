@@ -15,7 +15,7 @@ from .material import Material
 from .section import SHAPES, Section, Wall, fault, section, shaped
 
 ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl nesmí boulit; prázdné = nezvoleno
-EDGES = ("S", "C", "F")
+EDGES = ("S", "C", "F", "E")                    # kloub, vetknutí, volný, výztuha tuhá v kroucení
 EPS = 1e-6
 RIVETS = {"universal": 4.0, "brazier": 3.0, "countersunk": 1.0}    # vetknutí plechu pod hlavou, Niu, str. 613–614
 HOLES = ("flanged", "beaded", "round", "slot", "rect")
@@ -104,6 +104,11 @@ class Plate(Part):
     radius: float = 0.0                        # poloměr zakřivení, 0 = rovná; přímky jsou ve směru x, b se měří po oblouku
     rivets: str = ""                           # hlavy nýtů v okrajích y = 0 a y = b, prázdné = okraje nejsou nýtované
     pitch: float = 0.0
+    jx: float = 0.0                            # výztuhy v okrajích „E“ ve směru x: tuhost v kroucení a polární moment k čáře styku [mm⁴]
+    ix: float = 0.0
+    jy: float = 0.0                            # totéž ve směru y
+    iy: float = 0.0
+    shared: bool = True                        # za výztuhou pokračuje další pole a kroutí ji také
 
     KIND = "plate"
     TITLE = N_("Deska")
@@ -137,6 +142,13 @@ class Plate(Part):
             found.append(N_("Zakřivená deska musí mít podepřené všechny okraje."))
         if self.rivets and self.pitch <= 0:
             found.append(N_("Zadejte rozteč nýtů."))
+        for edges, twist, polar, pressed in (
+                (self.edges[2:], self.jx, self.ix, any(c.loads[0] + abs(c.loads[1]) > 0 for c in self.cases)),
+                (self.edges[:2], self.jy, self.iy, any(c.loads[2] > 0 for c in self.cases))):
+            if "E" in edges and (twist <= 0 or polar < 0):
+                found.append(N_("Zadejte moment tuhosti výztuhy v kroucení."))
+            elif "E" in edges and pressed and polar <= 0:
+                found.append(N_("Výztuha v okraji je tlačená. Zadejte její polární moment průřezu, tlak ji v kroucení zeslabuje."))
         for case in self.cases:
             x, b, y, s = case.loads
             if (y and "F" in self.edges[2:]) or ((x or b) and "F" in self.edges[:2]) or (s and "F" in self.edges):

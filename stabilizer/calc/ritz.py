@@ -13,9 +13,18 @@ import numpy as np
 from numpy.polynomial import legendre
 from scipy.linalg import eigh
 
-POWER = {"F": 0, "S": 1, "C": 2}               # volný, kloub, vetknutí
+POWER = {"F": 0, "S": 1, "E": 1, "C": 2}       # volný, kloub, kloub s výztuhou, vetknutí
 SETTLED = 1e-3
 MOST = 60
+
+
+@dataclass(frozen=True)
+class Held:
+    """Výztuhy v okrajích „E“, bezrozměrně. Výztuha se kroutí s okrajem desky a vlastní tlak ji v kroucení zeslabuje."""
+    gx: float = 0.0                            # GJ/(D·b) výztuh rovnoběžných s x
+    ix: float = 0.0                            # Ip/(t·b³)
+    gy: float = 0.0                            # totéž pro výztuhy rovnoběžné s y
+    iy: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -57,10 +66,10 @@ def _values(n: int, low: str, high: str, x: np.ndarray) -> np.ndarray:
 
 
 def solve(ratio: float, edges: str, kx: float = 0.0, kb: float = 0.0, ky: float = 0.0, ks: float = 0.0, nu: float = 0.33,
-          terms: tuple[int, int] = (12, 12), shape: bool = False) -> tuple[float, Shape | None]:
+          terms: tuple[int, int] = (12, 12), shape: bool = False, held: Held | None = None) -> tuple[float, Shape | None]:
     """Nejmenší kladný násobek zatížení pro daný počet členů.
 
-    ``edges``: okraje x = 0, x = a, y = 0, y = b písmeny F, S, C. ``kx``, ``ky`` tlak, ``kb`` ohyb v rovině (tlak u y = b),
+    ``edges``: okraje x = 0, x = a, y = 0, y = b písmeny F, S, E, C. ``kx``, ``ky`` tlak, ``kb`` ohyb v rovině (tlak u y = b),
     ``ks`` smyk.
     """
     m, n = terms
@@ -81,6 +90,16 @@ def solve(ratio: float, edges: str, kx: float = 0.0, kb: float = 0.0, ky: float 
     if ks:
         shear = np.kron(ia(1, 0), ib(0, 1))
         load = load - ks / r * (shear + shear.T)     # kladný smyk táhne úhlopříčku z rohu (0, 0)
+    if held:                                         # ½·∫(GJ − σ·Ip)·w,xy² podél okraje; tah výztuhu nezpevňuje
+        for i, end in enumerate((-1.0, 1.0)):
+            if edges[2 + i] == "E":
+                slope = _values(n, edges[2], edges[3], np.array([end]))[1]
+                along = np.kron(ia(1, 1), slope @ slope.T) / r ** 2
+                stiff, load = stiff + held.gx * along, load + held.ix * max(kx + kb * end, 0.0) * along
+            if edges[i] == "E":
+                slope = _values(m, edges[0], edges[1], np.array([end]))[1]
+                along = np.kron(slope @ slope.T, ib(1, 1)) / r ** 3
+                stiff, load = stiff + held.gy * along, load + held.iy * max(ky, 0.0) * along
     size = np.sqrt(np.diag(stiff))
     stiff, load = stiff / np.outer(size, size), load / np.outer(size, size)
     last = m * n - 1
@@ -101,9 +120,9 @@ def solve(ratio: float, edges: str, kx: float = 0.0, kb: float = 0.0, ky: float 
 
 
 def buckling(ratio: float, edges: str, kx: float = 0.0, kb: float = 0.0, ky: float = 0.0, ks: float = 0.0, nu: float = 0.33,
-             shape: bool = False) -> Buckling:
+             shape: bool = False, held: Held | None = None) -> Buckling:
     """Jako :func:`solve`, ale členy přidává, dokud se výsledek neustálí."""
-    loads = dict(kx=kx, kb=kb, ky=ky, ks=ks, nu=nu)
+    loads = dict(kx=kx, kb=kb, ky=ky, ks=ks, nu=nu, held=held)
     m, n = (min(8 + math.ceil(2.5 * max(r - 1, 0)), MOST - 8) for r in (ratio, 1 / ratio))
     before, _ = solve(ratio, edges, **loads, terms=(m, n))
     while True:
@@ -117,6 +136,13 @@ def buckling(ratio: float, edges: str, kx: float = 0.0, kb: float = 0.0, ky: flo
         before = now
     picture = solve(ratio, edges, **loads, terms=(m, n), shape=True)[1] if shape else None
     return Buckling(now, (m, n), change, picture)
+
+
+def twisting(edges: str, held: Held, kx: float = 0.0, kb: float = 0.0, ky: float = 0.0, ks: float = 0.0) -> float:
+    """Násobek zatížení, při kterém se první výztuha zkroutí vlastním tlakem: σ = GJ/Ip, bez tuhosti v deplanaci."""
+    push = [(held.gx, held.ix * max(kx + kb * end, 0.0)) for e, end in zip(edges[2:], (-1, 1), strict=True) if e == "E"]
+    push += [(held.gy, held.iy * max(ky, 0.0)) for e in edges[:2] if e == "E"]
+    return min((g / i / math.pi ** 2 for g, i in push if i > 0), default=math.inf)
 
 
 def supported(edges: str) -> bool:

@@ -62,7 +62,7 @@ Numbers must not contain a thousands separator; if any row cannot be read, nothi
 
 ## Plate
 
-A rectangle a × b with thickness t. Each edge can be hinged, clamped or free. Choose clamped only if the edge really
+A rectangle a × b with thickness t. Each edge can be hinged, clamped, free or held by a stiffener. Choose clamped only if the edge really
 resists rotation; a sheet riveted to a thin stiffener is closer to hinged.
 
 | Load | Meaning |
@@ -81,6 +81,26 @@ For combined loading all components are solved together. In the elastic range th
 lowers the stress by more than 5 %, the stricter of it and the interaction equation governs.
 
 The drawing shows the buckled shape. The calculation does not give its size.
+
+### Edge with a stiffener
+
+The option *stiffener* lies between hinged and clamped. The stiffener keeps the edge straight and resists its rotation only
+by its torsional stiffness. Two values are entered, separately for stiffeners in x and in y:
+
+| Value | Meaning |
+|---|---|
+| J | torsion constant; it is in the calculation sheet of a *Profile* part with the same section |
+| Ip | polar moment of the section about the line of contact with the sheet, Ip = Iy + Iz + A·e², e is the distance of the centroid from that line |
+
+Ip is needed for a stiffener in compression: its own compression weakens it in torsion. If it would twist before the sheet
+buckles, it does not hold the edge and the result is outside the method.
+
+With *Another panel continues behind the stiffener* checked, half of the stiffener is counted, because the neighbouring
+panel needs the other half. The sheet also shows the coefficients for hinged and clamped edges for comparison.
+
+The calculation assumes that the stiffener rotates with the sheet as a rigid section. Flexibility of the flange and the
+rivets softens the edge, warping stiffness stiffens it; neither is counted. The agreement with the exact solution is
+verified; the sources contain no test with stated stiffener dimensions.
 
 ### Curved plate
 
@@ -284,6 +304,21 @@ of the cases in which each check comes out worst.
 
 Projects are saved to a `.stab` file, which is readable JSON text.
 
+## Export to Excel
+
+*File → Save calculation to Excel* writes a workbook with a summary and the calculation sheet of every check for the case
+in which it comes out worst.
+
+| Origin of the value | Meaning |
+|---|---|
+| input | entered value, can be overwritten |
+| formula | live formula, Excel recalculates it |
+| from program | a value Excel cannot compute: a coefficient from an eigenvalue, a root of an equation, a reading from a curve |
+
+After a change of the input only the formulas are recalculated. A warning appears above the table that the values from the
+program and the choice of formulas hold for the original input. Such a workbook shows the effect of the change
+approximately; for an assessment enter the change in the program.
+
 ## Keyboard shortcuts
 
 | Key | Action |
@@ -293,6 +328,7 @@ Projects are saved to a `.stab` file, which is readable JSON text.
 | `Ctrl+D` | add case |
 | `Ctrl+K` | materials |
 | `Ctrl+R`, `Ctrl+P` | save and print the report |
+| `Ctrl+E` | save the calculation to Excel |
 | `F1` | manual |
 
 ## Sources

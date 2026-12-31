@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Export to Excel: the calculation sheets with live formulas; values that Excel cannot compute are marked, and the sheet says
+  when the input differs from the program
+- Plates: an edge can be held by a stiffener that resists rotation by its torsional stiffness, reduced by its own compression
+
 ## 0.8.0
 
 - Webs with stiffeners: the flanges are assessed for beam bending together with diagonal tension, the load now includes the

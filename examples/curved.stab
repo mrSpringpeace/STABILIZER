@@ -1,6 +1,6 @@
 {
  "format": "stabilizer",
- "version": 5,
+ "version": 6,
  "parts": [
   {
    "kind": "plate",
@@ -52,7 +52,12 @@
    "flow": true,
    "radius": 1270.0,
    "rivets": "",
-   "pitch": 0.0
+   "pitch": 0.0,
+   "jx": 0.0,
+   "ix": 0.0,
+   "jy": 0.0,
+   "iy": 0.0,
+   "shared": true
   },
   {
    "kind": "plate",
@@ -104,7 +109,12 @@
    "flow": true,
    "radius": 900.0,
    "rivets": "countersunk",
-   "pitch": 18.0
+   "pitch": 18.0,
+   "jx": 0.0,
+   "ix": 0.0,
+   "jy": 0.0,
+   "iy": 0.0,
+   "shared": true
   }
  ],
  "title": "Křivé desky",

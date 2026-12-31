@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from scipy.optimize import brentq
 
@@ -10,7 +11,7 @@ from ..model.project import RIVETS, Plate, Project
 from . import curved
 from . import plasticity as pl
 from .result import BEYOND, ONSET, ULTIMATE, Check, judged, unjudged
-from .ritz import Buckling, buckling
+from .ritz import Buckling, Held, buckling, twisting
 from .sheet import Sheet
 
 RITZ = N_("vlastní číslo, Ritzova metoda")
@@ -70,6 +71,46 @@ def terms_text(found: Buckling) -> Note:
     return N_("vlastní číslo, Ritzova metoda, {m} × {n} členů", m=found.terms[0], n=found.terms[1])
 
 
+def stiffeners(sheet: Sheet, plate: Plate) -> Held | None:
+    """Výztuhy v okrajích bezrozměrně; None, když žádný okraj výztuhu nemá."""
+    if "E" not in plate.edges:
+        return None
+    sheet.head(N_("Výztuhy v okrajích"))
+    sheet.given("j", 0.5 if plate.shared else 1.0, "", N_("podíl výztuhy na toto pole, druhou část kroutí sousední pole")
+                if plate.shared else N_("podíl výztuhy na toto pole, za výztuhou plech nepokračuje"))
+    sheet.calc("G_v", "E/(2*(1 + nu))", "MPa", N_("modul výztuhy ve smyku, stejný materiál jako deska"))
+    sheet.calc("D", "E*t_e**3/(12*(1 - nu**2))", "N·mm", N_("ohybová tuhost desky"))
+    found = []
+    for name, used, twist, polar, text in (
+            ("x", "E" in plate.edges[2:], plate.jx, plate.ix, N_("výztuhy ve směru x: moment tuhosti v kroucení")),
+            ("y", "E" in plate.edges[:2], plate.jy, plate.iy, N_("výztuhy ve směru y: moment tuhosti v kroucení"))):
+        if not used:
+            found += [0.0, 0.0]
+            continue
+        sheet.given(f"J_{name}", twist, "mm⁴", text)
+        sheet.given(f"I_p{name}", polar, "mm⁴", N_("polární moment průřezu výztuhy k čáře styku s plechem"))
+        found.append(sheet.calc(f"g_{name}", f"j*G_v*J_{name}/(D*b)", "", N_("poměrná tuhost výztuhy v kroucení")))
+        found.append(sheet.calc(f"i_{name}", f"j*I_p{name}/(t_e*b**3)", "", N_("poměrné zeslabení výztuhy jejím tlakem")))
+    sheet.note(N_("Výztuha má v podélném směru stejné napětí jako okraj desky. Její tuhost v deplanaci se nezapočítává, to je bezpečné. "
+                  "Výpočet předpokládá, že výztuha okraj udrží rovný a že ji nýty natáčejí s plechem."))
+    return Held(*found)
+
+
+def coefficient(ratio: float, plate: Plate, held: Held | None, shape: bool = False, **loads: float) -> tuple[Buckling, float, Note | None]:
+    """Součinitel boulení, týž s kloubem místo výztuh a důvod, proč výztuha okraj neudrží."""
+    nu = plate.material.nu
+    if held is None:
+        found = buckling(ratio, plate.edges, nu=nu, shape=shape, **loads)
+        return found, found.factor, None
+    low = buckling(ratio, plate.edges.replace("E", "S"), nu=nu, shape=shape, **loads)
+    limit = twisting(plate.edges, held, **loads)
+    if limit <= low.factor:                          # pod tímto napětím výztuha okraj podpírá, nad ním ho sama vychyluje
+        return low, low.factor, N_("Výztuha v okraji se tlakem zkroutí dřív, než se vyboulí plech, takže okraj neudrží. Zadejte okraj jako "
+                                   "kloub a výztuhu posuďte zvlášť, nebo použijte tužší.")
+    found = buckling(ratio, plate.edges, nu=nu, shape=shape, held=held, **loads)
+    return replace(found, factor=min(found.factor, limit)), low.factor, None
+
+
 def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, object, Note | None]:
     """Násobek zadaného zatížení na počátku boulení, tvar vyboulení a důvod, proč výsledek neplatí."""
     m, trouble = plate.material, None
@@ -84,8 +125,9 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     else:
         sheet.calc("t_e", "t", "mm", N_("účinná tloušťka, plech není plátovaný"))
     f = stresses(sheet, plate, loads)
+    held = stiffeners(sheet, plate)
     if plate.radius and f.get("y", 0.0) <= 0:
-        return _curved(sheet, plate, f)
+        return _curved(sheet, plate, f, held)
     if plate.radius:
         sheet.note(N_("U tlaku ve směru y program přínos zakřivení nezapočítává a počítá desku jako rovnou."))
 
@@ -96,7 +138,9 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     active = {k: v for k, v in f.items() if k in "bs" or v > 0}
     for key, value in active.items():
         sign = math.copysign(1.0, value)
-        found = buckling(ratio, plate.edges, nu=m.nu, **{"k" + key.replace("c", "x"): sign})
+        found = _factor(sheet, key, ratio, plate, held, sign)
+        trouble = trouble or found[1]
+        found = found[0]
         sheet.numeric(f"k_{key}", found.factor, "", N_("součinitel boulení: {what}", what=NAMES[key]), terms_text(found))
         hand = formula(key, plate.edges, ratio)
         if hand:
@@ -114,7 +158,8 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
         sheet.calc(f"R_{key}", f"abs(f_{key})/F_{key}", "", N_("poměr zatížení ke kritickému: {what}", what=NAMES[key]))
     given = {"kx": f.get("c", 0.0), "kb": f.get("b", 0.0), "ky": f.get("y", 0.0), "ks": f.get("s", 0.0)}
     scale = max(map(abs, given.values()))
-    both = buckling(ratio, plate.edges, nu=m.nu, shape=True, **{k: v / scale for k, v in given.items()})
+    both, _, weak = coefficient(ratio, plate, held, True, **{k: v / scale for k, v in given.items()})
+    trouble = trouble or weak
     if len(f) == 1:
         key = next(iter(single))
         x = sheet.calc("x_cr", f"1/R_{key}", "", N_("násobek zadaného zatížení při vyboulení"))
@@ -166,7 +211,18 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     return x, both.shape, trouble
 
 
-def _curved(sheet: Sheet, plate: Plate, f: dict[str, float]) -> tuple[float, object, Note | None]:
+def _factor(sheet: Sheet, key: str, ratio: float, plate: Plate, held: Held | None, sign: float = 1.0) -> tuple[Buckling, Note | None]:
+    """Součinitel pro jednu složku zatížení; u výztuh vypíše i meze, mezi kterými leží."""
+    load = {"k" + key.replace("c", "x"): sign}
+    found, low, weak = coefficient(ratio, plate, held, **load)
+    if held:
+        high = buckling(ratio, plate.edges.replace("E", "C"), nu=plate.material.nu, **load)
+        sheet.numeric(f"k_{key}_S", low, "", N_("pro srovnání: kloub místo výztuh"), RITZ)
+        sheet.numeric(f"k_{key}_C", high.factor, "", N_("pro srovnání: vetknutí místo výztuh"), RITZ)
+    return found, weak
+
+
+def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) -> tuple[float, object, Note | None]:
     """Válcově zakřivená deska v tlaku podél povrchových přímek a ve smyku."""
     m = plate.material
     push = f.get("c", 0.0) + abs(f.get("b", 0.0))
@@ -187,9 +243,11 @@ def _curved(sheet: Sheet, plate: Plate, f: dict[str, float]) -> tuple[float, obj
         sheet.note(N_("R/t je větší než {n}, přínos zakřivení program nezapočítává.", n=curved.ROUND))
         z = sheet.calc("Z", "0", "", N_("parametr zakřivení pro výpočet"))
 
+    trouble = None
     sheet.head(N_("Pružné boulení"))
     for key in keys:
-        flat = buckling(ratio, plate.edges, nu=m.nu, **{"k" + key.replace("c", "x"): 1.0})
+        flat, weak = _factor(sheet, key, ratio, plate, held)
+        trouble = trouble or weak
         sheet.numeric(f"k_{key}0", flat.factor, "", N_("součinitel rovné desky: {what}", what=NAMES[key]), terms_text(flat))
         if key == "c":
             sheet.calc("gamma", "1 - 0.901*(1 - exp(-sqrt(y)/16))", "", N_("redukce na nepřesnost tvaru"), "NASA SP-8007")
@@ -214,11 +272,11 @@ def _curved(sheet: Sheet, plate: Plate, f: dict[str, float]) -> tuple[float, obj
     if len(keys) == 1:
         x = sheet.calc("x_cr", f"1/R_{keys[0]}", "", N_("násobek zadaného zatížení při vyboulení"))
         _sensitivity(sheet, x, m.n, lambda n: _one(keys[0], sheet.values, n))
-        return x, shape, None
+        return x, shape, trouble
     sheet.head(N_("Kombinace zatížení"))
     x = sheet.calc("x_cr", "2/(R_c + sqrt(R_c**2 + 4*R_s**2))", "", N_("násobek zadaného zatížení při vyboulení"),
                    N_("Rs² + Rc = 1, NACA TN 3783, rov. 89"))
-    return x, shape, None
+    return x, shape, trouble
 
 
 def rivets(plate: Plate, loads: tuple[float, ...], project: Project) -> list[Check]:

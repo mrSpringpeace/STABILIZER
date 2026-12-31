@@ -5,13 +5,15 @@ from pathlib import Path
 
 from stabilizer import i18n, labels
 from stabilizer.gui import main_window, materials, report, sheet_view
+from stabilizer.io import xlsx
 from stabilizer.io.stabfile import load
 
 ROOT = Path(i18n.__file__).parent
 
 
 def texts():
-    found = {*labels.source_texts(), *main_window.source_texts(), *materials.source_texts(), *report.SOURCES, *sheet_view.source_texts()}
+    found = {*labels.source_texts(), *main_window.source_texts(), *materials.source_texts(), *report.SOURCES, *sheet_view.source_texts(),
+             *xlsx.source_texts()}
 
     def take(node):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):

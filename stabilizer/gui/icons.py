@@ -12,6 +12,7 @@ _LINES = {
     "undo": "M9 5L4 10l5 5 M4 10h10a5 5 0 0 1 0 10h-3",
     "redo": "M15 5l5 5-5 5 M20 10H10a5 5 0 0 0 0 10h3",
     "report": "M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6 M9 15h6 M9 18h4",
+    "table": "M4 4h16v16H4z M4 9.3h16 M4 14.6h16 M10 4v16",
     "print": "M7 9V3h10v6 M7 17H4V9h16v8h-3 M7 14h10v7H7z",
     "catalog": "M5 4h13v16H5z M8 4v16 M11 8h4 M11 11h4",
     "add": "M12 5v14 M5 12h14",
