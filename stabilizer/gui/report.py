@@ -18,7 +18,7 @@ from PySide6.QtPrintSupport import QPrinter
 from .. import __version__
 from ..calc.result import CaseResult, Check, PartResult
 from ..i18n import say, tr
-from ..labels import EDGES, FORMS, HOLES, ONSETS, SECTIONS, TRACKS, rf_text, state_text
+from ..labels import EDGES, FORMS, HOLES, ONSETS, RIVETS, SECTIONS, TRACKS, rf_text, state_text
 from ..model.project import Part, Project
 from . import theme
 from .canvas import font
@@ -30,6 +30,7 @@ WIDTH = 624           # šířka textu na stránce [px při 96 dpi]
 FINE = 3              # obrázky v trojnásobném rozlišení
 SOURCES = (
     "Boulení rovných desek: Ritzova metoda, kontrola vzorci z NACA TN 3781 (Gerard a Becker).",
+    "Zakřivené desky: lineární teorie s redukcí podle NASA SP-8007 a NACA TN 3783. Boulení mezi nýty: Niu, kap. 14.3.",
     "Plasticita, plátování a interakce: Niu, Airframe Stress Analysis and Sizing, kap. 11.",
     "Crippling: Niu, kap. 10.7, kontrola podle Gerarda, NACA TN 3784. Vzpěr: klasické řešení ohybu se zkrutem, Johnson-Euler podle "
     "Niua, kap. 10.8. Boulení celého průřezu: metoda konečných pásů.",
@@ -93,6 +94,10 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
     if part.KIND == "plate":
         rows = [("a × b × t [mm]", f"{part.a:g} × {part.b:g} × {part.t:g}"),
                 (tr("Okraje levý, pravý, dolní, horní"), ", ".join(tr(EDGES[e]) for e in part.edges))]
+        if part.radius:
+            rows.append((tr("Poloměr zakřivení [mm]"), f"{part.radius:g}"))
+        if part.rivets:
+            rows.append((tr("Nýty v okrajích, rozteč [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g}"))
     if part.KIND == "profile":
         s = part.section
         rows = [(tr("Průřez"), tr(SECTIONS[part.shape]))]

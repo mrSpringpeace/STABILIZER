@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Curved plates in compression, shear and their combination
+- Inter-rivet buckling of riveted plate edges
+
 ## 0.3.0
 
 - Webs with holes in shear: round with a 45° flange or a bead, plain round, oblong and rectangular cutouts, in a row or

@@ -1,4 +1,4 @@
-"""Rovná obdélníková deska: počátek boulení v tlaku, ohybu, smyku a jejich kombinaci."""
+"""Obdélníková deska, rovná nebo zakřivená: počátek boulení v tlaku, ohybu, smyku a jejich kombinaci."""
 from __future__ import annotations
 
 import math
@@ -6,7 +6,8 @@ import math
 from scipy.optimize import brentq
 
 from ..i18n import N_, Note
-from ..model.project import Plate, Project
+from ..model.project import RIVETS, Plate, Project
+from . import curved
 from . import plasticity as pl
 from .result import BEYOND, ONSET, ULTIMATE, Check, judged, unjudged
 from .ritz import Buckling, buckling
@@ -83,6 +84,10 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     else:
         sheet.calc("t_e", "t", "mm", N_("účinná tloušťka, plech není plátovaný"))
     f = stresses(sheet, plate, loads)
+    if plate.radius and f.get("y", 0.0) <= 0:
+        return _curved(sheet, plate, f)
+    if plate.radius:
+        sheet.note(N_("U tlaku ve směru y program přínos zakřivení nezapočítává a počítá desku jako rovnou."))
 
     sheet.head(N_("Pružné boulení"))
     ratio = sheet.calc("r", "a/b", "", N_("poměr stran, okraje {e}", e=edge_text(plate.edges)))
@@ -161,6 +166,82 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     return x, both.shape, trouble
 
 
+def _curved(sheet: Sheet, plate: Plate, f: dict[str, float]) -> tuple[float, object, Note | None]:
+    """Válcově zakřivená deska v tlaku podél povrchových přímek a ve smyku."""
+    m = plate.material
+    push = f.get("c", 0.0) + abs(f.get("b", 0.0))
+    if "b" in f and push > 0:
+        sheet.numeric("f_c", push, "MPa", N_("ohyb v rovině se bere jako stejnoměrný tlak s hodnotou na více namáhaném okraji"))
+    if f.get("y") or f.get("c", 0.0) < 0:
+        sheet.note(N_("Tah desku stabilizuje, program ho nezapočítává."))
+    keys = [k for k in "cs" if (push > 0 if k == "c" else k in f)]
+    if not keys:
+        return math.inf, None, None
+    sheet.head(N_("Zakřivení"))
+    sheet.given("R", plate.radius, "mm", N_("poloměr zakřivení"))
+    z = sheet.calc("Z", "b**2/(R*t_e)*sqrt(1 - nu**2)", "", N_("parametr zakřivení"), N_("Niu, obr. 11.4.1, str. 465"))
+    ratio = sheet.calc("r", "a/b", "", N_("poměr stran, okraje {e}", e=edge_text(plate.edges)))
+    slender = sheet.calc("y", "R/t_e", "", N_("štíhlost"))
+    sheet.calc("F_E", "pi**2*E/(12*(1 - nu**2))*(t_e/b)**2", "MPa", N_("vztažné napětí, k = 1"), N_("Niu, rov. 11.2.3, str. 454"))
+    if slender > curved.ROUND:
+        sheet.note(N_("R/t je větší než {n}, přínos zakřivení program nezapočítává.", n=curved.ROUND))
+        z = sheet.calc("Z", "0", "", N_("parametr zakřivení pro výpočet"))
+
+    sheet.head(N_("Pružné boulení"))
+    for key in keys:
+        flat = buckling(ratio, plate.edges, nu=m.nu, **{"k" + key.replace("c", "x"): 1.0})
+        sheet.numeric(f"k_{key}0", flat.factor, "", N_("součinitel rovné desky: {what}", what=NAMES[key]), terms_text(flat))
+        if key == "c":
+            sheet.calc("gamma", "1 - 0.901*(1 - exp(-sqrt(y)/16))", "", N_("redukce na nepřesnost tvaru"), "NASA SP-8007")
+            sheet.calc("u", "12*(gamma*Z)**2/pi**4", "", N_("přínos zakřivení"), N_("lineární teorie, NACA TN 3783"))
+            deep = sheet.values["u"] > sheet.values["k_c0"] ** 2
+            sheet.calc("k_c", "2*sqrt(u)" if deep else "k_c0 + u/k_c0", "", N_("součinitel zakřivené desky v tlaku"))
+        else:
+            none, bent = curved.buckling(ratio, 0.0, 0.0, 1.0), curved.buckling(ratio, z, 0.0, 1.0)
+            sheet.numeric("k_s1", bent.factor - none.factor, "", N_("přínos zakřivení, řešení Donnellovy rovnice pro kloubové okraje"),
+                          N_("vlastní číslo, {m} × {n} členů", m=bent.terms[0], n=bent.terms[1]))
+            sheet.calc("k_s", "k_s0 + k_s1/1.16", "", N_("součinitel zakřivené desky ve smyku, přínos snížený na průměr zkoušek"),
+                       "NACA TN 3783")
+        sheet.calc(f"F_{key}_el", f"k_{key}*F_E", "MPa", N_("pružné kritické napětí: {what}", what=NAMES[key]), N_("Niu, rov. 11.4.1"))
+    sheet.head(N_("Plasticita"))
+    for key in keys:
+        (pl.shear if key == "s" else pl.compression)(sheet, f"F_{key}", f"F_{key}_el")
+        sheet.calc(f"R_{key}", f"abs(f_{key})/F_{key}", "", N_("poměr zatížení ke kritickému: {what}", what=NAMES[key]))
+    shape = None
+    if plate.edges == "SSSS":
+        v = sheet.values
+        shape = curved.buckling(ratio, z * v.get("gamma", 1.0), max(push, 0.0), f.get("s", 0.0), True).shape
+    if len(keys) == 1:
+        x = sheet.calc("x_cr", f"1/R_{keys[0]}", "", N_("násobek zadaného zatížení při vyboulení"))
+        _sensitivity(sheet, x, m.n, lambda n: _one(keys[0], sheet.values, n))
+        return x, shape, None
+    sheet.head(N_("Kombinace zatížení"))
+    x = sheet.calc("x_cr", "2/(R_c + sqrt(R_c**2 + 4*R_s**2))", "", N_("násobek zadaného zatížení při vyboulení"),
+                   N_("Rs² + Rc = 1, NACA TN 3783, rov. 89"))
+    return x, shape, None
+
+
+def rivets(plate: Plate, loads: tuple[float, ...], project: Project) -> list[Check]:
+    """Vyboulení plechu mezi nýty v podélných okrajích, Niu, kap. 14.3."""
+    x, bend = (v / plate.t if plate.flow else v for v in loads[:2])
+    push = x + abs(bend)
+    if not plate.rivets or push <= 0:
+        return []
+    sheet, m = Sheet(), plate.material
+    pl.material_steps(sheet, m)
+    sheet.given("t", plate.t, "mm", N_("tloušťka plechu"))
+    sheet.given("lam", pl.cladding(m.clad, plate.t), "", N_("redukce tloušťky plátováním, 1 = bez plátování"),
+                N_("Niu, obr. 11.2.6, str. 458"))
+    sheet.given("s", plate.pitch, "mm", N_("rozteč nýtů"))
+    sheet.given("c", RIVETS[plate.rivets], "", N_("vetknutí plechu pod hlavou nýtu"), N_("Niu, str. 613 a 614"))
+    sheet.calc("F_r_el", "0.9*c*E*(lam*t/s)**2", "MPa", N_("pružné napětí při boulení mezi nýty"), N_("Niu, rov. 14.3.1, str. 613"))
+    pl.compression(sheet, "F_r", "F_r_el")
+    sheet.numeric("f", push, "MPa", N_("největší tlak v nýtovaném okraji při zadaném zatížení"))
+    sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
+    rf = sheet.calc("RF", "min(F_r, F_cy)/(j_u*f)", "", N_("rezerva do vyboulení mezi nýty"))
+    return [judged("rivets", N_("Boulení mezi nýty"), ULTIMATE, rf, project.required, sheet)]
+
+
 def _one(key: str, v: dict[str, float], n: float) -> float:
     if key == "s":
         return pl.reduced(v["F_s_el"], v["G"], v["F_sy"], n) / abs(v["f_s"])
@@ -237,6 +318,6 @@ def after_buckling(project: Project, x: float, reason: Note) -> list[Check]:
 def check(plate: Plate, loads: tuple[float, ...], project: Project) -> list[Check]:
     sheet = Sheet()
     x, shape, trouble = onset(sheet, plate, loads)
-    return [onset_check(project, plate, sheet, x, shape, trouble), strength(plate, loads, project),
+    return [onset_check(project, plate, sheet, x, shape, trouble), strength(plate, loads, project), *rivets(plate, loads, project),
             *after_buckling(project, x, N_("Deska se vyboulí dřív než při početním zatížení a její únosnost po vyboulení program zatím "
                                            "neposuzuje."))]

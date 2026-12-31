@@ -59,6 +59,18 @@ def profiles() -> Project:
     ), "Profily")
 
 
+def curved() -> Project:
+    clad = book("2024-T3 Alclad (Niu)", 10.5, 39, 17, "1230", "p. 463")
+    return Project((
+        Plate(name="Str. 468: deska R = 50 in", material=clad, a=9 * INCH, b=3 * INCH, t=round(0.125 * INCH, 4), radius=50 * INCH,
+              onset="ultimate", cases=(Case("tlak", (round(3 * FLOW, 4), 0.0, 0.0, 0.0)),
+                                       Case("smyk", (0.0, 0.0, 0.0, round(2 * FLOW, 4))))),
+        Plate(name="Potah trupu", material=find("2024-T3 Alclad", 1.0), a=400.0, b=150.0, t=1.0, radius=900.0, rivets="countersunk",
+              pitch=18.0, onset="limit", reason="hladkost povrchu trupu",
+              cases=(Case("Stav 1", (12.0, 0.0, 0.0, 9.0)), Case("Stav 2", (-10.0, 0.0, -30.0, 20.0)))),
+    ), "Křivé desky")
+
+
 def webs() -> Project:
     return Project((
         Web(name="Str. 536: lemované otvory", material=find("7075-T6", 1.016), h=round(2.7 * INCH, 3), t=1.016, b=76.2, d=38.1,
@@ -71,7 +83,7 @@ def webs() -> Project:
     ), "Stojiny")
 
 
-EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields, "profiles.stab": profiles, "webs.stab": webs}
+EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields, "curved.stab": curved, "profiles.stab": profiles, "webs.stab": webs}
 
 if __name__ == "__main__":
     (ROOT / "examples").mkdir(exist_ok=True)

@@ -249,3 +249,15 @@ def test_unused_dimensions_are_hidden(window):
     fields = window.inputs.form.fields
     choose(fields["shape"], "L")
     assert [n for n in ("h", "b1", "b2", "c1", "c2", "tw", "t1", "t2") if not fields[n].isHidden()] == ["h", "b1", "tw", "t1"]
+
+
+@pytest.mark.parametrize("name", list(EXAMPLES))
+def test_sheet_never_needs_sideways_scrolling(window, name):
+    window.open_example(EXAMPLE_DIR / name)
+    window.tabs.setCurrentIndex(1)
+    for i, part in enumerate(window.session.results):
+        window.session.select(part=i)
+        for check in part.cases[0].checks:
+            window.session.select(key=check.key)
+            QApplication.processEvents()
+            assert window.sheet.horizontalScrollBar().maximum() == 0, (i, check.key)

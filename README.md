@@ -24,6 +24,8 @@ Python · PySide6 · NumPy · SciPy · python-docx.
 
 - **Flat plates** — compression, shear, in-plane bending, biaxial load and any combination of them; every edge hinged,
   clamped or free. The buckling coefficient is computed directly and checked by textbook formulas.
+- **Curved plates** — skin panels with a radius in compression and shear, with the reduction for real imperfect shape;
+  buckling of the sheet between rivets.
 - **Profiles** — U, Z, L, T, I, hat, tube or your own section in compression and bending: buckling of the whole section
   by finite strips including distortion, crippling, and column buckling by bending and twist together.
 - **Webs with holes** — shear in webs with flanged, beaded or plain round holes, oblong and rectangular cutouts: buckling
@@ -67,13 +69,17 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Clad plate 9 × 3 × 0.125 in, compression | Niu, p. 463 | 35.0 ksi | 35.4 ksi |
 | The same plate, shear | Niu, p. 464 | 22.7 ksi | 22.6 ksi |
 | Compression with shear, RF | Niu, p. 471 | 1.15 | 1.14 |
+| Curved plate R = 50 in, compression / shear | Niu, p. 468 | 35.5 / 23.0 ksi | 35.4 / 22.6 ksi |
+| Curved plates in shear, 9 chart points | NACA TN 3783, Fig. 49 | chart | within 6 % |
+| Curved plates in compression, 8 lowest test points | NACA TN 3783, Fig. 38 | read from chart | lower, 40–100 % of the test |
+| Rivet pitch, universal / countersunk head, 32 ksi | Niu, p. 615 | 1.68 / 0.84 in | 1.72 / 0.86 in |
 | Extruded zed, crippling | Niu, p. 445 | 66.4 ksi | 66.3 ksi |
 | Johnson-Euler column, L'/ρ = 42 | Niu, p. 450 | 33.0 ksi | 32.8 ksi |
 | Formed sections, crippling, 14 tests | NACA TN 3784 | measured | 7 % lower on average, at most 12 % |
 | Channel in bending, 16 points | Niu, Fig. 10.7.13 | tests | 7 to 30 % lower |
 | Square plate with a hole, d/b = 0.2 / 0.4 / 0.6, buckling | NASA CR-132548 | 3940 / 3014 / 2482 lb | 3862 / 2940 / 2489 lb |
 | Web with flanged holes | Niu, p. 538 | 377 lb/in | 387 lb/in |
-| Webs with flanged holes, 18 tests | NACA WR L-323 | measured | always lower, both buckling and collapse |
+| Webs with flanged holes, 18 tests | NACA WR L-323 | measured | lower in every test within the range of the method |
 | Webs with beaded holes, 12 tests | NACA WR L-402 | measured | 7 to 22 % lower |
 
 The plate values depend on the exponent n of the stress-strain curve, which the book does not state; the table uses n = 17.

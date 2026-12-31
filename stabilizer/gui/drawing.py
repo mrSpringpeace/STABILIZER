@@ -120,6 +120,14 @@ def paint_plate(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
     if s:
         shear_arrows(c, box, s)
         c.label(QPointF(box.right() + 58, box.top() - 12), load_text(part, 3, s), "force", back=False)
+    if part.rivets:
+        c.pen("line", 1)
+        count = min(int(a / part.pitch) + 1, 200)
+        for py in (0, b):
+            for i in range(count):
+                p.drawEllipse(c.at(a / 2 + (i - (count - 1) / 2) * part.pitch, py), 2.2, 2.2)
+    if part.radius:
+        _paint_arc(c, area, part)
     c.dimension((0, 0), (a, 0), 66 if y else 40, f"a = {a:g}")
     c.dimension((a, 0), (a, b), 66 if x or bend else 40, f"b = {b:g}")
     c.pen("dim", 1)
@@ -128,6 +136,18 @@ def paint_plate(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
         c.pen("dim", 1)
         c.arrow(corner + QPointF(-26, 14), corner + QPointF(-26, 14) + tip, 6)
         c.label(corner + QPointF(-26, 14) + tip + off, name, back=False)
+
+
+def _paint_arc(c: Canvas, area: QRectF, part: Plate) -> None:
+    """Řez zakřivenou deskou v rohu výkresu."""
+    half = min(part.b / part.radius / 2, math.pi)
+    chord = 2 * math.sin(min(half, math.pi / 2))
+    k = 78 / chord
+    middle = QPointF(area.left() + 62, area.top() + 26)
+    line = [middle + QPointF(k * math.sin(g), k * (1 - math.cos(g))) for g in np.linspace(-half, half, 41)]
+    c.pen("line", 2)
+    c.p.drawPolyline(line)
+    c.label(QPointF(middle.x(), max(q.y() for q in line) + 14), f"R = {part.radius:g}", back=False)
 
 
 def moved_lines(s: Section, picture: object) -> list[tuple[np.ndarray, np.ndarray]]:

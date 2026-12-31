@@ -12,6 +12,7 @@ from ..i18n import say, tr
 from ..labels import state_text
 
 HEAD = ("Krok", "Výpočet", "Výsledek", "Zdroj")
+WIDTHS = (25, 37, 15, 23)                      # sloupce v procentech, aby dlouhý vzorec tabulku neroztáhl
 
 
 def source_texts() -> list[str]:
@@ -49,7 +50,7 @@ def sheet_html(check: Check, colors: dict) -> str:
     if check.reason:
         out.append(f'<p style="color: {c["attn_fg"]};">{escape(say(check.reason))}</p>')
     if check.sheet.steps:
-        head = "".join(f'<th align="left" style="{line}">{escape(tr(h))}</th>' for h in HEAD)
+        head = "".join(f'<th align="left" width="{w}%" style="{line}">{escape(tr(h))}</th>' for h, w in zip(HEAD, WIDTHS, strict=True))
         out.append(f'<table width="100%" cellspacing="0" cellpadding="5"><tr>{head}</tr>')
         for row in rows(check):
             if isinstance(row, str):

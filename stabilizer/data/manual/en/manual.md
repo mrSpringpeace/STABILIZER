@@ -60,7 +60,7 @@ The table accepts data from Excel by `Ctrl+V`: the case name and the load column
 With a header the columns may come in another order and some may be missing. Pasted cases replace the present ones.
 Numbers must not contain a thousands separator; if any row cannot be read, nothing is pasted.
 
-## Flat plate
+## Plate
 
 A rectangle a × b with thickness t. Each edge can be hinged, clamped or free. Choose clamped only if the edge really
 resists rotation; a sheet riveted to a thin stiffener is closer to hinged.
@@ -81,6 +81,24 @@ For combined loading all components are solved together. In the elastic range th
 lowers the stress by more than 5 %, the stricter of it and the interaction equation governs.
 
 The drawing shows the buckled shape. The calculation does not give its size.
+
+### Curved plate
+
+The radius R turns the plate into a part of a cylinder: the x direction is straight, the width b is measured along the
+arc. Curvature raises the buckling stress, but real sheet is not a perfect cylinder and in compression it buckles
+suddenly and much earlier than theory says. The program therefore reduces the benefit of curvature in compression per
+NASA SP-8007 and in shear to the average of the tests in NACA TN 3783. In compression the result is below the lowest
+test points read from the charts of that report.
+
+In-plane bending is taken as uniform compression with the value at the more stressed edge. Tension and internal pressure
+are not counted as help. For compression in the y direction and for R/t above 1500 the plate is treated as flat. All
+edges must be supported.
+
+### Rivets in edges
+
+When the bottom and top edges are riveted, enter the head type and the pitch. The program checks that the sheet in
+compression does not buckle between two rivets. A countersunk head holds the sheet much worse than a universal one and
+needs half the pitch.
 
 ## Profile
 
@@ -186,8 +204,10 @@ Projects are saved to a `.stab` file, which is readable JSON text.
 
 ## Sources
 
-- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, Ch. 10, 11 and 13
+- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, Ch. 10, 11, 13 and 14
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part I*, NACA TN 3781
+- G. Gerard, H. Becker, *Handbook of Structural Stability, Part III*, NACA TN 3783
+- NASA SP-8007, *Buckling of Thin-Walled Circular Cylinders*
 - G. Gerard, *Handbook of Structural Stability, Part IV*, NACA TN 3784
 - P. Kuhn, NACA WR L-402 and L-323, 1942
 - J. P. Grosskurth et al., *Shear Buckling of Square Perforated Plates*, NASA CR-132548

@@ -49,7 +49,10 @@
    "b": 100.0,
    "t": 0.8,
    "edges": "SSSS",
-   "flow": true
+   "flow": true,
+   "radius": 0.0,
+   "rivets": "",
+   "pitch": 0.0
   },
   {
    "kind": "plate",
@@ -98,7 +101,10 @@
    "b": 120.0,
    "t": 1.0,
    "edges": "SSSS",
-   "flow": true
+   "flow": true,
+   "radius": 0.0,
+   "rivets": "",
+   "pitch": 0.0
   },
   {
    "kind": "plate",
@@ -138,7 +144,10 @@
    "b": 22.0,
    "t": 1.6,
    "edges": "SSSF",
-   "flow": true
+   "flow": true,
+   "radius": 0.0,
+   "rivets": "",
+   "pitch": 0.0
   }
  ],
  "title": "Potah",

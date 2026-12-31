@@ -15,6 +15,7 @@ from .section import SHAPES, Section, Wall, fault, section, shaped
 ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl nesmí boulit; prázdné = nezvoleno
 EDGES = ("S", "C", "F")
 EPS = 1e-6
+RIVETS = {"universal": 4.0, "brazier": 3.0, "countersunk": 1.0}    # vetknutí plechu pod hlavou, Niu, str. 613–614
 HOLES = ("flanged", "beaded", "round", "slot", "rect")
 
 
@@ -86,15 +87,18 @@ class Part:
 
 @dataclass(frozen=True, kw_only=True)
 class Plate(Part):
-    """Rovná obdélníková deska. Zatížení Nx působí na okraje x = 0 a x = a."""
+    """Obdélníková deska, rovná nebo válcově zakřivená. Zatížení Nx působí na okraje x = 0 a x = a."""
     a: float
     b: float
     t: float
     edges: str = "SSSS"                        # levý, pravý, dolní, horní
     flow: bool = True                          # zatížení v N/mm, jinak v MPa na skutečnou tloušťku
+    radius: float = 0.0                        # poloměr zakřivení, 0 = rovná; přímky jsou ve směru x, b se měří po oblouku
+    rivets: str = ""                           # hlavy nýtů v okrajích y = 0 a y = b, prázdné = okraje nejsou nýtované
+    pitch: float = 0.0
 
     KIND = "plate"
-    TITLE = N_("Rovná deska")
+    TITLE = N_("Deska")
     LOADS = (Load("x", "Nx", N_("Tlak ve směru x, tah záporně"), stress="σx"),
              Load("b", "Nb", N_("Ohyb v rovině: krajní hodnota, kladná tlačí horní okraj"), stress="σb"),
              Load("y", "Ny", N_("Tlak ve směru y, tah záporně"), stress="σy"),
@@ -108,7 +112,7 @@ class Plate(Part):
         return super().columns() if self.flow else [(load.stress, "MPa") for load in self.LOADS]
 
     def is_sound(self) -> bool:
-        return len(self.edges) == 4 and set(self.edges) <= set(EDGES)
+        return len(self.edges) == 4 and set(self.edges) <= set(EDGES) and self.rivets in ("", *RIVETS)
 
     def problems(self) -> list[Note]:
         found = super().problems()
@@ -119,6 +123,12 @@ class Plate(Part):
         held = [e != "F" for e in self.edges]
         if not ("C" in self.edges or all(held[:2]) or all(held[2:]) or any(held[:2]) and any(held[2:])):
             found.append(N_("Deska není dost podepřená, pohybovala by se jako celek."))
+        if self.radius < 0 or 0 < self.radius < self.b / math.tau:
+            found.append(N_("Poloměr zakřivení musí být aspoň b/2π, šířka b se měří po oblouku."))
+        elif self.radius and "F" in self.edges:
+            found.append(N_("Zakřivená deska musí mít podepřené všechny okraje."))
+        if self.rivets and self.pitch <= 0:
+            found.append(N_("Zadejte rozteč nýtů."))
         for case in self.cases:
             x, b, y, s = case.loads
             if (y and "F" in self.edges[2:]) or ((x or b) and "F" in self.edges[:2]) or (s and "F" in self.edges):

@@ -58,7 +58,10 @@
    "b": 152.39999999999998,
    "t": 1.016,
    "edges": "SSSS",
-   "flow": true
+   "flow": true,
+   "radius": 0.0,
+   "rivets": "",
+   "pitch": 0.0
   },
   {
    "kind": "plate",
@@ -116,7 +119,10 @@
    "b": 76.19999999999999,
    "t": 3.175,
    "edges": "SSSS",
-   "flow": true
+   "flow": true,
+   "radius": 0.0,
+   "rivets": "",
+   "pitch": 0.0
   }
  ],
  "title": "Niu",

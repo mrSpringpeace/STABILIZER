@@ -1,0 +1,114 @@
+{
+ "format": "stabilizer",
+ "version": 1,
+ "parts": [
+  {
+   "kind": "plate",
+   "name": "Str. 468: deska R = 50 in",
+   "material": {
+    "name": "2024-T3 Alclad (Niu)",
+    "form": "sheet",
+    "clad": "1230",
+    "low": 0.0,
+    "high": 0.0,
+    "e": 72394.95157826401,
+    "nu": 0.33,
+    "ftu": 406.790680296912,
+    "fty": 268.89553443355203,
+    "fcy": 268.89553443355203,
+    "fsu": 255.106019847216,
+    "core": 268.89553443355203,
+    "n": 17,
+    "source": "Niu, p. 463",
+    "n_source": ""
+   },
+   "cases": [
+    {
+     "name": "tlak",
+     "loads": [
+      525.3805,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "smyk",
+     "loads": [
+      0.0,
+      0.0,
+      0.0,
+      350.2537
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "",
+   "a": 228.6,
+   "b": 76.19999999999999,
+   "t": 3.175,
+   "edges": "SSSS",
+   "flow": true,
+   "radius": 1270.0,
+   "rivets": "",
+   "pitch": 0.0
+  },
+  {
+   "kind": "plate",
+   "name": "Potah trupu",
+   "material": {
+    "name": "2024-T3 Alclad",
+    "form": "sheet",
+    "clad": "1230",
+    "low": 0.26,
+    "high": 1.57,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 406.8,
+    "fty": 268.9,
+    "fcy": 248.2,
+    "fsu": 255.1,
+    "core": 268.9,
+    "n": 13.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(e1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(b)"
+   },
+   "cases": [
+    {
+     "name": "Stav 1",
+     "loads": [
+      12.0,
+      0.0,
+      0.0,
+      9.0
+     ]
+    },
+    {
+     "name": "Stav 2",
+     "loads": [
+      -10.0,
+      0.0,
+      -30.0,
+      20.0
+     ]
+    }
+   ],
+   "onset": "limit",
+   "percent": 100.0,
+   "reason": "hladkost povrchu trupu",
+   "a": 400.0,
+   "b": 150.0,
+   "t": 1.0,
+   "edges": "SSSS",
+   "flow": true,
+   "radius": 900.0,
+   "rivets": "countersunk",
+   "pitch": 18.0
+  }
+ ],
+ "title": "Křivé desky",
+ "ultimate": true,
+ "safety": 1.5,
+ "required": 1.0
+}

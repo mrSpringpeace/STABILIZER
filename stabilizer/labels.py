@@ -16,11 +16,12 @@ SECTIONS = {"U": "U, i s lemy", "Z": "Z, i s lemy", "L": "L", "T": "T", "I": "I"
             "own": "vlastní"}
 HOLES = {"flanged": "kruhový s lemem 45°", "beaded": "kruhový s prolisem", "round": "kruhový bez lemu", "slot": "podlouhlý bez lemu",
          "rect": "obdélníkový bez lemu"}
+RIVETS = {"": "nejsou", "universal": "univerzální hlava", "brazier": "nízká půlkulatá hlava", "countersunk": "zapuštěná hlava"}
 GAP = "\u202f"
 
 
 def source_texts() -> list[str]:
-    return [t for group in (STATES, TRACKS, FORMS, ONSETS, EDGES, SECTIONS, HOLES) for t in group.values()]
+    return [t for group in (STATES, TRACKS, FORMS, ONSETS, EDGES, SECTIONS, HOLES, RIVETS) for t in group.values()]
 
 
 def rf_text(rf: float | None) -> str:

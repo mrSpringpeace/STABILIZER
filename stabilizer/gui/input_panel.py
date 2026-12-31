@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import say, tr
-from ..labels import EDGES, HOLES, MARKS, ONSETS, SECTIONS, rf_text, state_text
+from ..labels import EDGES, HOLES, MARKS, ONSETS, RIVETS, SECTIONS, rf_text, state_text
 from ..model.material import Material
 from ..model.new import free_name, new_part
 from ..model.project import KINDS, Case, Part
@@ -191,12 +191,18 @@ def plate_sections(form: Form) -> list[Section]:
     size.add(tr("Délka a (směr x)"), form.number(tr("délka"), "a"), "mm")
     size.add(tr("Šířka b (směr y)"), form.number(tr("šířka"), "b"), "mm", tr("Mezi řadami nýtů nebo mezi podporami."))
     size.add(tr("Tloušťka t"), form.number(tr("tloušťka"), "t"), "mm")
+    size.add(tr("Poloměr zakřivení R"), form.number(tr("poloměr zakřivení"), "radius", 0.0), "mm",
+             tr("Prázdné pole je rovná deska. Zakřivená je podél šířky b, která se měří po oblouku; směr x je rovný."))
     size.add(tr("Materiál"), form.material(tr("materiál")))
     edges = Section(tr("Okraje"))
     for i, name in enumerate((tr("Levý (x = 0)"), tr("Pravý (x = a)"), tr("Dolní (y = 0)"), tr("Horní (y = b)"))):
         edges.add(name, form.choice(tr("okraje"), "edges", edge_options(), get=lambda x, i=i: x.edges[i], key=f"edge{i}",
                                     put=lambda x, v, i=i: replace(x, edges=x.edges[:i] + v + x.edges[i + 1:])),
                   tip=tr("Vetknutí volte, jen když okraj opravdu drží natočení. Plech přinýtovaný k tenké výztuze je blíž kloubu."))
+    edges.add(tr("Nýty v okrajích"), form.choice(tr("nýty"), "rivets", lambda _x: [(tr(v), k) for k, v in RIVETS.items()],
+                                                 put=lambda x, v: replace(x, rivets=v, pitch=x.pitch or 20.0)),
+              tip=tr("Řady nýtů v dolním a horním okraji. Program zkontroluje, že se plech nevyboulí mezi nýty."))
+    form.shown(edges.add(tr("Rozteč nýtů"), form.number(tr("rozteč nýtů"), "pitch"), "mm"), lambda x: bool(x.rivets))
     return [size, edges]
 
 

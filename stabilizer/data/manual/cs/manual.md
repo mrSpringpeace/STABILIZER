@@ -60,7 +60,7 @@ Tabulku jde vložit z Excelu přes `Ctrl+V`: název stavu a sloupce zatížení 
 záhlavím můžou být sloupce v jiném pořadí a některé můžou chybět. Vložené stavy nahradí ty původní. Čísla musí být bez
 oddělovače tisíců; když některý řádek nejde přečíst, nevloží se nic.
 
-## Rovná deska
+## Deska
 
 Obdélník a × b s tloušťkou t. Každý okraj může být kloubový, vetknutý nebo volný. Vetknutí volte, jen když okraj
 opravdu drží natočení; plech přinýtovaný k tenké výztuze je blíž kloubu.
@@ -81,6 +81,21 @@ U kombinace zatížení se počítají všechny složky najednou. V pružné obl
 sníží napětí o víc než 5 %, rozhoduje přísnější z něj a z interakční rovnice.
 
 Výkres ukazuje tvar vyboulení. Jeho velikost výpočet neurčuje.
+
+### Zakřivená deska
+
+Poloměr R udělá z desky část válce: směr x je rovný, šířka b se měří po oblouku. Zakřivení zvyšuje napětí při
+vyboulení, ale skutečný plech není přesný válec a v tlaku se vyboulí náhle a mnohem dřív, než říká teorie. Program proto
+přínos zakřivení v tlaku snižuje podle NASA SP-8007 a ve smyku na průměr zkoušek z NACA TN 3783. V tlaku vychází
+výsledek pod nejnižšími zkušebními body odečtenými z grafů této zprávy.
+
+Ohyb v rovině se bere jako stejnoměrný tlak s hodnotou na více namáhaném okraji. Tah a vnitřní přetlak se jako pomoc
+nezapočítávají. U tlaku ve směru y a pro R/t nad 1500 se deska počítá jako rovná. Všechny okraje musí být podepřené.
+
+### Nýty v okrajích
+
+Když jsou dolní a horní okraj přinýtované, zadejte typ hlavy a rozteč. Program zkontroluje, že se plech v tlaku
+nevyboulí mezi dvěma nýty. Zapuštěná hlava plech drží mnohem hůř než univerzální a potřebuje poloviční rozteč.
 
 ## Profil
 
@@ -184,8 +199,10 @@ Zadání se ukládá do souboru `.stab`, což je čitelný text ve formátu JSON
 
 ## Zdroje
 
-- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, kap. 10, 11 a 13
+- M. C. Y. Niu, *Airframe Stress Analysis and Sizing*, kap. 10, 11, 13 a 14
 - G. Gerard, H. Becker, *Handbook of Structural Stability, Part I*, NACA TN 3781
+- G. Gerard, H. Becker, *Handbook of Structural Stability, Part III*, NACA TN 3783
+- NASA SP-8007, *Buckling of Thin-Walled Circular Cylinders*
 - G. Gerard, *Handbook of Structural Stability, Part IV*, NACA TN 3784
 - P. Kuhn, NACA WR L-402 a L-323, 1942
 - J. P. Grosskurth a další, *Shear Buckling of Square Perforated Plates*, NASA CR-132548
