@@ -428,8 +428,8 @@ def paint_girder(p: QPainter, area: QRectF, session, colors: dict, text: int) ->
     box = QRectF(c.at(0, part.depth), c.at(length, 0))
     p.fillRect(box, QColor(colors["part"]))
     low = (part.depth - part.clear) / 2
-    if isinstance(picture, Shape):
-        image = wave_image(picture, colors)
+    if isinstance(picture, Shape | Hole):
+        image = wave_image(hole_wave(_Same((picture,)), 1) if isinstance(picture, Hole) else picture, colors)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         for i in range(bays):
             middle = (i + 0.5) * part.b
@@ -444,6 +444,17 @@ def paint_girder(p: QPainter, area: QRectF, session, colors: dict, text: int) ->
             start = 0 if q >= 0 else part.depth
             c.line(x, start, x + part.depth / v["T"], start + rise)
         p.restore()
+    if part.hole:
+        around = part.d / 2 + part.ring if part.hole == "ring" else part.d * 0.555
+        for i in range(bays):
+            at = c.at((i + 0.5) * part.b, part.depth / 2)
+            c.pen("line", 1)
+            p.drawEllipse(at, around * k, around * k)
+            c.pen("line", 1.6)
+            p.setBrush(QColor(colors["canvas"]))
+            p.drawEllipse(at, part.d * k / 2, part.d * k / 2)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        c.label(c.at((bays // 2 + 0.5) * part.b, part.depth / 2), f"⌀{part.d:g}", back=False)
     foot = [s.points[n][0] for r in part.rows for n in s.walls[r.wall][:2]]
     middle = (min(foot) + max(foot)) / 2
     end = (part.depth - part.length) / 2

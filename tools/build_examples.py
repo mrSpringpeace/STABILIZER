@@ -164,6 +164,16 @@ def girders() -> Project:
                pull=2000.0, joint=6000.0, seam=130.0, onset="percent", percent=30.0, reason="bez vln při ustáleném letu",
                chord=find("2024-T3", 2.5), crush=235.0, modulus=850.0, end="bay", bay=50.0, bay_t=1.0, post=120.0, post_out=9000.0,
                post_crush=220.0, cases=(Case("Stav 1", (55.0, 6500.0)), Case("Stav 2", (-35.0, -4000.0)))),
+        Girder(name="Str. 543: otvory s lemem mezi výztuhami", material=niu, skin=niu, shape="L", chord=cap,
+               cases=(Case("q = 1 008 lb/in", (round(1.008 * FLOW, 2), 0.0)),),
+               hole="flanged", d=5 * INCH, end="inner", onset="percent", percent=20.0, reason="kniha počátek boulení nepředepisuje",
+               cap=600.0, stiff=500000.0, pull=5800.0, joint=19800.0, seam=448.0, crush=430.0, modulus=10000.0,
+               **inch(h=1.0, b1=1.1, tw=0.125, t=0.085, b=8.0, depth=13.0, length=12.6, clear=12.0, tf=0.156, pitch=0.85)),
+        Girder(name="Žebro s prstenci kolem otvorů", material=find("2024-T3", 1.6), skin=find("2024-T3", 1.0), shape="L", h=20.0, b1=16.0,
+               tw=1.6, t=1.0, b=160.0, depth=200.0, length=186.0, clear=170.0, cap=250.0, stiff=25000.0, tf=2.5, pitch=18.0, pull=2000.0,
+               joint=5000.0, seam=130.0, hole="ring", d=80.0, ring=32.0, ring_t=1.2, hold=9000.0, end="inner", onset="percent",
+               percent=30.0, reason="bez vln při ustáleném letu", chord=find("2024-T3", 2.5), crush=235.0, modulus=850.0,
+               cases=(Case("Stav 1", (45.0, 3000.0)),)),
     ), "Stojiny s výztuhami")
 
 

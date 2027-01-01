@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+
+- Webs with stiffeners: a round hole in every bay, with a 45° flange or a riveted ring. Buckling with the hole by finite
+  elements, collapse, net sections, least stiffener stiffness, the ring with its rivets
+
 ## 0.10.0
 
 - Stiffened panels with a curved skin and frames: buckling of curved skin, diagonal tension after buckling, bending of the

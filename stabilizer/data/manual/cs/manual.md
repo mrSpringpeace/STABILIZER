@@ -220,7 +220,32 @@ Tah plechu zvyšuje v krajním poli smyk u jedné z pásnic. Niu ověřuje tlou�
 celého pole; program počítá s celým zvýšeným smykem, a je proto přísnější. Započítá i tlak v krajní výztuze, který kniha
 zanedbává.
 
-Výpočet nezahrnuje otvory. Při opakovaném zatížení doporučuje Niu kvůli únavě nejvýš pětinásobek zatížení při vyboulení.
+### Otvory mezi výztuhami
+
+V části *Otvory mezi výztuhami* vyberte kruhový otvor uprostřed každého pole. Otvor boulení urychlí. Program ho počítá metodou
+konečných prvků bez pomoci lemu a stejně snížené zatížení při vyboulení použije i pro výztuhy, nýty a pásnice.
+
+| Kontrola | Co hlídá | Podklad |
+|---|---|---|
+| Únosnost stojiny s otvory | zhroucení stojiny s lemovanými otvory | Niu, kap. 13.3 |
+| Pevnost oslabených průřezů | smyk a ohyb plechu mezi otvory a nad nimi | Niu, rov. 13.2.3 a 13.2.4, ohyb navíc |
+| Tuhost výztuhy u otvorů | nejmenší moment setrvačnosti výztuhy | Niu, rov. 13.3.3 |
+| Prstenec kolem otvoru | prstenec, oslabený průřez a nýty prstence | Niu, kap. 13.4 |
+
+*Kruhový s lemem 45°* platí pro plechy 2024 a 7075-T6, výztuhy L, Z nebo U z jedné strany a otvor 0,3 až 0,7 výšky pole.
+Kniha neuvádí zkoušky, ze kterých její graf vznikl. Při velkých otvorech a husté rozteči graf slibuje víc, než unese zbylý
+plech; rozhodne pak kontrola oslabených průřezů.
+
+*Kruhový s prstencem* počítá stojinu jako plnou s diagonálním tahem a prstenec podle grafu z knihy. Prstenec je z jedné strany
+a ze stejného materiálu, otvor má nejvýš polovinu výšky stojiny a prstenec šířku aspoň 0,35 průměru otvoru. Bez únosnosti
+nýtů prstence zůstane kontrola neposouzená a program napíše, kolik musí unést.
+
+Otvory bez lemu a bez prstence, jiné tvary a otvor jen v jednom poli program mezi výztuhami neposuzuje. Pro otvory ve stojině,
+která se nemá vyboulit, použijte díl *Stojina s otvory*.
+
+### Opakované zatížení
+
+Při opakovaném zatížení doporučuje Niu kvůli únavě nejvýš pětinásobek zatížení při vyboulení.
 
 ## Vyztužený panel
 

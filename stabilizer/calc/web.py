@@ -7,6 +7,7 @@ import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 
 from ..i18n import N_, Note
+from ..model.material import Material
 from ..model.project import EPS, Project, Web
 from . import plasticity as pl
 from .cutout import Hole, shear
@@ -37,16 +38,15 @@ BEAD = 442 * KSI                               # L-402, rov. 9, průměr 26 zkou
 SPREAD = 0.85                                  # snížení průměru; nejnižší zkouška byla 0,92 a plech pevnější než zaručený
 
 
-def _outside(limits: list[tuple[str, float, float, float]]) -> Note | None:
-    for name, low, value, high in limits:
+def limits(wanted: list[tuple[str, float, float, float]]) -> Note | None:
+    for name, low, value, high in wanted:
         if not low - EPS <= value <= high + EPS:
             return N_("{name} = {v:.3g} je mimo rozsah metody {a:g} až {b:g}.", name=name, v=value, a=low, b=high)
     return None
 
 
-def family(part: Web) -> str:
+def family(m: Material) -> str:
     """Slitina, pro kterou existují zkoušky; prázdné = žádná."""
-    m = part.material
     return next((name for name in GROSS if m.form == "sheet" and m.name.startswith(name)), "")
 
 
@@ -76,7 +76,7 @@ def hole(part: Web) -> Hole:
 
 def onset(sheet: Sheet, part: Web) -> tuple[float, object, Note | None]:
     m, (width, height, _) = part.material, part.opening
-    trouble = _outside([("D/b", 0.05, width / part.b, 0.85), ("D/h", 0.05, height / part.h, 0.85),
+    trouble = limits([("D/b", 0.05, width / part.b, 0.85), ("D/h", 0.05, height / part.h, 0.85),
                         ("b/h", 0.2, part.b / part.h, 4 if part.row or part.formed else 5)])
     pl.material_steps(sheet, m)
     sheet.given("lam", pl.cladding(m.clad, part.t), "", N_("redukce tloušťky plátováním, 1 = bez plátování"),
@@ -121,8 +121,8 @@ def _flanged(part: Web, q: float, project: Project) -> Check:
     """Niu, kap. 13.2: řada kruhových otvorů s lemem 45° ve stojině bez výztuh."""
     sheet = _start(part, q)
     h, t, b, d = part.h, part.t, part.b, part.d
-    name = family(part)
-    trouble = _outside([("t [mm]", 0.4, t, 3.2), ("D/h", 0.25, d / h, 0.75), ("D/b", 0.3, d / b, 0.7), ("h/t", 40, h / t, 250),
+    name = family(part.material)
+    trouble = limits([("t [mm]", 0.4, t, 3.2), ("D/h", 0.25, d / h, 0.75), ("D/b", 0.3, d / b, 0.7), ("h/t", 40, h / t, 250),
                         ("b/t", 0, b / t, 250), ("D [mm]", 19, d, 153)])
     if not name:
         trouble = N_("Zkoušky stojin s lemovanými otvory jsou jen pro plechy 2024 a 7075-T6.")
@@ -152,9 +152,9 @@ def _beaded(part: Web, q: float, project: Project) -> Check:
     """NACA WR L-402: řada kruhových otvorů s prolisem dokola."""
     sheet = _start(part, q)
     h, t, b, d = part.h, part.t, part.b, part.d
-    trouble = _outside([("t [mm]", 0.76, t, 1.65), ("D/h", 0.19, d / h, 0.41), ("D/b", 0.25, d / b, 0.47), ("h/t", 66, h / t, 177),
+    trouble = limits([("t [mm]", 0.76, t, 1.65), ("D/h", 0.19, d / h, 0.41), ("D/b", 0.25, d / b, 0.47), ("h/t", 66, h / t, 177),
                         ("D [mm]", 26, d, 41)])
-    if family(part) != "2024":
+    if family(part.material) != "2024":
         trouble = N_("Zkoušky stojin s prolisy kolem otvorů jsou jen pro plech 2024.")
     if trouble:
         return unjudged("collapse", COLLAPSE, ULTIMATE, trouble, BEYOND, sheet)

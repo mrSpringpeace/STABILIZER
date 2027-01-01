@@ -31,7 +31,7 @@ from ..i18n import say, tr
 from ..labels import EDGES, HOLES, MARKS, ONSETS, RIVETS, SECTIONS, rf_text, state_text
 from ..model.material import Material
 from ..model.new import free_name, new_part
-from ..model.project import ENDS, KINDS, Case, Girder, Panel, Part, Profile
+from ..model.project import ENDS, KINDS, OPENINGS, Case, Girder, Panel, Part, Profile
 from .fields import ChoiceBox, CommitField, force_from, number_from, number_text
 from .materials import MaterialDialog
 from .session import Session
@@ -412,6 +412,18 @@ def girder_sections(form: Form) -> list[Section]:
         (tr("z jedné strany"), False), (tr("z obou stran"), True)]), tip=tr("Z obou stran znamená dvojici stejných výztuh proti sobě."))
     posts.add(tr("Rozteč výztuh b"), form.number(tr("rozteč výztuh"), "b"), "mm")
     posts.add(tr("Délka hU"), form.number(tr("délka"), "length"), "mm", tr("Mezi nýty, které výztuhu drží v horní a dolní pásnici."))
+    holes = Section(tr("Otvory mezi výztuhami"))
+    holes.add(tr("Otvor"), form.choice(tr("otvor"), "hole", lambda _x: [(say(v), k) for k, v in OPENINGS.items()]),
+              tip=tr("Jeden uprostřed každého pole. Otvor bez lemu a bez prstence metoda nepokrývá."))
+    form.shown(holes.add(tr("Průměr D"), form.number(tr("průměr otvoru"), "d", 0.0), "mm", tr("Světlý průměr otvoru.")),
+               lambda x: bool(x.hole))
+    for label, what, name, unit, tip in (
+            (tr("Šířka prstence W"), tr("šířka prstence"), "ring", "mm", tr("Od okraje otvoru k vnějšímu okraji prstence.")),
+            (tr("Tloušťka prstence tr"), tr("tloušťka prstence"), "ring_t", "mm",
+             tr("Prstenec je přinýtovaný z jedné strany a je ze stejného materiálu jako stojina.")),
+            (tr("Nýty prstence"), tr("únosnost nýtů prstence"), "hold", "N",
+             tr("Únosnost všech nýtů na jedné straně otvoru, mezi dvěma rovnoběžnými tečnami otvoru."))):
+        form.shown(holes.add(label, form.number(what, name, 0.0), unit, tip), lambda x: x.hole == "ring")
     upright = shape_section(form, tr("Průřez výztuhy"), Girder.ALLOWED)
     caps = Section(tr("Pásnice"))
     caps.add(tr("Plocha AF"), form.number(tr("plocha pásnice"), "cap"), "mm²", tr("Menší z obou pásnic."))
@@ -435,7 +447,7 @@ def girder_sections(form: Form) -> list[Section]:
                tr("Únosnost všech nýtů, které spojují konec výztuhy s pásnicí."))
     rivets.add(tr("Stojina v pásnici"), form.number(tr("únosnost nýtů"), "seam", 0.0), "N/mm",
                tr("Únosnost řady nýtů mezi stojinou a pásnicí na milimetr délky."))
-    return [web, posts, upright, caps, rivets, last]
+    return [web, posts, holes, upright, caps, rivets, last]
 
 
 def end_section(form: Form) -> Section:

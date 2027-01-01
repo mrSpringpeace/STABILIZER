@@ -39,7 +39,7 @@ NIU = beam("7075-T6", q=2.483, h=1.0, b1=1.0, tw=0.125, t=0.085, b=8.0, depth=12
 
 def state(part: Girder) -> tuple[Tensioned, dict]:
     sheet = girder._start(part, part.cases[0].loads[0])
-    q = min(girder.onset(sheet, part))
+    q = min(girder.onset(sheet, part)[:2])
     return Tensioned(part, part.cases[0].loads[0], q), sheet.values
 
 

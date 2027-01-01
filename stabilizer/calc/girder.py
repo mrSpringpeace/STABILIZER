@@ -11,9 +11,10 @@ import numpy as np
 
 from ..i18n import N_, Note
 from ..model.project import RIVETS, Girder, Project
-from . import beamcolumn, general
+from . import beamcolumn, general, lightened
 from . import plasticity as pl
 from . import tension as dt
+from .cutout import Hole
 from .plate import buckling, onset_check
 from .result import BEYOND, OPEN, ULTIMATE, Check, judged, unjudged
 from .sheet import Sheet
@@ -125,11 +126,16 @@ class Tensioned:
 
     def end(self, x: float) -> float:
         """Síla na konci výztuhy [N]."""
-        return self.upright(x) * self.effective
+        p, force = self.part, self.upright(x) * self.effective
+        if p.hole != "flanged":
+            return force
+        return max(force, 0.0024 * self.area * x * self.q * p.between / p.t ** 2 * p.clear / (p.clear - p.d))
 
     def edge(self, x: float) -> float:
         """Smykový tok v nýtech stojiny v pásnicích."""
-        return x * self.q * self.part.depth / (self.part.gauge or self.part.depth) * (1 + 0.414 * self.k(x))
+        p = self.part
+        flow = x * self.q * p.depth / (p.gauge or p.depth) * (1 + 0.414 * self.k(x))
+        return max(flow, 1.25 * x * self.q * p.clear / (p.clear - p.d)) if p.hole == "flanged" else flow
 
 
 def tangent_stress(elastic: float, e: float, fcy: float, n: float) -> float:
@@ -180,9 +186,16 @@ def _tension(sheet: Sheet, now: Tensioned, project: Project) -> None:
                N_("NACA TN 2661, rov. 30a"))
 
 
-def onset(sheet: Sheet, part: Girder) -> tuple[float, float]:
-    """Smykový tok při vyboulení plechu mezi výztuhami a stojiny i s výztuhami."""
-    m = part.skin
+def _unstiffened(sheet: Sheet) -> None:
+    """Výztuhy napětí při boulení nemůžou snížit pod hodnotu dlouhé stojiny bez nich."""
+    sheet.calc("F_2", "R_d*5.34*pi**2*E/(12*(1 - nu**2))*(t_e/h_c)**2", "MPa", N_("totéž bez výztuh, dlouhá stojina"),
+               N_("NACA TN 2661, kap. 4.2"))
+    sheet.calc("F_s_el", "max(F_1, F_2)", "MPa", N_("rozhoduje vyšší hodnota"))
+
+
+def onset(sheet: Sheet, part: Girder) -> tuple[float, float, Hole | None]:
+    """Smykový tok při vyboulení plechu mezi výztuhami a stojiny i s výztuhami, tvar vyboulení pole s otvorem."""
+    m, found = part.skin, None
     pl.material_steps(sheet, m)
     sheet.given("lam", pl.cladding(m.clad, part.t), "", N_("redukce tloušťky plátováním, 1 = bez plátování"),
                 N_("Niu, obr. 11.2.6, str. 458"))
@@ -202,30 +215,35 @@ def onset(sheet: Sheet, part: Girder) -> tuple[float, float]:
                N_("Gerard, Becker, NACA TN 3781"))
     sheet.calc("F_1", f"k_s*pi**2*E/(12*(1 - nu**2))*(t_e/{short})**2*({ra} + ({rb} - {ra})/2*({short}/{long})**3)", "MPa",
                N_("pružné kritické napětí pole mezi výztuhami"), N_("NACA TN 2661, rov. 32"))
-    sheet.calc("F_2", "R_d*5.34*pi**2*E/(12*(1 - nu**2))*(t_e/h_c)**2", "MPa", N_("totéž bez výztuh, dlouhá stojina"),
-               N_("NACA TN 2661, kap. 4.2"))
-    sheet.calc("F_s_el", "max(F_1, F_2)", "MPa", N_("rozhoduje vyšší hodnota"))
+    if part.hole:
+        found = lightened.onset(sheet, part)
+        sheet.calc("m_n", "b/(b - D)", "", N_("zvýšení napětí mezi otvory"))
+        sheet.calc("F_s_el", "m_n*r_d*F_1", "MPa", N_("pružné kritické napětí v oslabeném průřezu"))
+    else:
+        _unstiffened(sheet)
     sheet.head(N_("Plasticita"))
     pl.shear(sheet, "F_s", "F_s_el")
-    sheet.calc("q_1", "F_s*t_e", "N/mm", N_("smykový tok při vyboulení plechu mezi výztuhami"))
+    sheet.calc("q_1", "F_s*t_e/m_n" if part.hole else "F_s*t_e", "N/mm", N_("smykový tok při vyboulení plechu mezi výztuhami"))
     sheet.head(N_("Vyboulení stojiny i s výztuhami"))
-    s, web = part.section, part.b * part.t
+    s, web = part.section, (part.b - part.d * bool(part.hole)) * part.t
     if part.double:
         inertia = 2 * (s.iy + s.area * part.arm ** 2)
     else:
         inertia = s.iy + s.area * web / (s.area + web) * part.arm ** 2
     sheet.given("E_U", part.material.e, "MPa", N_("modul pružnosti výztuhy"), part.material.source)
     sheet.given("h_U", part.length, "mm", N_("délka výztuhy mezi nýty v pásnicích"))
-    sheet.numeric("I", inertia, "mm⁴", N_("moment setrvačnosti výztuhy s plechem šířky b"))
+    sheet.numeric("I", inertia, "mm⁴", N_("moment setrvačnosti výztuhy s plechem mezi otvory") if part.hole
+                  else N_("moment setrvačnosti výztuhy s plechem šířky b"))
     d1 = sheet.calc("D_1", "E_U*I/b/1000", "N·m", N_("ohybová tuhost podél výztuh na jednotku šířky"))
-    d2 = sheet.calc("D_2", "E*t_e**3/(12*(1 - nu**2))/1000", "N·m", N_("ohybová tuhost napříč, jen plech"))
+    d2 = sheet.calc("D_2", "E*t_e**3/(12*(1 - nu**2))/1000" + "*(b - D)/b" * bool(part.hole), "N·m",
+                    N_("ohybová tuhost napříč, jen plech"))
     sheet.numeric("k_g", general.buckling(d1, d2, d2, 1.0, 0.0, 1.0) / (d1 ** 3 * d2) ** 0.25, "",
                   N_("součinitel dlouhé ortotropní desky kloubově podepřené na pásnicích"), N_("vlastní číslo, shoda s Timošenkem a Gerem"))
     q_g = sheet.calc("q_g", "1000*k_g*(D_1**3*D_2)**(1/4)/h_U**2", "N/mm", N_("smykový tok při vyboulení i s výztuhami"))
     sheet.note(N_("Když je vyšší než u plechu, výztuhy zůstanou po vyboulení plechu rovné a vznikne diagonální tah."))
     sheet.head(N_("Počátek boulení"))
     sheet.calc("q_cr", "min(q_1, q_g)", "N/mm", N_("smykový tok na počátku boulení"))
-    return sheet.values["q_1"], q_g
+    return sheet.values["q_1"], q_g, found
 
 
 def outside(part: Girder) -> Note | None:
@@ -377,6 +395,12 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
     sheet.head(N_("Nýty stojiny v pásnicích"))
     sheet.given("h_R", part.gauge or part.depth, "mm", N_("výška mezi řadami nýtů v pásnicích"))
     edge = sheet.calc("q_R", "j_u*q*h_e/h_R*(1 + 0.414*k)", "N/mm", N_("početní smykový tok v nýtech"), N_("NACA TN 2661, rov. 34"))
+    flanged = part.hole == "flanged"
+    if flanged:
+        sheet.given("h_c", part.clear, "mm", N_("výška pole mezi pásnicemi"))
+        sheet.given("D", part.d, "mm", N_("průměr otvoru"))
+        edge = sheet.calc("q_R", "max(q_R, 1.25*j_u*q*h_c/(h_c - D))", "N/mm", N_("totéž nad lemovaným otvorem, platí vyšší hodnota"),
+                          N_("Niu, rov. 13.3.6, str. 542"))
     if part.seam:
         sheet.given("q_a", part.seam, "N/mm", N_("únosnost nýtů stojiny v pásnici"), N_("zadal uživatel"))
     if not buckled:
@@ -388,6 +412,10 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
         return judged("rivets", JOINTS, ULTIMATE, rf, project.required, sheet)
     sheet.head(N_("Nýty na konci výztuhy"))
     end = sheet.calc("P_U", "s_U*A_Ue", "N", N_("síla výztuhy do pásnice"), N_("NACA TN 2661, rov. 39"))
+    if flanged:
+        sheet.given("d_c", part.between, "mm", N_("šířka pole, u oboustranných výztuh světlá, u jednostranných mezi řadami nýtů"))
+        end = sheet.calc("P_U", "max(P_U, 0.0024*A_U*j_u*q*d_c/t**2*h_c/(h_c - D))", "N",
+                         N_("totéž u lemovaných otvorů, platí vyšší hodnota"), N_("Niu, rov. 13.3.7, str. 542"))
     if part.joint:
         sheet.given("P_e", part.joint, "N", N_("únosnost nýtů na konci výztuhy"), N_("zadal uživatel"))
     sheet.head(N_("Nýty výztuhy v tahu"))
@@ -586,28 +614,34 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
     if not q:
         return [chord(Tensioned(part, 0.0, 1.0), moment, project, False)]
     sheet = _start(part, q)
-    between, whole = onset(sheet, part)
+    between, whole, found = onset(sheet, part)
     x = sheet.calc("x_cr", "q_cr/q", "", N_("násobek zadaného zatížení při vyboulení"))
-    shape = buckling(max(part.between / part.clear, 0.1), "SSSS", nu=part.skin.nu, ks=1.0, shape=True).shape
+    shape = found or buckling(max(part.between / part.clear, 0.1), "SSSS", nu=part.skin.nu, ks=1.0, shape=True).shape
     first = onset_check(project, part, sheet, x, shape, None, ONSET)
     buckled = x < project.to_ultimate * project.required
     now = Tensioned(part, q * project.to_ultimate, min(between, whole))
+    extra = {"flanged": (lightened.strength,), "ring": (lightened.ring,)}.get(part.hole, ())
+    around = [run(part, q, project) for run in extra]
     if buckled and whole < between:
         out = _start(part, q)
         out.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
         out.given("q_g", whole, "N/mm", N_("smykový tok při vyboulení i s výztuhami"), LISTED)
         out.note(N_("Výztuhy jsou poddajné, vyboulí se společně se stojinou a diagonální tah nevznikne."))
         rf = out.calc("RF", "q_g/(j_u*q)", "", N_("rezerva do vyboulení stojiny i s výztuhami"))
-        return [first, judged("general", WHOLE, ULTIMATE, rf, project.required, out)]
-    trouble = outside(part)
+        return [first, judged("general", WHOLE, ULTIMATE, rf, project.required, out), *around]
+    flanged = part.hole == "flanged"
+    trouble = outside(part) or (lightened.outside(part) if flanged else None)
     if buckled and trouble:
         return [first, unjudged("post", POST, ULTIMATE, trouble, BEYOND)]
     if trouble or whole < between:
-        return [first, unbuckled(part, q, project, x), rivets(now, project, False),
+        return [first, unbuckled(part, q, project, x), *around, rivets(now, project, False),
                 chord(now, moment, project, False, x / project.to_ultimate)]
-    out = [first, web(now, project)]
-    if buckled:
+    if flanged:
+        out = [first, lightened.collapse(part, q, project), *around, lightened.upright(part, q, project)]
+    else:
+        out = [first, web(now, project), *around]
+    if buckled or flanged:
         out += [forced(now, project), column(now, project)]
-    out += [rivets(now, project, buckled), chord(now, moment, project, buckled)]
+    out += [rivets(now, project, buckled or flanged), chord(now, moment, project, buckled)]
     last = end(now, project) if buckled else None
     return [*out, last] if last else out

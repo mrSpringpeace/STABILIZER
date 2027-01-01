@@ -19,7 +19,7 @@ from .. import __version__
 from ..calc.result import CaseResult, Check, PartResult, worst_cases
 from ..i18n import say, tr
 from ..labels import EDGES, FORMS, HOLES, ONSETS, RIVETS, SECTIONS, TRACKS, rf_text, state_text
-from ..model.project import ENDS, Part, Project
+from ..model.project import ENDS, OPENINGS, Part, Project
 from . import theme
 from .canvas import font
 from .drawing import paint_drawing
@@ -135,12 +135,15 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
         rows += [(tr("Stojina t, výška he, výška pole hc, mezi nýty hR [mm]"),
                   f"{part.t:g}, {part.depth:g}, {part.clear:g}, {part.gauge or part.depth:g}"),
                  (tr("Výztuhy: rozmístění, rozteč b [mm]"), f"{both[part.double]}, {part.b:g}"),
+                 (tr("Otvor uprostřed pole [mm]"), say(OPENINGS[part.hole]) + (f", ⌀{part.d:g}" if part.hole else "")),
                  (tr("Pásnice: AF [mm²], IT + IC [mm⁴], tF [mm]"), f"{part.cap:g}, {part.stiff:g}, {part.tf:g} ({both[part.twin]})"),
                  (tr("Konec stojiny"), say(ENDS[part.end])),
                  (tr("Nýty výztuhy: hlava, rozteč [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g}")]
         rows += [(name, f"{v:g}") for name, v in ((tr("Únosnost nýtu ve střihu [N]"), part.cut * part.double),
                                                   (tr("Únosnost nýtů na konci výztuhy [N]"), part.joint),
                                                   (tr("Únosnost nýtů stojiny v pásnici [N/mm]"), part.seam)) if v]
+        if part.hole == "ring":
+            rows.append((tr("Prstenec: šířka, tloušťka [mm], únosnost nýtů [N]"), f"{part.ring:g}, {part.ring_t:g}, {part.hold:g}"))
         if part.crush:
             rows.append((tr("Pásnice: crippling [MPa], průřezový modul [mm³]"), f"{part.crush:g}, {part.modulus:g}"))
         if part.end == "bay":

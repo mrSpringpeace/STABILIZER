@@ -362,6 +362,7 @@ class Panel(Stiffened):
 # konec stojiny; prázdný klíč znamená, že uživatel ještě nerozhodl
 ENDS = {"": N_("nerozhodnuto"), "inner": N_("tento díl na konci není"), "post": N_("jedna krajní výztuha"),
         "bay": N_("krajní pole, které se nevyboulí")}
+OPENINGS = {"": N_("bez otvorů"), "flanged": N_("kruhový s lemem 45°"), "ring": N_("kruhový s prstencem")}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -390,12 +391,20 @@ class Girder(Stiffened):
     post_in: float = 0.0                       # moment setrvačnosti v rovině stojiny [mm⁴]
     post_w: float = 0.0                        # průřezový modul v rovině stojiny [mm³]
     post_crush: float = 0.0                    # napětí při cripplingu [MPa]
+    hole: str = ""                             # otvor uprostřed každého pole, klíč z OPENINGS
+    d: float = 0.0                             # průměr otvoru
+    ring: float = 0.0                          # šířka prstence kolem otvoru
+    ring_t: float = 0.0                        # jeho tloušťka
+    hold: float = 0.0                          # únosnost nýtů prstence na jedné straně otvoru [N], 0 = neznámá
 
     KIND = "girder"
     TITLE = N_("Stojina s výztuhami")
     LOADS = (Load("s", "q", N_("Smykový tok ve stojině")),
              Load("m", "M", N_("Ohybový moment nosníku v posuzovaném místě"), "N·m"))
     ALLOWED = ("L", "Z", "U", "T", "I", "own")
+
+    def is_sound(self) -> bool:
+        return super().is_sound() and self.hole in OPENINGS
 
     @property
     def pair(self) -> int:
@@ -427,7 +436,21 @@ class Girder(Stiffened):
             if value > m.fcy + EPS:
                 found.append(N_("Napětí při cripplingu {v:g} MPa je vyšší než mez kluzu materiálu {m}, {f:g} MPa.", v=value,
                                 m=m.name, f=m.fcy))
-        return found
+        return found + (self.unfit() if self.hole else [])
+
+    def unfit(self) -> list[Note]:
+        """Otvor a prstenec, které se do pole nevejdou."""
+        room = min(self.between, self.clear)
+        if not 0.05 * max(self.between, self.clear) <= self.d <= 0.85 * room + EPS:
+            return [N_("Průměr otvoru musí být mezi 5 % většího a 85 % menšího rozměru pole, tedy {a:.0f} až {b:.0f} mm.",
+                       a=0.05 * max(self.between, self.clear), b=0.85 * room)]
+        if self.hole != "ring":
+            return []
+        if min(self.ring, self.ring_t) <= 0 or self.hold < 0:
+            return [N_("Zadejte šířku a tloušťku prstence. Únosnost jeho nýtů nesmí být záporná.")]
+        if self.d + 2 * self.ring > room + EPS:
+            return [N_("Prstenec se mezi výztuhy nebo pásnice nevejde, má vnější průměr {d:g} mm.", d=self.d + 2 * self.ring)]
+        return []
 
 
 @dataclass(frozen=True, kw_only=True)

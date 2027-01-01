@@ -1534,4 +1534,96 @@ EN: dict[str, str] = {
     "využití diagonálním tahem: vzpěr mezi přepážkami s ohybem": "utilization by diagonal tension: column between frames with bending",
     "využití diagonálním tahem: zborcení paty s ohybem": "utilization by diagonal tension: forced crippling with bending",
     "zatížení při porušení": "load at failure",
+    "Graf je z knihy, zkoušky, ze kterých vznikl, kniha neuvádí.":
+        "The chart comes from the book, which does not name the tests behind it.",
+    "Graf pro prstence kolem otvoru je jen pro plechy 2024-T3 a 7075-T6.":
+        "The chart for rings around holes covers only 2024-T3 and 7075-T6 sheet.",
+    "Jeden uprostřed každého pole. Otvor bez lemu a bez prstence metoda nepokrývá.":
+        "One in the middle of every bay. A hole with neither flange nor ring is not covered by the method.",
+    "Lem otvoru výpočet nezapočítává, proto je na bezpečné straně.": "The hole flange is not counted, which is on the safe side.",
+    "Niu, obr. 13.3.6, str. 542": "Niu, Fig. 13.3.6, p. 542",
+    "Niu, obr. 13.4.2, str. 546": "Niu, Fig. 13.4.2, p. 546",
+    "Niu, rov. 13.3.2, str. 541": "Niu, Eq. 13.3.2, p. 541",
+    "Niu, rov. 13.3.3, str. 541": "Niu, Eq. 13.3.3, p. 541",
+    "Niu, rov. 13.3.5, str. 542": "Niu, Eq. 13.3.5, p. 542",
+    "Niu, rov. 13.3.6, str. 542": "Niu, Eq. 13.3.6, p. 542",
+    "Niu, rov. 13.3.7, str. 542": "Niu, Eq. 13.3.7, p. 542",
+    "Niu, rov. 13.4.1, str. 547": "Niu, Eq. 13.4.1, p. 547",
+    "Nýty prstence": "Ring rivets",
+    "Od okraje otvoru k vnějšímu okraji prstence.": "From the hole edge to the outer edge of the ring.",
+    "Otvor": "Hole",
+    "Otvor uprostřed pole [mm]": "Hole in the middle of the bay [mm]",
+    "Otvory mezi výztuhami": "Holes between stiffeners",
+    "Postup pro lemované otvory mezi výztuhami platí jen pro výztuhy L, Z nebo U z jedné strany stojiny.":
+        "The procedure for flanged holes between stiffeners is valid only for L, Z or U stiffeners on one side of the web.",
+    "Počítají se nýty na jedné straně otvoru mezi dvěma rovnoběžnými tečnami otvoru. Rozhoduje střih nebo otlačení.":
+        "Count the rivets on one side of the hole between two parallel tangents to the hole. Shear or bearing governs.",
+    "Prstenec": "Ring",
+    "Prstenec je moc úzký, šířka W musí být aspoň 0,35 průměru otvoru.":
+        "The ring is too narrow, its width W must be at least 0.35 of the hole diameter.",
+    "Prstenec je přinýtovaný z jedné strany a je ze stejného materiálu jako stojina.":
+        "The ring is riveted on one side and is made of the web material.",
+    "Prstenec kolem otvoru": "Ring around the hole",
+    "Prstenec se mezi výztuhy nebo pásnice nevejde, má vnější průměr {d:g} mm.":
+        "The ring does not fit between the stiffeners or flanges, its outer diameter is {d:g} mm.",
+    ("Prstenec se počítá, jako by po stojině klouzal. Dvě zkoušky NASA CR-132548 s prstencem z jedné strany vyšly 1,3krát a 2krát "
+     "výš."):
+        ("The ring is calculated as if it slid on the web. Two tests of NASA CR-132548 with a ring on one side gave 1.3 and 2 times "
+         "more."),
+    "Prstenec: šířka, tloušťka [mm], únosnost nýtů [N]": "Ring: width, thickness [mm], rivet strength [N]",
+    "Průměr D": "Diameter D",
+    "Průměr otvoru musí být mezi 5 % většího a 85 % menšího rozměru pole, tedy {a:.0f} až {b:.0f} mm.":
+        "The hole diameter must be between 5 % of the larger and 85 % of the smaller bay dimension, that is {a:.0f} to {b:.0f} mm.",
+    "Smyk v oslabeném průřezu": "Shear in the net section",
+    "Str. 543: otvory s lemem mezi výztuhami": "Page 543: flanged holes between stiffeners",
+    "Stěna výztuhy je moc štíhlá: {n} = {v:.1f}, postup dovoluje nejvýš {m:.1f}.":
+        "A stiffener wall is too slender: {n} = {v:.1f}, the procedure allows at most {m:.1f}.",
+    "Světlý průměr otvoru.": "Clear diameter of the hole.",
+    "Tloušťka prstence tr": "Ring thickness tr",
+    "Tuhost výztuhy u otvorů": "Stiffener stiffness at holes",
+    "Vliv otvoru na boulení": "Effect of the hole on buckling",
+    "Výztuha musí být aspoň tak silná jako stojina.": "The stiffener must be at least as thick as the web.",
+    "Výztuha má málo plochy, aby pole s otvorem udržela. Potřebuje aspoň {a:.0f} mm².":
+        "The stiffener has too little area to support a bay with a hole. It needs at least {a:.0f} mm².",
+    "Zadejte únosnost nýtů prstence. Na jedné straně otvoru musí při početním zatížení unést {p:.0f} N.":
+        "Enter the strength of the ring rivets. On one side of the hole they must carry {p:.0f} N at ultimate load.",
+    "Zadejte šířku a tloušťku prstence. Únosnost jeho nýtů nesmí být záporná.":
+        "Enter the width and thickness of the ring. The strength of its rivets must not be negative.",
+    "bez otvorů": "no holes",
+    "konstanta vzorce, 10⁸ psi": "constant of the formula, 10⁸ psi",
+    "kruhový s prstencem": "round with a ring",
+    "moment setrvačnosti výztuhy k vlastnímu těžišti, ohyb ze stojiny":
+        "moment of inertia of the stiffener about its own centroid, bending out of the web",
+    "moment setrvačnosti výztuhy s plechem mezi otvory": "moment of inertia of the stiffener with the sheet between holes",
+    "nejmenší moment setrvačnosti": "least moment of inertia",
+    "nejmenší plocha výztuhy": "least stiffener area",
+    "otvor": "hole",
+    "průměr otvoru k výšce pole": "hole diameter to bay depth",
+    "q = 1 008 lb/in": "q = 1 008 lb/in",
+    "rezerva prstence": "reserve of the ring",
+    "rezerva prstence podle grafu": "reserve of the ring from the chart",
+    "rezerva tuhosti výztuhy": "reserve of stiffener stiffness",
+    "rezerva ve smyku": "reserve in shear",
+    "smyk mezi otvorem a pásnicemi": "shear between the hole and the flanges",
+    "smyk mezi otvorem a výztuhami": "shear between the hole and the stiffeners",
+    "smykový tok, který prstenec převede kolem otvoru": "shear flow that the ring carries around the hole",
+    "snížení otvorem": "reduction by the hole",
+    "součinitel boulení pole s otvorem k výšce pole, okraje kloubové":
+        "buckling coefficient of the bay with a hole, based on bay depth, hinged edges",
+    "síla na nýty jedné poloviny prstence": "force on the rivets of one half of the ring",
+    "tloušťka prstence": "ring thickness",
+    "totéž bez otvoru": "the same without the hole",
+    "totéž nad lemovaným otvorem, platí vyšší hodnota": "the same over a flanged hole, the higher value applies",
+    "totéž u lemovaných otvorů, platí vyšší hodnota": "the same with flanged holes, the higher value applies",
+    "Únosnost stojiny s otvory": "Strength of the web with holes",
+    "Únosnost všech nýtů na jedné straně otvoru, mezi dvěma rovnoběžnými tečnami otvoru.":
+        "Strength of all rivets on one side of the hole, between two parallel tangents to the hole.",
+    "únosnost nýtů na jedné straně otvoru": "strength of the rivets on one side of the hole",
+    "únosnost nýtů prstence": "strength of the ring rivets",
+    "únosný smykový tok na součet tlouštěk, odečet z grafu, nad W/D = 0,5 se nezvyšuje":
+        "allowable shear flow per sum of thicknesses, read from the chart, not raised above W/D = 0.5",
+    "Šířka prstence W": "Ring width W",
+    "štíhlost pole": "slenderness of the bay",
+    "šířka prstence": "ring width",
+    "Žebro s prstenci kolem otvorů": "Rib with rings around holes",
 }

@@ -226,7 +226,33 @@ The pull of the sheet raises the shear in the end bay at one of the flanges. Niu
 the shear at which the whole bay buckles; the program uses the full raised shear and is therefore stricter. It also includes
 the compression in the end stiffener, which the book neglects.
 
-Holes are not included. For repeated loads Niu recommends at most five times the buckling load because of fatigue.
+### Holes between stiffeners
+
+Under *Holes between stiffeners* choose a round hole in the middle of every bay. A hole brings buckling forward. The program
+calculates it by finite elements without help from the flange and uses the same reduced buckling load for the stiffeners,
+rivets and flanges.
+
+| Check | What it guards | Basis |
+|---|---|---|
+| Strength of the web with holes | collapse of a web with flanged holes | Niu, Ch. 13.3 |
+| Strength of net sections | shear and bending of the sheet between and above the holes | Niu, Eq. 13.2.3 and 13.2.4, bending added |
+| Stiffener stiffness at holes | least moment of inertia of the stiffener | Niu, Eq. 13.3.3 |
+| Ring around the hole | the ring, the net section and the ring rivets | Niu, Ch. 13.4 |
+
+*Round with 45° flange* is valid for 2024 and 7075-T6 sheet, L, Z or U stiffeners on one side and a hole of 0.3 to 0.7 of the
+bay depth. The book does not name the tests behind its chart. With large holes and close spacing the chart promises more than
+the remaining sheet can carry; the net section check then governs.
+
+*Round with a ring* treats the web as a full one with diagonal tension and the ring by a chart from the book. The ring is on one
+side and of the web material, the hole is at most half the web depth and the ring at least 0.35 of the hole diameter wide.
+Without the strength of the ring rivets the check stays not assessed and the program says how much they must carry.
+
+Holes with neither flange nor ring, other shapes and a hole in a single bay are not assessed between stiffeners. For holes in
+a web that is not meant to buckle use the part *Web with holes*.
+
+### Repeated loads
+
+For repeated loads Niu recommends at most five times the buckling load because of fatigue.
 
 ## Stiffened panel
 

@@ -123,8 +123,15 @@ def _tie(m: Mesh) -> tuple[np.ndarray, np.ndarray]:
     return right[np.argsort(y[right])], left[np.argsort(y[left])]
 
 
-def _plane(m: Mesh, nu: float, row: bool) -> tuple[np.ndarray, float, float]:
-    """Napětí v bodech 2 × 2 při průměrném smyku 1, tuhost ku plné stojině a nejvyšší napětí na okraji otvoru."""
+def _thick(m: Mesh, order: int, ring: tuple[float, float]) -> tuple[np.ndarray, np.ndarray]:
+    """Tloušťka a ohybová tuhost v Gaussových bodech ku samotnému plechu; prstenec kolem kruhového otvoru."""
+    at = np.einsum("gn,enj->egj", _shape(order)[0], m.xy[m.cells])
+    inside = np.hypot(at[..., 0], at[..., 1]) < np.hypot(*m.xy.T).min() + ring[0]
+    return 1 + ring[1] * inside, 1 + ring[1] ** 3 * inside
+
+
+def _plane(m: Mesh, nu: float, row: bool, ring: tuple[float, float]) -> tuple[np.ndarray, float, float]:
+    """Síly v bodech 2 × 2 při průměrném smyku 1, tuhost ku plné stojině a nejvyšší napětí na okraji otvoru."""
     size = 2 * len(m.xy)
     c = np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]]) / (1 - nu * nu)
 
@@ -135,8 +142,9 @@ def _plane(m: Mesh, nu: float, row: bool) -> tuple[np.ndarray, float, float]:
         b[..., 1, 1::2] = b[..., 2, 0::2] = g[:, :, 1]
         return b, w
     b, w = strain(2)
+    thick = _thick(m, 2, ring)[0]
     dofs = _dofs(m.cells, 2)
-    stiff = _assemble(np.einsum("egki,kl,eglj,eg->eij", b, c, b, w, optimize=True), dofs, size)
+    stiff = _assemble(np.einsum("egki,kl,eglj,eg->eij", b, c, b, w * thick, optimize=True), dofs, size)
     x, y = m.xy.T
     given = np.zeros(size)
     given[0::2] = y                            # zkos 1
@@ -157,7 +165,7 @@ def _plane(m: Mesh, nu: float, row: bool) -> tuple[np.ndarray, float, float]:
     base = np.where(fixed, given, 0.0)
     u = base + t @ splu((t.T @ stiff @ t).tocsc()).solve(-(t.T @ (stiff @ base)))
     mean = float(u @ (stiff @ u)) / m.length       # z práce smykového toku na zkosu 1
-    stress = np.einsum("kl,egli,ei->egk", c, b, u[dofs]) / mean
+    stress = np.einsum("kl,egli,ei,eg->egk", c, b, u[dofs], thick) / mean
     # na okraji otvoru je jen tečné napětí, takže stačí jeho protažení (strana prvku s uzly 0, 7 a 3)
     at = m.cells[: m.around][:, [0, 7, 3]]
     peak = 0.0
@@ -171,14 +179,15 @@ def _plane(m: Mesh, nu: float, row: bool) -> tuple[np.ndarray, float, float]:
 
 @lru_cache(maxsize=256)
 def shear(length: float, width: float, height: float, radius: float, edge: str = "S", row: bool = True, nu: float = 0.33,
-          around: int = AROUND, across: int = ACROSS) -> Hole:
+          around: int = AROUND, across: int = ACROSS, ring: tuple[float, float] = (0.0, 0.0)) -> Hole:
     """Součinitel boulení ve smyku; rozměry dělené výškou stojiny.
 
     ``row``: nekonečná řada otvorů s roztečí ``length``; jinak jeden otvor v poli podepřeném po celém obvodu.
+    ``ring``: šířka prstence kolem kruhového otvoru ku výšce a jeho tloušťka ku plechu. Počítá se, jako by po plechu klouzal.
     """
     phase = 0.0
     if row:                                    # vlastní číslo je ve fázi vodorovné, k jejímu nalezení stačí hrubší síť
-        solve = _task(mesh(length, width, height, radius, 6, 4), edge, row, nu)[0]
+        solve = _task(mesh(length, width, height, radius, 6, 4), edge, row, nu, ring)[0]
         grid = np.linspace(0, math.pi, PHASES)
         found = [solve(p)[0] for p in grid]
         i = int(np.argmin(found))
@@ -187,14 +196,15 @@ def shear(length: float, width: float, height: float, radius: float, edge: str =
             best = minimize_scalar(lambda p: solve(p)[0], bounds=(grid[i - 1], grid[i + 1]), method="bounded", options=dict(xatol=0.05))
             phase = float(best.x)
     m = mesh(length, width, height, radius, around, across)
-    solve, stiffness, peak = _task(m, edge, row, nu)
+    solve, stiffness, peak = _task(m, edge, row, nu, ring)
     k, w = solve(phase)
     return Hole(k, stiffness, peak, phase, m, w / w[np.abs(w).argmax()])
 
 
-def _task(m: Mesh, edge: str, row: bool, nu: float) -> tuple[Callable[[float], tuple[float, np.ndarray]], float, float]:
+def _task(m: Mesh, edge: str, row: bool, nu: float,
+          ring: tuple[float, float]) -> tuple[Callable[[float], tuple[float, np.ndarray]], float, float]:
     """Úloha pro danou síť: funkce, která fázi přiřadí k a tvar, smyková tuhost a špička napětí."""
-    stress, stiffness, peak = _plane(m, nu, row)
+    stress, stiffness, peak = _plane(m, nu, row, ring)
     size, t = 3 * len(m.xy), THIN
     dofs = _dofs(m.cells, 3)                   # w, natočení βx, βy; průhyb kolmo na okraj dw/dx = −β
     d = np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
@@ -202,12 +212,12 @@ def _task(m: Mesh, edge: str, row: bool, nu: float) -> tuple[Callable[[float], t
     b = np.zeros((*g.shape[:2], 3, 24))
     b[..., 0, 1::3] = b[..., 2, 2::3] = g[:, :, 0]
     b[..., 1, 2::3] = b[..., 2, 1::3] = g[:, :, 1]
-    blocks = np.einsum("egki,kl,eglj,eg->eij", b, d, b, wt, optimize=True)
+    blocks = np.einsum("egki,kl,eglj,eg->eij", b, d, b, wt * _thick(m, 3, ring)[1], optimize=True)
     n, g, wt = _points(m, 2)
     b = np.zeros((*g.shape[:2], 2, 24))
     b[..., 0::3] = g
     b[..., 0, 1::3] = b[..., 1, 2::3] = n
-    blocks += np.einsum("egki,egkj,eg->eij", b, b, wt * 5 * (1 - nu) / t ** 2, optimize=True)
+    blocks += np.einsum("egki,egkj,eg->eij", b, b, wt * _thick(m, 2, ring)[0] * 5 * (1 - nu) / t ** 2, optimize=True)
     stiff = _assemble(blocks, dofs, size)
     s = np.stack([stress[..., [0, 2]], stress[..., [2, 1]]], -2)
     load = np.zeros((len(m.cells), 24, 24))
