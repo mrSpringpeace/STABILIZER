@@ -1039,7 +1039,6 @@ EN: dict[str, str] = {
         "The stringer foot is thinner than 0.6 of the skin thickness; the diagonal tension tests do not cover such stringers.",
     "Pevnost stojiny": "Web strength",
     "Plocha AF": "Area AF",
-    "Plocha pásnice žebra": "Rib flange area",
     "Plocha pásnice žebra [mm²]": "Rib flange area [mm²]",
     "Plocha žebra nesmí být záporná.": "The rib area must not be negative.",
     "Potah s diagonálním tahem": "Skin in diagonal tension",
@@ -1051,8 +1050,6 @@ EN: dict[str, str] = {
         "The tension requirement does not depend on the load. Once met, it does not limit RF; if not met, RF is at most the "
         "ratio of strength to requirement.",
     "Pružné boulení mezi výztuhami": "Elastic buckling between stiffeners",
-    "Průřez pásnice žebra na potahu. Potřebuje ji výpočet diagonálního tahu, když se potah smykem vyboulí.":
-        "Section area of the rib flange on the skin. The diagonal tension calculation needs it once the skin buckles in shear.",
     "Průřez výztuhy": "Stiffener section",
     "Pásnice": "Flanges",
     "Pásnice drží stojinu": "Flanges hold the web",
@@ -1445,4 +1442,96 @@ EN: dict[str, str] = {
     "zadáno: jde přepsat": "input: can be overwritten",
     "vzorec: přepočítá se": "formula: recalculated",
     "z programu: nepřepočítá se": "from program: not recalculated",
+    "Bok trupu": "Fuselage side",
+    "Eulerovo napětí při vybočení kolmo k potahu, uložení c = {c:g}": "Euler stress for bending normal to the skin, end fixity c = {c:g}",
+    "Mez je ze zkoušek válců z 2024-T3 v krutu. Ztrátu stability celého trupu při ohybu a tlaku program neposuzuje.":
+        ("The limit comes from torsion tests of 2024-T3 cylinders. General instability of the whole fuselage in bending and "
+         "compression is not assessed."),
+    "NACA TN 2661, kap. 10.5; Niu, rov. 12.5.18": "NACA TN 2661, Sec. 10.5; Niu, Eq. 12.5.18",
+    "NACA TN 2661, kap. 11": "NACA TN 2661, Sec. 11",
+    "NACA TN 2661, obr. 34": "NACA TN 2661, Fig. 34",
+    "NACA TN 2661, rov. 30 a 44": "NACA TN 2661, Eqs. 30 and 44",
+    "NACA TN 2661, rov. 47; Niu, rov. 12.5.24": "NACA TN 2661, Eq. 47; Niu, Eq. 12.5.24",
+    "NACA TN 2661, rov. 50": "NACA TN 2661, Eq. 50",
+    "NACA: válec v krutu a tlaku": "NACA: cylinder in torsion and compression",
+    "Niu, rov. 12.5.19": "Niu, Eq. 12.5.19",
+    "Niu, rov. 12.5.20": "Niu, Eq. 12.5.20",
+    "Plocha přepážky [mm²]": "Frame area [mm²]",
+    "Plocha žebra": "Rib area",
+    "Plovoucí přepážka potah nepodpírá a výztuhy ji ohýbají.": "A floating frame does not support the skin and is bent by the stringers.",
+    "Plovoucí přepážky potah nepodpírají, pole mezi výztuhami se proto bere jako velmi dlouhé.":
+        "Floating frames do not support the skin, so the bay between stringers is taken as very long.",
+    "Poloměr potahu musí být větší než výška výztuhy a než polovina rozteče výztuh.":
+        "The skin radius must be larger than the stringer height and than half the stringer spacing.",
+    "Poloměr setrvačnosti přepážky s potahem [mm]": "Radius of gyration of the frame with skin [mm]",
+    "Poloměr setrvačnosti přepážky s potahem šířky L. Rozhoduje, jestli ve smyku neztratí stabilitu celý trup.":
+        "Radius of gyration of the frame with skin of width L. It decides whether the whole fuselage stays stable in shear.",
+    "Poloměry nesmí být záporné.": "Radii must not be negative.",
+    "Potah se vyboulí smykem dřív než při početním zatížení. Pro diagonální tah zadejte plochu průřezu přepážky.":
+        "The skin buckles in shear below the ultimate load. Enter the section area of the frame for diagonal tension.",
+    "Potah trupu: zkouška válce NACA, příklad z Niua, bok trupu": "Fuselage skin: NACA cylinder test, example from Niu, fuselage side",
+    "Průřez přepážky program neposuzuje, tyto hodnoty přidejte do jejího výpočtu. Pozor na výřezy pro výztuhy.":
+        "The frame section is not assessed, add these values to its own analysis. Mind the notches for the stringers.",
+    "Přepážky": "Frames",
+    ("Rozteč výztuh je větší než 0,53 poloměru potahu, tedy méně než dvanáct výztuh po obvodu. Takový panel zkoušky s diagonálním "
+     "tahem nepokrývají."):
+        ("The stringer spacing exceeds 0.53 of the skin radius, that is fewer than twelve stringers around the circumference. The "
+         "diagonal tension tests do not cover such a panel."),
+    "Setrvačnost přepážky": "Frame gyration",
+    "Smykové napětí {f:.0f} MPa je nad rozsahem zkoušek stability vyztužených válců.":
+        "The shear stress of {f:.0f} MPa is above the range of the stiffened cylinder stability tests.",
+    "Stabilita vyztuženého válce": "General instability of the cylinder",
+    "Str. 515: potah trupu R = 76 in": "Page 515: fuselage skin R = 76 in",
+    "Tah podél výztuh tlaku od diagonálního tahu ulevuje, program to nezapočítává.":
+        "Tension along the stringers relieves the compression from diagonal tension; the program does not count on it.",
+    ("Tlak vzduchu na zakřivený potah program neposuzuje, nese ho hlavně obvodový tah v potahu. Zadejte p = 0 a tlak posuďte "
+     "zvlášť."):
+        ("Air pressure on a curved skin is not assessed, it is carried mainly by hoop tension in the skin. Enter p = 0 and assess the "
+         "pressure separately."),
+    ("U rovného potahu průřez pásnice žebra, u zakřiveného celé přepážky. Potřebuje ji výpočet diagonálního tahu, když se potah "
+     "smykem vyboulí."):
+        ("For a flat skin the section of the rib flange, for a curved one the whole frame. Needed for diagonal tension when the skin "
+         "buckles in shear."),
+    "Zadejte poloměr setrvačnosti přepážky s potahem. Aby válec jako celek neztratil stabilitu, musí být aspoň {r:.1f} mm.":
+        ("Enter the radius of gyration of the frame with skin. For the cylinder as a whole to stay stable it must be at least {r:.1f} "
+         "mm."),
+    "Zakřivení potahu trupu, výztuhy jsou uvnitř a běží podél osy válce. Prázdné pole je rovný potah.":
+        "Curvature of the fuselage skin; the stringers are inside and run along the cylinder axis. An empty field means a flat skin.",
+    "celkový tlak ve výztuze, od Nx a od diagonálního tahu": "total compression in the stringer, from Nx and from diagonal tension",
+    "délka mezi přepážkami": "length between frames",
+    "fs = 11 ksi, fc = 22 ksi": "fs = 11 ksi, fc = 22 ksi",
+    "moment setrvačnosti výztuhy s nosným potahem z listu Vzpěr panelu":
+        "moment of inertia of the stringer with effective skin from the sheet Panel column strength",
+    "moment ve výztuze u přepážky i mezi přepážkami, potah ji táhne dovnitř":
+        "moment in the stringer at the frame and between frames, the skin pulls it inward",
+    "napětí při cripplingu výztuhy": "crippling stress of the stringer",
+    "ohyb: tlak na volném konci výztuhy u přepážky, zvětšený osovou silou":
+        "bending: compression at the free end of the stringer at the frame, magnified by the axial load",
+    "ohyb: tlak v potahu mezi přepážkami, zvětšený osovou silou":
+        "bending: compression in the skin between frames, magnified by the axial load",
+    "ohybový moment v přepážce u výztuhy, mezi výztuhami poloviční":
+        "bending moment in the frame at the stringer, half of it between stringers",
+    "osová síla je nad Eulerovou, ohyb roste bez omezení": "the axial load is above the Euler load, bending grows without limit",
+    "parametr zkoušek, bezrozměrný": "test parameter, dimensionless",
+    "plocha přepážky, modul jako u potahu": "frame area, modulus as for the skin",
+    "plovoucí, jen na výztuhách": "floating, on the stringers only",
+    "poloměr setrvačnosti přepážky": "radius of gyration of the frame",
+    "poloměr setrvačnosti přepážky s potahem šířky L": "radius of gyration of the frame with skin of width L",
+    "poloměr setrvačnosti výztuhy s celým potahem": "radius of gyration of the stringer with full skin",
+    "přepážky": "frames",
+    "přinýtované k potahu": "riveted to the skin",
+    "přínos zakřivení, výztuhy rozprostřené po šířce": "gain from curvature, stringers smeared over the width",
+    "rezerva do ztráty stability celého válce": "reserve to general instability of the cylinder",
+    "smykové napětí při ztrátě stability, nižší z obou přímek v grafu":
+        "shear stress at general instability, the lower of the two lines in the chart",
+    "součinitel zakřiveného panelu, přínos snížený jako u samotného potahu":
+        "coefficient of the curved panel, gain reduced as for the skin alone",
+    "tlak v přepážce od diagonálního tahu": "compression in the frame from diagonal tension",
+    "tlak ve výztuze od Nx, její zkrácení mění úhel": "compression in the stringer from Nx, its shortening changes the angle",
+    "vlastní číslo Donnellovy rovnice": "eigenvalue of Donnell's equation",
+    "vliv zakřivení na vývoj diagonálního tahu": "effect of curvature on the growth of diagonal tension",
+    "využití diagonálním tahem: volný konec výztuhy u přepážky": "utilization by diagonal tension: free end of the stringer at the frame",
+    "využití diagonálním tahem: vzpěr mezi přepážkami s ohybem": "utilization by diagonal tension: column between frames with bending",
+    "využití diagonálním tahem: zborcení paty s ohybem": "utilization by diagonal tension: forced crippling with bending",
+    "zatížení při porušení": "load at failure",
 }

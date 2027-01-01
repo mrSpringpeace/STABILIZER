@@ -35,9 +35,9 @@ def family(m: Material) -> str:
                  if any(m.name.startswith(f"{key}-{t}") for t in tempers)), "")
 
 
-def factor(ratio: float) -> float:
-    """Podíl smyku přenášený diagonálním tahem, ``ratio`` je zatížení k zatížení při vyboulení. Rovný plech."""
-    return math.tanh(0.5 * math.log10(ratio)) if ratio > 1 else 0.0
+def factor(ratio: float, curve: float = 0.0) -> float:
+    """Podíl smyku přenášený diagonálním tahem, ``ratio`` je zatížení k zatížení při vyboulení, ``curve`` přídavek zakřivení (rov. 50)."""
+    return math.tanh((0.5 + curve) * math.log10(ratio)) if ratio > 1 else 0.0
 
 
 @dataclass(frozen=True)
@@ -49,9 +49,14 @@ class Field:
     el: float
     across: float
     along: float
+    bow: float = 0.0                           # zkrácení oblouku na tětivu, (h/R)²/24
 
-    def tangent(self, k: float, across: float = 1.0, along: float = 1.0) -> float:
-        """tg α z rovnosti přetvoření, rov. 30; ``along`` zmenšuje spolupůsobící plech u podélné výztuhy při tlaku."""
+    def tangent(self, k: float, across: float = 1.0, along: float = 1.0, tau: float = 1.0, push: float = 0.0) -> float:
+        """tg α z rovnosti přetvoření, rov. 30 a 44; ``along`` zmenšuje spolupůsobící plech u podélné výztuhy při tlaku.
+
+        U rovného plechu na smykovém napětí ``tau`` nezáleží, zakřivený se s rostoucím napětím narovnává a úhel roste. ``push`` je
+        tlak v podélné výztuze od osové síly, její zkrácení úhel zvětšuje (kap. 11).
+        """
         if k <= 0:
             return 1.0
 
@@ -59,9 +64,9 @@ class Field:
             double = 2 * tan / (1 + tan * tan)                 # sin 2α
             sheet = (2 * k / double + (1 - k) * (1 + self.nu) * double) / self.e
             upright = -k * tan / (self.across + 0.5 * (1 - k) * across) / self.ea
-            flange = -k / tan / (self.along + 0.5 * (1 - k) * along) / self.el
-            return tan * tan - (sheet - flange) / (sheet - upright)
-        return float(brentq(miss, 0.05, 20.0, xtol=1e-10))
+            flange = -(k / tan / (self.along + 0.5 * (1 - k) * along) + push / tau) / self.el
+            return tan * tan - (sheet - flange) / (sheet - upright + self.bow / tau)
+        return float(brentq(miss, 1e-4 if self.bow or push else 0.05, 20.0, xtol=1e-10))
 
 
 def peak(ratio: float, k: float) -> float:
@@ -94,12 +99,23 @@ def reach(used: Callable[[float], float]) -> float:
     return float(brentq(lambda x: min(used(x), 2.0) - 1, 0.0, high, xtol=1e-12, rtol=1e-12))
 
 
-def factor_steps(sheet: Sheet, ratio: str, source: Note | str = N_("NACA TN 2661, rov. 27")) -> float:
+def general(size: float) -> float:
+    """Smykové napětí při ztrátě stability celého vyztuženého válce [MPa], obr. 34; ``size`` je bezrozměrný parametr zkoušek.
+
+    Obrázek má dvě přímky, které se v části rozsahu překrývají. Bere se nižší a nad koncem grafu poslední hodnota.
+    """
+    low, high, end = 3.9e-4, 7.8e-4, 20.0
+    value = min(0.7 + 2.755e4 * size, 9.0) if size < low else min(9.0 + (end - 9.0) * (size - low) / (high - low), end)
+    return value * KSI
+
+
+def factor_steps(sheet: Sheet, ratio: str, source: Note | str = N_("NACA TN 2661, rov. 27"), curve: str = "") -> float:
     """Zapíše poměr zatížení k vyboulení a součinitel diagonálního tahu při početním zatížení."""
     sheet.calc("r", ratio, "", N_("početní zatížení k zatížení při vyboulení"))
     if sheet.values["r"] > 5:
         sheet.note(N_("Při opakovaném zatížení doporučuje Niu poměr nejvýš 5 kvůli únavě."), N_("Niu, str. 487"))
-    return sheet.calc("k", "tanh(0.5*log10(max(r, 1)))", "", N_("součinitel diagonálního tahu, 0 smyk, 1 čistý tah"), source)
+    rise = f"(0.5 + {curve})" if curve else "0.5"
+    return sheet.calc("k", f"tanh({rise}*log10(max(r, 1)))", "", N_("součinitel diagonálního tahu, 0 smyk, 1 čistý tah"), source)
 
 
 def at_limit(sheet: Sheet, x: float, k: float, rows: list[tuple[str, float, str, Note]]) -> None:

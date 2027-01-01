@@ -20,7 +20,7 @@ from ..i18n import tr
 from ..labels import rf_text
 from ..model.project import Girder, Panel, Part, Plate, Profile, Shaped, Web
 from ..model.section import Section
-from .canvas import Canvas, font
+from .canvas import Bowed, Canvas, font
 
 
 def wave_image(shape: Shape, colors: dict) -> QImage:
@@ -357,11 +357,19 @@ def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
     skin = float(low[1]) - (s.walls[part.rows[0].wall][2] + part.t) / 2
     reach = float(max(high[0], -low[0])) + 0.12 * part.b
     height = float(high[1]) - skin
-    k = min((room.width() - 110) / (part.b + 2 * reach), (room.height() - 130) / height)
+    rise = part.radius * (1 - math.cos(min((part.b / 2 + reach) / part.radius, math.pi / 2))) if part.radius else 0.0
+    k = min((room.width() - 110) / (part.b + 2 * reach), (room.height() - 130) / (height + rise))
     if k <= 0:
         return
-    zero = QPointF(room.center().x() + 14 - part.b / 2 * k, room.center().y() + (float(high[1]) + skin) / 2 * k)
-    c = Canvas(p, colors, zero, k, text, area)
+    zero = QPointF(room.center().x() + 14 - part.b / 2 * k, room.center().y() + (float(high[1]) + skin + rise) / 2 * k)
+
+    def canvas(shift: float) -> Canvas:
+        """Plátno posunuté o ``shift`` podél potahu, u zakřiveného natočené kolem středu oblouku."""
+        if not part.radius:
+            return Canvas(p, colors, zero + QPointF(shift * k, 0), k, text, area)
+        middle = part.rows[0].y + part.b / 2 - shift
+        return Bowed(p, colors, zero + QPointF(shift * k, 0), k, text, area, radius=part.radius, base=skin, middle=middle)
+    c = canvas(0.0)
     waved = isinstance(picture, SkinWave)
     c.pen("part" if waved else "line", max(part.t * k, 1.5))
     c.line(-reach, skin, part.b + reach, skin)
@@ -379,7 +387,7 @@ def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
             for y0, y1 in ((rows[0] - half, rows[0] + inner), (rows[-1] - inner, rows[-1] + half)):
                 c.line(max(y0 + n * part.b, -reach), skin, min(y1 + n * part.b, part.b + reach), skin)
     for n in (0, 1):
-        near = Canvas(p, colors, zero + QPointF(n * part.b * k, 0), k, text, area)
+        near = canvas(n * part.b)
         _paint_walls(near, s, picture)
         near.pen("edge", max(min(part.d * k * 0.5, 5.0), 1.6))
         for row in part.rows:
@@ -395,7 +403,8 @@ def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
     c.dimension((rows[0], skin), (rows[0] + part.b, skin), 44, f"b = {part.b:g}")
     c.dimension((-reach, float(low[1])), (-reach, float(high[1])), -26, f"{high[1] - low[1]:.4g}")
     p.setFont(font(text))
-    c.label(c.at(part.b + reach, skin) + QPointF(-6, 40 if air else 14), f"t = {part.t:g}", back=False)
+    thick = f"t = {part.t:g}" + (f", R = {part.radius:g}" if part.radius else "")
+    c.label(c.at(part.b + reach, skin) + QPointF(-6, 40 if air else 14), thick, back=False)
     _paint_member(c, QRectF(room.right(), area.top(), side, area.height()), part, picture, part.cases[session.case].loads)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0
+
+- Stiffened panels with a curved skin and frames: buckling of curved skin, diagonal tension after buckling, bending of the
+  stringers by the skin, riveted or floating frames, and general instability of the stiffened cylinder in shear
+- Stiffened panels with a flat skin: the angle of diagonal tension now includes the compression of the stringers from Nx as
+  the NACA method does, which raises RF under combined compression and shear by a few percent
+
 ## 0.9.0
 
 - Export to Excel: the calculation sheets with live formulas; values that Excel cannot compute are marked, and the sheet says

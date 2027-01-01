@@ -76,3 +76,17 @@ class Canvas:
             self.label(middle + QPointF(math.copysign(wide / 2 + 3, shift), 0) if narrow else middle, text)
         else:
             self.label(middle + QPointF(0, math.copysign(self.text, shift)) if room < wide + 16 else middle, text)
+
+
+class Bowed(Canvas):
+    """Plátno, na kterém je vodorovná přímka ``y = base`` obloukem o poloměru ``radius`` se středem nahoře nad ``middle``."""
+    def __init__(self, *args, radius: float, base: float, middle: float):
+        super().__init__(*args)
+        self.radius, self.base, self.middle = radius, base, middle
+
+    def at(self, x: float, y: float) -> QPointF:
+        turn, near = (x - self.middle) / self.radius, self.radius - (y - self.base)
+        return super().at(self.middle + near * math.sin(turn), self.base + self.radius - near * math.cos(turn))
+
+    def line(self, x0: float, y0: float, x1: float, y1: float) -> None:
+        self.p.drawPolyline([self.at(x0 + (x1 - x0) * g / 24, y0 + (y1 - y0) * g / 24) for g in range(25)])

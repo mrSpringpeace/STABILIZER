@@ -34,7 +34,7 @@ Python · PySide6 · NumPy · SciPy · python-docx.
   crippling and column strength of the stiffeners, rivets, flanges with beam bending, and the end bay or end stiffener.
 - **Stiffened panels** — skin with stringers in compression, shear and air pressure: skin and stringer buckling, column
   strength with effective skin, bending between ribs, inter-rivet buckling, wrinkling, the pull on the rivets, and diagonal
-  tension once the skin buckles in shear.
+  tension once the skin buckles in shear, for flat skins and for curved fuselage skins with frames.
 - **Calculation sheet** — every step with the formula, the substitution, the result and the source. The number is
   evaluated from the very formula that is printed next to it.
 - **Two limit states** — the onset of buckling and the ultimate failure are kept apart. You choose the load up to which
@@ -96,6 +96,10 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | The same beam, flange with bending, RF | Niu, p. 504 | 1.03 | 1.04 |
 | The same beam, end bay 3 in wide, buckling stress / highest shear flow | Niu, p. 525 | 32.5 ksi / 3 910 lb/in | 34.4 ksi / 3 745 lb/in |
 | Panel stringer in diagonal tension, peak to average stress | Niu, p. 518 | 1.22 | 1.22 |
+| Cylinder in torsion, stringer stress at failure | NACA TN 2661, example 1 | 20.6 ksi, measured 20.2 | 20.7 ksi |
+| Skin buckling of 7 stiffened cylinders in torsion | NACA TN 2662, Table 8 | calculated by NACA | within 10 % before the reduction of the curvature gain |
+| Five cylinders with Z stringers, torsion and compression | test, NACA TN 2662 | failing load | predicted 48 to 66 % of the failing load |
+| Three cylinders that failed in the skin, skin strength alone | test, NACA TN 2662 | failing load | predicted 75 to 88 % of the failing load |
 | Extruded zed, crippling | Niu, p. 445 | 66.4 ksi | 66.3 ksi |
 | Johnson-Euler column, L'/ρ = 42 | Niu, p. 450 | 33.0 ksi | 32.8 ksi |
 | Formed sections, crippling, 14 tests | NACA TN 3784 | measured | 7 % lower on average, at most 12 % |

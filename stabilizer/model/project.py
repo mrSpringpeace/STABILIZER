@@ -332,6 +332,9 @@ class Panel(Stiffened):
     cs: float = 3.5
     d: float                                   # průměr nýtu
     rib: float = 0.0                           # plocha pásnice žebra [mm²] pro diagonální tah, 0 = neznámá
+    radius: float = 0.0                        # poloměr potahu, výztuhy běží podél povrchových přímek uvnitř; 0 = rovný
+    floating: bool = False                     # přepážky leží jen na výztuhách, k potahu přinýtované nejsou
+    hoop: float = 0.0                          # poloměr setrvačnosti přepážky s potahem šířky L, 0 = neznámý
 
     KIND = "panel"
     TITLE = N_("Vyztužený panel")
@@ -349,6 +352,10 @@ class Panel(Stiffened):
             found.append(N_("Zadejte průměr nýtů."))
         if self.rib < 0:
             found.append(N_("Plocha žebra nesmí být záporná."))
+        if self.radius < 0 or self.hoop < 0:
+            found.append(N_("Poloměry nesmí být záporné."))
+        elif self.radius and self.radius <= max(float(np.ptp(self.section.points[:, 1])), self.b / 2):
+            found.append(N_("Poloměr potahu musí být větší než výška výztuhy a než polovina rozteče výztuh."))
         return found
 
 

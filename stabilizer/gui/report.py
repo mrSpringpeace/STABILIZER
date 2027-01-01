@@ -123,8 +123,13 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
                  (tr("Uložení konců c"), f"{part.c:g}"),
                  (tr("Uložení pro ohyb tlakem: uprostřed / nad žebrem"), f"{part.cm:g} / {part.cs:g}"),
                  (tr("Nýty: hlava, rozteč × průměr [mm]"), f"{tr(RIVETS[part.rivets])}, {part.pitch:g} × {part.d:g}")]
+        if part.radius:
+            rows += [(tr("Poloměr zakřivení [mm]"), f"{part.radius:g}"),
+                     (tr("Přepážky"), tr("plovoucí, jen na výztuhách") if part.floating else tr("přinýtované k potahu"))]
         if part.rib:
-            rows.append((tr("Plocha pásnice žebra [mm²]"), f"{part.rib:g}"))
+            rows.append((tr("Plocha přepážky [mm²]") if part.radius else tr("Plocha pásnice žebra [mm²]"), f"{part.rib:g}"))
+        if part.radius and part.hoop:
+            rows.append((tr("Poloměr setrvačnosti přepážky s potahem [mm]"), f"{part.hoop:g}"))
     if part.KIND == "girder":
         both = {True: tr("z obou stran"), False: tr("z jedné strany")}
         rows += [(tr("Stojina t, výška he, výška pole hc, mezi nýty hR [mm]"),

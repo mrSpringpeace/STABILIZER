@@ -1,6 +1,6 @@
 {
  "format": "stabilizer",
- "version": 6,
+ "version": 7,
  "parts": [
   {
    "kind": "panel",
@@ -110,7 +110,10 @@
    "cm": 2.0,
    "cs": 3.5,
    "d": 4.7625,
-   "rib": 0.0
+   "rib": 0.0,
+   "radius": 0.0,
+   "floating": false,
+   "hoop": 0.0
   },
   {
    "kind": "panel",
@@ -191,7 +194,10 @@
    "cm": 2.0,
    "cs": 3.5,
    "d": 4.0,
-   "rib": 0.0
+   "rib": 0.0,
+   "radius": 0.0,
+   "floating": false,
+   "hoop": 0.0
   },
   {
    "kind": "panel",
@@ -280,7 +286,10 @@
    "cm": 2.0,
    "cs": 3.5,
    "d": 4.0,
-   "rib": 250.0
+   "rib": 250.0,
+   "radius": 0.0,
+   "floating": false,
+   "hoop": 0.0
   }
  ],
  "title": "Panely",

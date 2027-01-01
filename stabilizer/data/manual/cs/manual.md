@@ -240,6 +240,7 @@ stěny.
 | Smyk panelu | společný tlak a smyk, i vyboulení celého panelu mezi žebry | Niu, kap. 11.5; vlastní číslo |
 | Potah s diagonálním tahem | pevnost potahu po vyboulení smykem | NACA TN 2661, kap. 9; Niu, kap. 12.5 |
 | Nýty při diagonálním tahu | tah v nýtech od vln potahu | NACA TN 2661, rov. 42 |
+| Stabilita vyztuženého válce | ztráta stability celého trupu ve smyku, jen u zakřiveného potahu | NACA TN 2661, obr. 34 |
 
 Po vyboulení nese potah jen u řad nýtů. Nosná šířka závisí na napětí a napětí na nosné šířce, program obojí řeší
 společně a nosný potah ve výkresu zvýrazní.
@@ -263,7 +264,33 @@ volný konec výztuhy, sání naopak.
 Vyboulí-li se potah dřív než při početním zatížení, přenáší smyk diagonální tah stejně jako u stojiny s výztuhami. Výztuha
 pak nese tlak panelu i tlak od diagonálního tahu a jejich využití se sčítají. Program k tomu potřebuje plochu pásnice žebra;
 bez ní zůstane smyk neposouzený. Žebro samo neposuzuje, tlak v jeho pásnici uvádí list *Smyk panelu*. Metoda platí pro
-slitiny 2024-T3 a 7075-T6 a nýty s vyčnívající hlavou. Potah se bere jako rovný.
+slitiny 2024-T3 a 7075-T6 a nýty s vyčnívající hlavou.
+
+### Zakřivený potah trupu
+
+Vyplníte-li *Poloměr zakřivení R*, je potah část válce a výztuhy běží uvnitř podél jeho osy. Místo pásnice žebra se zadává
+plocha celé přepážky. Oproti rovnému potahu se změní toto:
+
+- Potah se vyboulí později. Přínos zakřivení program snižuje stejně jako u zakřivené desky a nad R/t = 1500 ho nezapočítává.
+- Diagonální tah se vyvíjí rychleji a je plošší, výztuhy proto dostanou víc tlaku a přepážky méně.
+- Potah táhne výztuhy dovnitř a ohýbá je. Napětí od tohoto ohybu se přičítá a zvětšuje ho osová síla.
+- Přibude kontrola *Stabilita vyztuženého válce* podle zkoušek v krutu, NACA TN 2661, obr. 34. Potřebuje poloměr setrvačnosti
+  přepážky s potahem šířky L. Dokud ho nezadáte, program napíše, kolik musí být.
+
+Přepážka přinýtovaná k potahu drží i jeho okraj. *Plovoucí* přepážka leží jen na výztuhách: potah se vyboulí dřív a přepážku
+ohýbají síly od výztuh. Průřez přepážky program neposuzuje, tlak a ohybový moment v ní uvádí list *Smyk panelu*.
+
+Smykový tok z krutu trupu počítejte na mnohoúhelníku mezi výztuhami. Jeho plocha je menší než plocha kruhu, při dvanácti
+výztuhách asi o 4,5 %.
+
+Zkoušky pokrývají rozteč výztuh nejvýš 0,53 poloměru, tedy asi dvanáct výztuh po obvodu, a výztuhy blíž k sobě než přepážky.
+Pět válců NACA s výztuhami Z v krutu, v tlaku a v jejich kombinaci se porušilo při 1,5 až 2,1násobku vypočteného zatížení.
+Výpočet je tak opatrný proto, že sčítá nejnižší dovolené hodnoty, ohyb výztuhy i její klopení bez pomoci potahu.
+
+Tlak vzduchu na zakřivený potah program neposuzuje. Nenahrazuje ani posouzení stability celého trupu v ohybu: předpokládá,
+že přepážky jsou dost tuhé, aby zůstaly na místě.
+
+### Co výpočet panelu nezahrnuje
 
 Výpočet nezahrnuje místní ohyb potahu tlakem mezi výztuhami, excentricitu osové síly ani díry pro nýty v taženém průřezu.
 

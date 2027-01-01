@@ -1,4 +1,5 @@
 """Zapíše příklady do složky examples."""
+import math
 from pathlib import Path
 
 from stabilizer.io.stabfile import save
@@ -6,7 +7,7 @@ from stabilizer.model.material import Material, find
 from stabilizer.model.project import Case, Girder, Panel, Plate, Profile, Project, Web
 
 ROOT = Path(__file__).resolve().parents[1]
-KSI, INCH = 6.894757293168, 25.4
+KSI, INCH, LB = 6.894757293168, 25.4, 4.4482216
 FLOW = KSI * INCH
 
 
@@ -98,6 +99,31 @@ def panels() -> Project:
     ), "Panely")
 
 
+def fuselage() -> Project:
+    ring = 2 * math.pi * 15 * INCH
+    torque, push = 303e3 * LB * INCH, 13.5e3 * LB                          # krut na mnohoúhelník mezi výztuhami, NACA TN 2661, kap. 9.2
+    flow = torque / (2 * math.pi * (15 * INCH) ** 2 * (1 - (2 * math.pi / 12) ** 2 / 6))
+    skin = Material("2024-T3 (Niu, str. 516)", "sheet", "", 0.0, 0.0, 10700 * KSI, 0.33, 65 * KSI, 47 * KSI, 40 * KSI, 40 * KSI, 40 * KSI,
+                    15, "Niu, p. 516", "")
+    bar = Material("7075-T6 (Niu, str. 516)", "sheet", "", 0.0, 0.0, 10500 * KSI, 0.33, 80 * KSI, 71 * KSI, 71 * KSI, 48 * KSI, 71 * KSI,
+                   20, "Niu, p. 516", "")
+    return Project((
+        Panel(name="NACA: válec v krutu a tlaku", material=find("2024-T3", 1.0), skin=find("2024-T3", 0.63), shape="Z", h=25.4, b1=19.05,
+              tw=1.0, length=15 * INCH, t=0.63, b=round(ring / 12, 3), c=4.0, pitch=19.0, d=3.2, pull=2000.0, radius=15 * INCH,
+              rib=round(0.257 * INCH ** 2, 1), hoop=18.0, onset="percent", percent=20.0, reason="zkoušela se únosnost",
+              cases=(Case("zatížení při porušení", (round(push / ring, 2), round(flow, 2), 0.0)),)),
+        Panel(name="Str. 515: potah trupu R = 76 in", material=bar, skin=skin, shape="Z", h=round(1.25 * INCH, 3), b1=round(0.9 * INCH, 3),
+              c2=round(0.3 * INCH, 3), tw=round(0.063 * INCH, 4), length=20 * INCH, t=0.05 * INCH, b=6 * INCH, c=4.0, pitch=19.0, d=4.0,
+              pull=4000.0, radius=76 * INCH, rib=round(0.372 * INCH ** 2, 1), hoop=round(0.769 * INCH, 2), onset="percent", percent=10.0,
+              reason="kniha počátek boulení nepředepisuje",
+              cases=(Case("fs = 11 ksi, fc = 22 ksi", (round(22 * 0.271 / 6 * FLOW, 2), round(0.55 * FLOW, 2), 0.0)),)),
+        Panel(name="Bok trupu", material=find("2024-T3", 1.2), skin=find("2024-T3", 1.0), shape="Z", h=25.0, b1=18.0, tw=1.2, length=400.0,
+              t=1.0, b=140.0, c=2.0, pitch=18.0, d=4.0, pull=3200.0, radius=900.0, rib=150.0, hoop=16.0, onset="percent", percent=40.0,
+              reason="bez vln při ustáleném letu",
+              cases=(Case("Stav 1", (20.0, 45.0, 0.0)), Case("Stav 2", (-60.0, 60.0, 0.0)))),
+    ), "Trup")
+
+
 def webs() -> Project:
     return Project((
         Web(name="Str. 536: lemované otvory", material=find("7075-T6", 1.016), h=round(2.7 * INCH, 3), t=1.016, b=76.2, d=38.1,
@@ -142,7 +168,7 @@ def girders() -> Project:
 
 
 EXAMPLES = {"niu_plates.stab": niu, "skin_fields.stab": fields, "curved.stab": curved, "profiles.stab": profiles, "webs.stab": webs,
-            "girders.stab": girders, "panels.stab": panels}
+            "girders.stab": girders, "panels.stab": panels, "fuselage.stab": fuselage}
 
 if __name__ == "__main__":
     (ROOT / "examples").mkdir(exist_ok=True)

@@ -246,6 +246,7 @@ skin. In your own section the lowest horizontal walls are the foot.
 | Panel shear | combined compression and shear, also buckling of the whole panel between ribs | Niu, Ch. 11.5; eigenvalue |
 | Skin in diagonal tension | strength of the skin after it buckles in shear | NACA TN 2661, Sec. 9; Niu, Ch. 12.5 |
 | Rivets in diagonal tension | rivet tension from skin waves | NACA TN 2661, Eq. 42 |
+| General instability of the cylinder | instability of the whole fuselage in shear, curved skin only | NACA TN 2661, Fig. 34 |
 
 After buckling the skin carries load only near the rivet rows. The effective width depends on the stress and the stress on
 the effective width; the program solves both together and highlights the effective skin in the drawing.
@@ -270,7 +271,35 @@ If the skin buckles below the ultimate load, the shear is carried by diagonal te
 stringer then carries both the panel compression and the compression from diagonal tension, and their utilisations are added.
 The program needs the area of the rib flange for this; without it the shear stays not assessed. The rib itself is not
 assessed; the sheet *Panel shear* shows the compression in its flange. The method is valid for the alloys 2024-T3 and 7075-T6
-and protruding head rivets. The skin is taken as flat.
+and protruding head rivets.
+
+### Curved fuselage skin
+
+When you fill in the *Radius of curvature R*, the skin is a part of a cylinder and the stringers run inside along its axis.
+The area of the whole frame is entered instead of the rib flange. Compared with a flat skin this changes:
+
+- The skin buckles later. The gain from curvature is reduced as for a curved plate and is not counted above R/t = 1500.
+- Diagonal tension grows faster and is flatter, so the stringers take more compression and the frames less.
+- The skin pulls the stringers inward and bends them. The bending stress is added and is magnified by the axial load.
+- The check *General instability of the cylinder* is added, based on torsion tests, NACA TN 2661, Fig. 34. It needs the
+  radius of gyration of the frame with skin of width L. Until you enter it, the program says how large it must be.
+
+A frame riveted to the skin also supports the skin edge. A *floating* frame rests on the stringers only: the skin buckles
+earlier and the stringer forces bend the frame. The frame section is not assessed; the sheet *Panel shear* gives its
+compression and bending moment.
+
+Calculate the shear flow from fuselage torsion on the polygon between stringers. Its area is smaller than that of the circle,
+by about 4.5 % with twelve stringers.
+
+The tests cover a stringer spacing of at most 0.53 of the radius, that is about twelve stringers around the circumference, and
+stringers closer together than the frames. Five NACA cylinders with Z stringers in torsion, in compression and in their
+combination failed at 1.5 to 2.1 times the predicted load. The calculation is this cautious because it adds up the lowest
+allowables, the stringer bending and its tripping without help from the skin.
+
+Air pressure on a curved skin is not assessed. Nor does the program replace a stability analysis of the whole fuselage in
+bending: it assumes that the frames are stiff enough to stay in place.
+
+### What the panel calculation leaves out
 
 Local bending of the skin between stringers by the pressure, eccentricity of the axial load and rivet holes in a section in
 tension are not included.

@@ -369,8 +369,17 @@ def panel_sections(form: Form) -> list[Section]:
              tip=tr("Pro moment od tlaku na potah uprostřed mezi žebry. 1 je kloub, 4 vetknutí, Niu doporučuje 2."))
     skin.add(tr("Uložení cs"), form.number(tr("uložení nad žebrem"), "cs"),
              tip=tr("Pro moment od tlaku na potah nad žebrem. 1 je kloub, 4 vetknutí, Niu doporučuje 3,5."))
-    skin.add(tr("Plocha pásnice žebra"), form.number(tr("plocha žebra"), "rib", 0.0), "mm²",
-             tr("Průřez pásnice žebra na potahu. Potřebuje ji výpočet diagonálního tahu, když se potah smykem vyboulí."))
+    skin.add(tr("Poloměr zakřivení R"), form.number(tr("poloměr zakřivení"), "radius", 0.0), "mm",
+             tr("Zakřivení potahu trupu, výztuhy jsou uvnitř a běží podél osy válce. Prázdné pole je rovný potah."))
+    skin.add(tr("Plocha žebra"), form.number(tr("plocha žebra"), "rib", 0.0), "mm²",
+             tr("U rovného potahu průřez pásnice žebra, u zakřiveného celé přepážky. Potřebuje ji výpočet diagonálního tahu, "
+                "když se potah smykem vyboulí."))
+    form.shown(skin.add(tr("Přepážky"), form.choice(tr("přepážky"), "floating", lambda _x: [
+        (tr("přinýtované k potahu"), False), (tr("plovoucí, jen na výztuhách"), True)]),
+        tip=tr("Plovoucí přepážka potah nepodpírá a výztuhy ji ohýbají.")), lambda x: x.radius > 0)
+    form.shown(skin.add(tr("Setrvačnost přepážky"), form.number(tr("poloměr setrvačnosti přepážky"), "hoop", 0.0), "mm",
+                        tr("Poloměr setrvačnosti přepážky s potahem šířky L. Rozhoduje, jestli ve smyku neztratí stabilitu celý trup.")),
+               lambda x: x.radius > 0)
     stringer = shape_section(form, tr("Výztuha"), Panel.ALLOWED)
     rivets = rivet_section(form, tr("Nýty"))
     rivets.add(tr("Průměr nýtu d"), form.number(tr("průměr"), "d"), "mm")
