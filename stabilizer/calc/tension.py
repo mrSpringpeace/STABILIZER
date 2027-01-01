@@ -100,7 +100,7 @@ def allowed(m: Material, k: float) -> float:
 def forced(m: Material, k: float, ratio: float, double: bool, skin: Material | None = None) -> float:
     """Dovolené napětí výztuhy proti vynucenému zborcení paty od vln plechu; ``ratio`` je tloušťka paty k tloušťce plechu."""
     elastic = constant(m, skin or m, double) * KSI * k ** (2 / 3) * ratio ** (1 / 3)
-    fcy = m.core if m.clad else m.fcy
+    fcy = m.fcy
     if elastic <= 0:
         return 0.0
     return float(brentq(lambda f: f * (1 + 0.002 * m.e / fcy * (f / fcy) ** (m.n - 1)) - elastic, 0.0, elastic * (1 + 1e-12)))

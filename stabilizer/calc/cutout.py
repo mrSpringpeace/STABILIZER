@@ -198,9 +198,12 @@ def shear(length: float, width: float, height: float, radius: float, edge: str =
             best = minimize_scalar(lambda p: solve(p)[0], bounds=(grid[i - 1], grid[i + 1]), method="bounded", options=dict(xatol=0.05))
             phase = float(best.x)
     gap = (1 - height if row else max(length - width, 1 - height)) / min(length, 1.0)
-    m = mesh(length, width, height, radius, around, across, min(max(gap, 1.0), 2.0 if row else 3.0))
-    solve, stiffness, peak = _task(m, edge, row, nu, ring)
-    k, w = solve(phase)
+    wide = min(max(gap, 1.0), 2.0 if row else 3.0)
+    m = mesh(length, width, height, radius, around, across, wide)
+    k, w = _task(m, edge, row, nu, ring)[0](phase)
+    solve, stiffness, peak = _task(mesh(length, width, height, radius, 3 * around // 2, 3 * across // 2, wide), edge, row, nu, ring)
+    fine = solve(phase)[0]
+    k = fine - max(k - fine, 0.0) / (1.5 ** 3 - 1)        # chyba sítě klesá aspoň s třetí mocninou velikosti prvku
     return Hole(k, stiffness, peak, phase, m, w / w[np.abs(w).argmax()])
 
 

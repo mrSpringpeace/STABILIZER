@@ -1663,8 +1663,6 @@ EN: dict[str, str] = {
     "Celý panel se vyboulí dřív než potah mezi výztuhami, diagonální tah nevznikne.":
         "The whole panel buckles before the skin between the stringers, so no diagonal tension develops.",
     "napětí v potahu i s ohybem": "stress in the skin including bending",
-    "ohyb od tlaku na potah v nejvíc namáhaném místě potahu, tlak kladně":
-        "bending by pressure on the skin where the skin is stressed most, compression positive",
     "ohyb od tlaku na potah, největší tah v potahu": "bending by pressure on the skin, highest tension in the skin",
     "o kolik smyk zmenší osovou únosnost, protože potah nese na menší šířce":
         "reduction of the axial strength by shear, because a narrower width of the skin carries load",
@@ -1680,4 +1678,9 @@ EN: dict[str, str] = {
     "Zadejte plochu průřezu pásnice žebra. Bez ní nejde ověřit pevnost potahu v řadě nýtů.":
         "Enter the cross-section area of the rib flange. Without it the skin strength along the rivet row cannot be checked.",
     "NACA TN 2661, rov. 60": "NACA TN 2661, Eq. 60",
+    "totéž v jádru plátované stěny": "the same in the core of the clad wall",
+    "mez kluzu jádra v tlaku": "compressive yield strength of the core",
+    "kritické napětí vztažené na celou tloušťku": "critical stress referred to the full thickness",
+    "ohyb od tlaku na potah v nejvíc namáhaném místě potahu, tlak kladně, přepočtený z {x:.2f}násobku provozního zatížení":
+        "bending by pressure on the skin at its most stressed point, compression positive, scaled from {x:.2f} times the limit load",
 }

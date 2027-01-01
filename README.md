@@ -110,7 +110,7 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Johnson-Euler column, L'/ρ = 42 | Niu, p. 450 | 33.0 ksi | 32.8 ksi |
 | Formed sections, crippling, 14 tests | NACA TN 3784 | measured | 7 % lower on average, at most 12 % |
 | Channel in bending, 16 points | Niu, Fig. 10.7.13 | tests | 7 to 30 % lower |
-| Square plate with a hole, d/b = 0.2 / 0.4 / 0.6, buckling | NASA CR-132548 | 3940 / 3014 / 2482 lb | 3862 / 2940 / 2489 lb |
+| Square plate with a hole, d/b = 0.2 / 0.4 / 0.6, buckling | NASA CR-132548 | 3940 / 3014 / 2482 lb | 3737 / 2890 / 2448 lb |
 | Web with flanged holes | Niu, p. 538 | 377 lb/in | 387 lb/in |
 | Webs with flanged holes, 18 tests | NACA WR L-323 | measured | lower in every test within the range of the method |
 | Webs with beaded holes, 12 tests | NACA WR L-402 | measured | 7 to 22 % lower |

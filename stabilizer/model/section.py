@@ -5,13 +5,14 @@ Osa y vodorovně, z svisle. Zaoblení rohů se zanedbává, stěny se potkávaj�
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 
 import numpy as np
 
 SHAPES = ("U", "Z", "L", "T", "I", "H", "O", "own")
 NEAR = 1e-3                                    # body blíž než tohle jsou jeden [mm]
+STRAIGHT = math.cos(math.radians(15))         # menší zlom stěnu nepodepře
 LIP_X = (12.7, 16.7, 19.8, 23.4, 27.8, 32.5, 40.0, 50.0, 60.3, 70.0, 78.6, 90.0)
 LIP_Y = (0.325, 0.304, 0.277, 0.239, 0.205, 0.187, 0.157, 0.133, 0.118, 0.108, 0.102, 0.100)
 
@@ -64,6 +65,28 @@ class Section:
             ratio = self.lip_ratio(i, node)
             out.append(ratio is None or ratio >= float(np.interp(self.width(i) / t, LIP_X, LIP_Y)))
         return out[0], out[1]
+
+    def plain(self) -> Section:
+        """Týž průřez, kde je rovné pokračování jednou stěnou s nejmenší tloušťkou; změna tloušťky okraj nepodepře."""
+        left, out = list(range(len(self.walls))), []
+        while left:
+            a, b, t = self.walls[left.pop(0)]
+            along = self.points[b] - self.points[a]
+            for forward in (True, False):
+                while True:
+                    at = b if forward else a
+                    near = [i for i in left if at in self.walls[i][:2]]
+                    if self.degree(at) != 2 or not near:
+                        break
+                    p, q, other = self.walls[near[0]]
+                    far = q if p == at else p
+                    step = (self.points[far] - self.points[at]) * (1 if forward else -1)
+                    if np.dot(along, step) < STRAIGHT * np.hypot(*along) * np.hypot(*step):
+                        break
+                    left.remove(near[0])
+                    a, b, t = (a, far, min(t, other)) if forward else (far, b, min(t, other))
+            out.append((a, b, t))
+        return self if len(out) == len(self.walls) else replace(self, walls=tuple(out))
 
     def stress(self, n: float, my: float, mz: float) -> np.ndarray:
         """Napětí v bodech od tlakové síly a momentů; kladné My tlačí horní vlákna (+z), kladné Mz pravá (+y)."""

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.3
+
+A fourth round of the review found 10 more cases. **Recalculate parts from older versions.**
+
+- Pasting loads: a number in a format the program does not read (`1,000.00`) is refused instead of being taken for the name of the
+  load case, which dropped the load
+- Plates: beyond a plastic reduction of 5 % the interaction equations hold also with a third load component
+- Panels: buckling of a clad stringer follows the yield strength of its core at the stress in the core; bending by pressure in the
+  skin is found at the load where the skin fails, and a hinge over the rib no longer hides the axial tension there
+- Webs with holes: the buckling load comes from two meshes, the error for long rectangular holes fell from 4 % to below 1 %
+- Sections by walls: a step in thickness no longer supports a flange; unequal feet of a stiffener count with the thinner one,
+  so the mirrored section gives the same result
+- Webs with stiffeners: rivets, flanges and the end bay that fail before the web buckles stay visible when the method of diagonal
+  tension cannot be used
+- A crash at a negligible shear together with pressure on the skin
+
 ## 0.12.2
 
 A third round of the review found 15 more cases, mostly rare combinations of input. All are fixed and covered by tests, and a new

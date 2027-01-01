@@ -293,7 +293,8 @@ napíše, kolik nýt musí unést.
 Tlak na potah ohýbá výztuhu s potahem mezi žebry a osová síla ohyb zvětšuje, takže rezerva neklesá úměrně zatížení. RF
 je násobek, kterým se zvětší všechna zatížení najednou, tedy i tlak vzduchu. Uložení pro tento ohyb se zadává zvlášť: Niu
 doporučuje cm = 2 pro moment uprostřed a cs = 3,5 pro moment nad žebrem. Kladný tlak uprostřed stlačuje potah a nad žebrem
-volný konec výztuhy, sání naopak. Ohyb v potahu se počítá i do pevnosti se smykem.
+volný konec výztuhy, sání naopak. Ohyb v potahu se počítá i do pevnosti se smykem. Kloub nad žebrem
+ohyb nemá, osová síla tam ale působí celá.
 
 Vyboulí-li se potah dřív než při početním zatížení, přenáší smyk diagonální tah stejně jako u stojiny s výztuhami. Výztuha
 pak nese tlak panelu i tlak od diagonálního tahu a jejich využití se sčítají. Smyk také zúží potah, který pomáhá nést tlak.

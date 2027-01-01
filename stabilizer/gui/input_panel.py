@@ -603,7 +603,8 @@ def _names(head: str, cells: list[str]) -> bool:
     known = {"", "stav", "název", "zatěžovací stav", "case", "load case", "name", "lc", "č.", "no.", "id", "#"}
     filled = [c for c in cells if c]
     return head.casefold() in known or not re.search(r"[\[(]", head) and bool(filled) and not any(
-        _is_number(c) or re.match(r"#[^\W\d]{1,}", c) for c in filled)           # #N/A a jiné chyby Excelu
+        re.fullmatch(r"[+-]?[\d\s.,'’]*\d[\d\s.,'’]*(e[+-]?\d+)?", c, re.IGNORECASE) or re.match(r"#[^\W\d]+", c)
+        for c in filled)                                    # číslo v jakémkoli zápisu, #N/A a jiné chyby Excelu
 
 
 def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case]:

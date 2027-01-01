@@ -216,9 +216,9 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
         hand.append(sheet.calc("x_j", f"1/max({', '.join(f'R_{k}' for k in active)}, 0)", "",
                                N_("mez pro nejvíc využitou složku samotnou")))
     _sensitivity(sheet, x, m.n, lambda n: _mixed(v, n))
-    # v pružné oblasti platí přímý výpočet; interakční rovnice dvojice omezuje, když rozhoduje i bez ostatních složek
+    # v pružné oblasti platí přímý výpočet; interakční rovnice omezuje za 5% redukcí, nebo když rozhoduje i bez ostatních složek
     used = [(n, h) for n, h, pair in zip(names, hand, pairs, strict=False)
-            if over or (v["eta"] < PLASTIC if set(pair) == set(f) else _ruled(plate, loads, pair, h))]
+            if over or v["eta"] < PLASTIC or set(pair) != set(f) and _ruled(plate, loads, pair, h)]
     if len(names) > len(pairs) and set(f) == set(active):
         used.append((names[-1], hand[-1]))
     if used and min(h for _, h in used) < x:

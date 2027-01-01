@@ -65,19 +65,31 @@ class Pressed:
     turned: bool
 
 
+def _between(s: Section, wall: tuple[int, int, float], a: int, b: int) -> bool:
+    """Míří stěna ``wall`` z bodu ``a`` k bodu ``b``?"""
+    far = wall[1] if wall[0] == a else wall[0]
+    return float(np.dot(s.points[far] - s.points[a], s.points[b] - s.points[a])) > 0.9 * s_length(s, a, far) * s_length(s, a, b)
+
+
+def s_length(s: Section, a: int, b: int) -> float:
+    return float(np.hypot(*(s.points[b] - s.points[a])))
+
+
 def pressed(s: Section, stress: np.ndarray) -> list[Pressed]:
     out = []
-    top = float(np.abs(stress).max())
-    for i, (a, b, t) in enumerate(s.walls):
+    top, whole = float(np.abs(stress).max()), s
+    s = s.plain()
+    for n, (a, b, t) in enumerate(s.walls):
         f, g = float(stress[a]), float(stress[b])
         peak = max(f, g)
         if peak <= 1e-3 * top:
             continue
-        edges = "".join("S" if h else "F" for h in s.held(i))
+        edges = "".join("S" if h else "F" for h in s.held(n))
         turned = edges == "FS"
         if turned:
             f, g, edges = g, f, "SF"
-        width = s.width(i)
+        width = s.width(n)
+        i = n if s is whole else next(j for j, w in enumerate(whole.walls) if a in w[:2] and _between(whole, w, a, b))
         part = 1.0 if min(f, g) >= 0 else peak / (peak - min(f, g))
         mean = (f + g) / 2 if part == 1 else peak / 2
         out.append(Pressed(i, width, t, edges, round(f / peak, 6), round(g / peak, 6), peak, mean * part * width * t, turned))

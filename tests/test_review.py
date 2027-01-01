@@ -371,3 +371,74 @@ def test_missing_input_never_improves_the_verdict(part, loads, blank):
     """Co nevyhoví s úplným zadáním, nesmí bez jednoho údaje vyhovět."""
     if run(part, loads)[0] != OK:
         assert run(replace(part, **{blank: 0}), loads)[0] != OK
+
+
+# čtvrté kolo
+
+@pytest.mark.parametrize("text", ["1,000.00", "1.000,00", "1 000", "1'000", "#N/A"])
+def test_odd_numbers_are_not_taken_for_case_names(text):
+    with pytest.raises(ValueError):
+        read_rows(f"N_x\tNxy\n{text}\t5", SIDE.columns(), "S")
+
+
+def test_change_of_thickness_does_not_support_a_flange():
+    found = []
+    for t in (1, .999999, .99):
+        w = ((0, 0, 0, 60, 1), (0, 0, 10, 0, 1), (10, 0, 40, 0, t), (0, 60, 10, 60, 1), (10, 60, 40, 60, t))
+        part = Profile(name="P", material=PLATE.material, cases=(), shape="own", walls=w, h=0, b1=0, tw=0, length=200, onset="ultimate")
+        checks = run(part, (15000, 0, 0))[1]
+        found.append([checks[k].rf for k in ("crippling", "column")])
+    assert found[1] == pytest.approx(found[0], rel=1e-3) and found[2] == pytest.approx(found[0], rel=0.03)
+    assert found[2][0] <= found[0][0]
+
+
+def test_hinge_over_the_rib_does_not_hide_torn_skin():
+    part = replace(ZED, cs=1, cm=1, onset="ultimate", b=40, material=find("7075-T6", 1.6), skin=find("6061-T6", 1.6), length=350)
+    plain = run(part, (-1250, 0, 0))[1]["strength"].rf
+    assert plain < 1 and min(c.rf for c in run(part, (-1250, 0, 150))[1].values() if c.rf is not None) <= plain * 1.0001
+
+
+def test_unequal_feet_give_the_same_result_mirrored():
+    found = []
+    for s in (1, -1):
+        w = ((0, 0, 0, 28, 1.6), (0, 0, -12 * s, 0, 1.5), (0, 0, 12 * s, 0, 2.4))
+        found.append(run(book(hole="", shape="own", walls=w, t=1.5, pitch=18, onset="ultimate"), (35 * s, 0))[1]["onset"].rf)
+    assert found[0] == pytest.approx(found[1]) and found[0] < 1
+
+
+def test_clad_stringer_yields_in_its_core():
+    part = replace(ZED, material=find("2024-T3 Alclad", 1.5), tw=1.5, b=40, length=100, t=2.5, onset="ultimate")
+    v = run(part, (1120, 0, 0))[1]["stringer"].sheet.values
+    assert v["F_c"] == pytest.approx(219.88, rel=1e-3) and v["F_c"] < v["F_cyj"] * v["lam_v"]
+
+
+def test_interaction_rule_holds_in_plasticity_with_a_third_load():
+    """R_c + R_s² = 1,034 při zadaném zatížení."""
+    assert run(replace(PLATE, a=100, b=100, t=2.4), (310, 60, 0, 155))[1]["onset"].rf == pytest.approx(0.9723, rel=1e-3)
+
+
+def test_long_rectangular_holes_are_resolved():
+    """Síť 24 × 18 dává 0,980 a dál klesá."""
+    part = Web(name="W", material=PLATE.material, cases=(), hole="rect", h=200, b=200, d=160, height=40, radius=2, t=1, row=True,
+               onset="ultimate")
+    assert run(part, (2.75,))[1]["onset"].rf == pytest.approx(0.98, rel=0.006)
+
+
+def test_skin_reserve_repeats_at_the_multiplied_load():
+    part, load = replace(ZED, onset="ultimate", h=18, b=40, tw=2.5, t=2.5, length=400, rib=300, cm=1, cs=4), (116, 290, -116)
+    rf = run(part, load)[1]["skin"].rf
+    assert rf == pytest.approx(1.1978, rel=1e-3)
+    assert run(part, tuple(rf * v for v in load))[1]["skin"].rf == pytest.approx(1, rel=1e-3)
+
+
+def test_failed_joint_stays_visible_above_buckling():
+    part = book(joint=400, rivets="countersunk")
+    assert run(part, (40, 0))[1]["rivets"].state == BAD
+    state, checks = run(part, (50, 0))
+    assert state == BAD and checks["rivets"].rf == pytest.approx(0.28005, rel=1e-3) and checks["post"].state == BEYOND
+
+
+def test_traces_of_shear_with_pressure_do_not_crash():
+    part = replace(ZED, onset="ultimate", rib=500)
+    found = [run(part, (300, shear, 10))[1]["onset"].rf for shear in (0, 1e-5, 1e-4, 1e-3)]
+    assert found == pytest.approx([found[0]] * 4, rel=1e-4)

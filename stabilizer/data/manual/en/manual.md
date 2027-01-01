@@ -304,7 +304,8 @@ Pressure on the skin bends the stringer with the skin between ribs and the axial
 does not fall in proportion to the load. RF is the multiplier of all loads at once, including the air pressure. The fixity
 for this bending is entered separately: Niu recommends cm = 2 for the moment at midspan and cs = 3.5 over the rib. Positive
 pressure compresses the skin at midspan and the free end of the stringer over the rib; suction does the opposite.
-The bending stress in the skin also counts in the strength with shear.
+The bending stress in the skin also counts in the strength with shear. A hinge over the rib carries no bending, but the whole
+axial load acts there.
 
 If the skin buckles below the ultimate load, the shear is carried by diagonal tension, as in a web with stiffeners. The
 stringer then carries both the panel compression and the compression from diagonal tension, and their utilisations are added.

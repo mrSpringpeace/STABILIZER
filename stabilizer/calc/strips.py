@@ -111,7 +111,8 @@ class Strips:
         """Nejnižší násobek napětí pro půlvlnu dané délky."""
         factor, move = self._solve(length)
         size = np.hypot(move[:, 0], move[:, 2])
-        corners = [i for i in range(len(self.section.points)) if self.section.degree(i) > 1]
+        plain = self.section.plain()
+        corners = [i for i in range(len(plain.points)) if plain.degree(i) > 1]
         return Wave(length, factor, float(size[corners].max() / size.max()))
 
     def mode(self, length: float) -> Mode:

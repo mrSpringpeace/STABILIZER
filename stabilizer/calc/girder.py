@@ -103,7 +103,7 @@ class Tensioned:
 
     def column(self, x: float) -> float:
         m = self.part.material
-        fcy = m.core if m.clad else m.fcy
+        fcy = m.fcy
         elastic = math.pi ** 2 * m.e * (self.radius / self.length(x)) ** 2
         return min(tangent_stress(elastic, m.e, fcy, m.n), fcy)
 
@@ -163,7 +163,7 @@ def _upright(sheet: Sheet, now: Tensioned) -> None:
     sheet.given("h_U", part.length, "mm", N_("délka výztuhy mezi nýty v pásnicích"))
     sheet.given("t_U", part.foot, "mm", N_("tloušťka paty výztuhy"))
     sheet.given("E_U", m.e, "MPa", N_("modul pružnosti výztuhy"), m.source)
-    sheet.given("F_cy", m.core if m.clad else m.fcy, "MPa", N_("mez kluzu výztuhy v tlaku"), m.source)
+    sheet.given("F_cy", m.fcy, "MPa", N_("mez kluzu výztuhy v tlaku"), m.source)
     sheet.given("A_s", s.area, "mm²", N_("plocha výztuhy ze střednic stěn"))
     sheet.given("e", part.arm, "mm", N_("těžiště výztuhy od střední roviny stojiny"))
     if part.double:
@@ -449,8 +449,8 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
         _split(sheet, now)
         sheet.note(N_("Slabší nýty snižují únosnost ve vzpěru, je to započítané v listu Vzpěr výztuhy."))
     sheet.head(N_("Boulení mezi nýty výztuhy"))
-    m = part.skin if pl.cladding(part.skin.clad, part.t) * part.t <= part.foot else part.material
-    thin = min(pl.cladding(part.skin.clad, part.t) * part.t, part.foot)
+    web, foot = (pl.cladding(metal.clad, t) * t for metal, t in ((part.skin, part.t), (part.material, part.foot)))
+    m, thin = (part.skin, web) if web <= foot else (part.material, foot)
     fcy = m.core if m.clad else m.fcy
     sheet.given("t_n", thin, "mm", N_("tenčí ze stojiny a paty výztuhy"))
     sheet.given("E_n", m.e, "MPa", N_("modul pružnosti tenčího plechu"), m.source)
@@ -565,7 +565,7 @@ def end(now: Tensioned, project: Project) -> Check | None:
 
 def _column(sheet: Sheet, part: Girder) -> float:
     m = part.material
-    fcy = m.core if m.clad else m.fcy
+    fcy = m.fcy
     sheet.head(N_("Krajní výztuha"))
     sheet.given("A_p", part.post, "mm²", N_("plocha krajní výztuhy"))
     sheet.given("I_o", part.post_out, "mm⁴", N_("moment setrvačnosti pro vybočení ze stojiny"))
@@ -682,7 +682,10 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
     flanged = part.hole == "flanged"
     trouble = outside(part) or (lightened.outside(part) if flanged else None)
     if buckled and trouble:
-        return [first, unjudged("post", POST, ULTIMATE, trouble, BEYOND)]
+        sure = [*around, rivets(now, project, False), chord(now, moment, project, False)]
+        sure += [end(now, project)] if part.end == "bay" else []      # type: ignore[list-item]
+        early = [c for c in sure if c.state == BAD and c.rf is not None and c.rf < x / project.to_ultimate]
+        return [first, unjudged("post", POST, ULTIMATE, trouble, BEYOND), *early]    # co nevyhoví už před vyboulením, platí
     if not trouble and whole >= between:
         out = [lightened.collapse(part, q, project), lightened.upright(part, q, project)] if flanged else [web(now, project)]
         out += around

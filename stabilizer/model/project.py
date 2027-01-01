@@ -298,8 +298,8 @@ class Stiffened(Shaped):
 
     @property
     def foot(self) -> float:
-        """Tloušťka paty."""
-        return self.section.walls[self.rows[0].wall][2]
+        """Tloušťka paty, u nestejných ta menší."""
+        return min(self.section.walls[r.wall][2] for r in self.rows)
 
     @property
     def arm(self) -> float:
