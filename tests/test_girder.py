@@ -129,8 +129,8 @@ def test_unbuckled_web_needs_no_tests():
 
 def test_soft_uprights_do_not_hold():
     part = replace(FIRST, double=False, h=4.0, b1=6.0, tw=0.6, tf=6.0, skin=find("2024-T3", 0.99), t=0.99)
-    checks = girder.check(part, FIRST.cases[0].loads, RULES)
-    assert checks[-1].key == "general" and checks[-1].state == BAD
+    checks = {c.key: c for c in girder.check(part, FIRST.cases[0].loads, RULES)}
+    assert checks["general"].state == BAD and "crippling" not in checks
 
 
 def test_rivets_stay_open_without_strength():

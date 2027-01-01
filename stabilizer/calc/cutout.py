@@ -63,9 +63,11 @@ def outline(width: float, height: float, radius: float, count: tuple[int, int]) 
     return np.array(out)
 
 
-def mesh(length: float, width: float, height: float, radius: float, around: int = AROUND, across: int = ACROSS) -> Mesh:
-    m = 2 * across
-    count = 2 * around, 2 * min(max(round(around * length), around), 3 * around)
+def mesh(length: float, width: float, height: float, radius: float, around: int = AROUND, across: int = ACROSS, wide: float = 1.0) -> Mesh:
+    """Prvky se řídí kratší stranou pole; ``wide`` je, kolikrát víc jich je od otvoru k okraji, když je mezera delší než ona."""
+    short = min(length, 1.0)
+    m = 2 * round(across * wide)
+    count = [2 * min(max(round(around * side / short), around), 3 * around) for side in (1.0, length)]
     inner = outline(width, height, radius, count)
     s, z = (np.arange(n) / n - 0.5 for n in count)
     x, y = length / 2, 0.5
@@ -195,7 +197,8 @@ def shear(length: float, width: float, height: float, radius: float, edge: str =
         if 0 < i < PHASES - 1:
             best = minimize_scalar(lambda p: solve(p)[0], bounds=(grid[i - 1], grid[i + 1]), method="bounded", options=dict(xatol=0.05))
             phase = float(best.x)
-    m = mesh(length, width, height, radius, around, across)
+    gap = (1 - height if row else max(length - width, 1 - height)) / min(length, 1.0)
+    m = mesh(length, width, height, radius, around, across, min(max(gap, 1.0), 2.0 if row else 3.0))
     solve, stiffness, peak = _task(m, edge, row, nu, ring)
     k, w = solve(phase)
     return Hole(k, stiffness, peak, phase, m, w / w[np.abs(w).argmax()])

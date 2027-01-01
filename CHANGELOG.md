@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.2
+
+A third round of the review found 15 more cases, mostly rare combinations of input. All are fixed and covered by tests, and a new
+test checks that leaving out an input never improves the verdict. **Recalculate parts from older versions.**
+
+- Stiffened panels: if the whole panel buckles in compression and shear before the skin does, no diagonal tension is assumed;
+  shear narrows the skin that carries compression; bending by pressure on the skin counts in the strength with shear; wrinkling
+  is checked at every rivet row; the limit from tests of short panels holds for the same shape entered by walls; a missing
+  rib area or rivet strength no longer hides a weak skin
+- Webs with stiffeners: flanges, rivets and the end bay are checked also when the web buckles together with the stiffeners; missing
+  strengths of the rivets or the flange do not hide failures that can already be seen
+- Plates: a third load component keeps the interaction limit of every pair; above R/t = 1500 a curved plate is exactly a flat one
+- Webs with holes: a finer mesh in narrow bays, where the buckling load was up to 7 % too high
+- A skin or web thinner than its stock material is announced, as it already was for the stiffener
+- Two crashes: tension with pressure and a hinge over the rib, and a profile with negligible compression
+
 ## 0.12.1
 
 A second round of the review found 15 more cases. All are fixed and covered by tests. **Recalculate parts from older versions.**

@@ -250,7 +250,7 @@ def crippling(part: Profile, loads: tuple[float, ...], project: Project) -> Chec
     s = _geometry(sheet, part)
     _strengths(sheet, part)
     stress = _demand(sheet, s, loads)
-    if stress.max() <= 0:
+    if stress.max() <= 0 or not pressed(s, stress):          # i když tlak je proti tahu zanedbatelný
         sheet.note(N_("Průřez není nikde tlačený."))
         return judged("crippling", CRIPPLING, ULTIMATE, math.inf, project.required, sheet)
     sheet.head(N_("Stěny"))

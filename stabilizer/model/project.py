@@ -86,11 +86,13 @@ class Part:
         return found
 
     def notes(self) -> list[Note]:
-        t = min(self.thinnest, default=0)
-        if self.material.low and t < self.material.low - GAP:
-            return [N_("Tloušťka {t:g} mm je menší než polotovar {s}. Hodnoty platí jen pro díl obrobený z tohoto polotovaru.",
-                       t=t, s=self.material.span)]
-        return []
+        return [N_("Tloušťka {t:g} mm je menší než polotovar {s}. Hodnoty platí jen pro díl obrobený z tohoto polotovaru.",
+                   t=t, s=m.title) for m, t in dict.fromkeys(self.sheets) if m.low and t < m.low - GAP]
+
+    @property
+    def sheets(self) -> tuple[tuple[Material, float], ...]:
+        """Materiály a nejmenší tloušťky, které z nich díl má."""
+        return ((self.material, min(self.thinnest, default=0)),)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -342,6 +344,10 @@ class Panel(Stiffened):
              Load("s", "Nxy", N_("Smykový tok v potahu")),
              Load("p", "p", N_("Tlak vzduchu na vnější stranu potahu, sání záporně"), "kPa"))
 
+    @property
+    def sheets(self) -> tuple[tuple[Material, float], ...]:
+        return *super().sheets, (self.skin, self.t)
+
     def problems(self) -> list[Note]:
         found = super().problems()
         if not 0.25 <= self.c <= 4:
@@ -402,6 +408,10 @@ class Girder(Stiffened):
     LOADS = (Load("s", "q", N_("Smykový tok ve stojině")),
              Load("m", "M", N_("Ohybový moment nosníku v posuzovaném místě"), "N·m"))
     ALLOWED = ("L", "Z", "U", "T", "I", "own")
+
+    @property
+    def sheets(self) -> tuple[tuple[Material, float], ...]:
+        return *super().sheets, (self.skin, self.t), *(((self.chord, self.tf),) if self.crush else ())
 
     def is_sound(self) -> bool:
         return super().is_sound() and self.hole in OPENINGS

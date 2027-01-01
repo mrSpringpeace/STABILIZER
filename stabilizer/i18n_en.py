@@ -694,7 +694,6 @@ EN: dict[str, str] = {
     "ohyb v rovině se bere jako stejnoměrný tlak s hodnotou na více namáhaném okraji":
         "in-plane bending is taken as uniform compression with the value at the more stressed edge",
     "parametr zakřivení": "curvature parameter",
-    "parametr zakřivení pro výpočet": "curvature parameter used",
     "poloměr zakřivení": "radius of curvature",
     "pružné napětí při boulení mezi nýty": "elastic inter-rivet buckling stress",
     "přínos zakřivení": "benefit of curvature",
@@ -1620,8 +1619,8 @@ EN: dict[str, str] = {
     "Žebro s prstenci kolem otvorů": "Rib with rings around holes",
     "Při početním zatížení se potah nevyboulí. Rezerva počítá s diagonálním tahem, který vznikne při vyšším.":
         "The skin does not buckle at ultimate load. The reserve counts on the diagonal tension that develops at a higher load.",
-    "Chybí průřezový modul pásnice. Nevyhovuje ale už samotný ohyb nosníku.":
-        "The section modulus of the flange is missing, but the beam bending alone already fails.",
+    "Chybí průřezový modul pásnice. Nevyhovuje ale už tlak bez místního ohybu.":
+        "The section modulus of the flange is missing, but the compression without local bending already fails.",
     "Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je.": "The rivet strength is missing, but what has been entered already fails.",
     "Další složka zatížení únosnost nezvýší, proto rozhoduje nejpřísnější z kontrolních hodnot.":
         "Another load component does not raise the strength, so the strictest of the check values governs.",
@@ -1661,4 +1660,24 @@ EN: dict[str, str] = {
     "součinitel, při kterém se výztuha v okraji zkroutí vlastním tlakem":
         "coefficient at which the edge stiffener twists under its own compression",
     "srovnávací napětí v potahu": "equivalent stress in the skin",
+    "Celý panel se vyboulí dřív než potah mezi výztuhami, diagonální tah nevznikne.":
+        "The whole panel buckles before the skin between the stringers, so no diagonal tension develops.",
+    "napětí v potahu i s ohybem": "stress in the skin including bending",
+    "ohyb od tlaku na potah v nejvíc namáhaném místě potahu, tlak kladně":
+        "bending by pressure on the skin where the skin is stressed most, compression positive",
+    "ohyb od tlaku na potah, největší tah v potahu": "bending by pressure on the skin, highest tension in the skin",
+    "o kolik smyk zmenší osovou únosnost, protože potah nese na menší šířce":
+        "reduction of the axial strength by shear, because a narrower width of the skin carries load",
+    "oprava interakční rovnice na uložení okrajů, z přímého výpočtu rovné desky":
+        "correction of the interaction equation for the edge supports, from the direct solution of a flat plate",
+    "rezerva do vyboulení celého panelu tlakem a smykem": "reserve to buckling of the whole panel in compression and shear",
+    "využití osovým tlakem, nižší z obou odhadů vlivu smyku":
+        "utilisation by axial compression, the lower of the two estimates of the effect of shear",
+    "Žádné z míst nedosáhne dovoleného napětí.": "None of the locations reaches the allowable stress.",
+    "list Ohyb tlakem na potah": "sheet Bending by pressure on the skin",
+    "Zadejte plochu průřezu přepážky. Bez ní nejde ověřit pevnost potahu v řadě nýtů.":
+        "Enter the cross-section area of the frame. Without it the skin strength along the rivet row cannot be checked.",
+    "Zadejte plochu průřezu pásnice žebra. Bez ní nejde ověřit pevnost potahu v řadě nýtů.":
+        "Enter the cross-section area of the rib flange. Without it the skin strength along the rivet row cannot be checked.",
+    "NACA TN 2661, rov. 60": "NACA TN 2661, Eq. 60",
 }

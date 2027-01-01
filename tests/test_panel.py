@@ -261,7 +261,7 @@ def test_general_buckling_of_a_shallow_panel():
     v = checks(part, 0.0, 5.0)["shear"].sheet.values
     d1, d2 = part.material.e * v["I"] / part.b, part.skin.e * part.t ** 3 / 12 / (1 - part.skin.nu ** 2)
     assert v["N_g"] == pytest.approx(general.buckling(d1, d2, d2, 600.0, 0, 1), rel=1e-6)
-    assert v["N_g"] < v["F_s"] * part.t and v["R_s"] == pytest.approx(5 / v["N_g"])
+    assert v["N_g"] < v["F_s"] * part.t and v["x_g"] == pytest.approx(v["N_g"] / 5)
 
 
 def test_shear_after_skin_buckling_needs_the_rib():

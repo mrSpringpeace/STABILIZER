@@ -129,9 +129,11 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
         sheet.calc("t_e", "t", "mm", N_("účinná tloušťka, plech není plátovaný"))
     f = stresses(sheet, plate, loads)
     held = stiffeners(sheet, plate)
-    if plate.radius and f.get("y", 0.0) <= 0:
+    if plate.radius and plate.radius / sheet.values["t_e"] > curved.ROUND:
+        sheet.note(N_("R/t je větší než {n}, přínos zakřivení program nezapočítává.", n=curved.ROUND))
+    elif plate.radius and f.get("y", 0.0) <= 0:
         return _curved(sheet, plate, f, held)
-    if plate.radius:
+    elif plate.radius:
         sheet.note(N_("U tlaku ve směru y program přínos zakřivení nezapočítává a počítá desku jako rovnou."))
 
     sheet.head(N_("Pružné boulení"))
@@ -214,9 +216,9 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
         hand.append(sheet.calc("x_j", f"1/max({', '.join(f'R_{k}' for k in active)}, 0)", "",
                                N_("mez pro nejvíc využitou složku samotnou")))
     _sensitivity(sheet, x, m.n, lambda n: _mixed(v, n))
-    # v pružné oblasti platí přímý výpočet; interakční rovnice omezuje, jen když je za 5% plastickou redukcí dvojice sama
+    # v pružné oblasti platí přímý výpočet; interakční rovnice dvojice omezuje, když rozhoduje i bez ostatních složek
     used = [(n, h) for n, h, pair in zip(names, hand, pairs, strict=False)
-            if over or (v["eta"] if set(pair) == set(f) else _pair_eta(f, pair, plate, ratio, base, held)) < PLASTIC]
+            if over or (v["eta"] < PLASTIC if set(pair) == set(f) else _ruled(plate, loads, pair, h))]
     if len(names) > len(pairs) and set(f) == set(active):
         used.append((names[-1], hand[-1]))
     if used and min(h for _, h in used) < x:
@@ -230,16 +232,10 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     return x, both.shape, trouble
 
 
-def _pair_eta(f: dict[str, float], pair: str, plate: Plate, ratio: float, base: float, held: Held | None) -> float:
-    """Plastická redukce při vyboulení, kdyby působila jen dvojice složek ``pair``."""
-    m, loads = plate.material, {k: f[k] for k in pair}
-    scale = max(map(abs, loads.values()))
-    found = coefficient(ratio, plate, held, **{"k" + k.replace("c", "x"): x / scale for k, x in loads.items()})[0]
-    push, turn = sum(abs(loads[k]) for k in pair if k != "s"), loads.get("s", 0.0) / 0.55
-    both, fcy = math.hypot(push, turn), m.core if m.clad else m.fcy
-    v = {"x_el": found.factor * base / scale, "s_e": both, "w": (push ** 2 + turn ** 2 / (1.1 * (1 + m.nu))) / both ** 2,
-         "E": m.e, "F_cy": fcy}
-    return (1 + 0.002 * m.e * m.n * v["w"] / fcy * (_mixed(v, m.n) * both / fcy) ** (m.n - 1)) ** -0.5
+def _ruled(plate: Plate, loads: tuple[float, ...], pair: str, hand: float) -> bool:
+    """Rozhoduje interakční rovnice, když působí jen dvojice složek ``pair``?"""
+    alone = onset(Sheet(), replace(plate, radius=0.0), tuple(v if k in pair else 0.0 for k, v in zip("cbys", loads, strict=True)))[0]
+    return math.isclose(alone, hand, rel_tol=1e-9)
 
 
 def _factor(sheet: Sheet, key: str, ratio: float, plate: Plate, held: Held | None, sign: float = 1.0) -> tuple[Buckling, Note | None]:
@@ -268,11 +264,8 @@ def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) 
     sheet.given("R", plate.radius, "mm", N_("poloměr zakřivení"))
     z = sheet.calc("Z", "b**2/(R*t_e)*sqrt(1 - nu**2)", "", N_("parametr zakřivení"), N_("Niu, obr. 11.4.1, str. 465"))
     ratio = sheet.calc("r", "a/b", "", N_("poměr stran, okraje {e}", e=edge_text(plate.edges)))
-    slender = sheet.calc("y", "R/t_e", "", N_("štíhlost"))
+    sheet.calc("y", "R/t_e", "", N_("štíhlost"))
     sheet.calc("F_E", "pi**2*E/(12*(1 - nu**2))*(t_e/b)**2", "MPa", N_("vztažné napětí, k = 1"), N_("Niu, rov. 11.2.3, str. 454"))
-    if slender > curved.ROUND:
-        sheet.note(N_("R/t je větší než {n}, přínos zakřivení program nezapočítává.", n=curved.ROUND))
-        z = sheet.calc("Z", "0", "", N_("parametr zakřivení pro výpočet"))
 
     trouble = None
     sheet.head(N_("Pružné boulení"))
@@ -313,7 +306,12 @@ def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) 
         _sensitivity(sheet, x, m.n, lambda n: _one(keys[0], sheet.values, n))
         return x, shape, trouble
     sheet.head(N_("Kombinace zatížení"))
-    x = sheet.calc("x_cr", "2/(R_c + sqrt(R_c**2 + 4*R_s**2))", "", N_("násobek zadaného zatížení při vyboulení"),
+    v, scale = sheet.values, max(push, abs(f["s"]))      # u některých okrajů je interakční rovnice mírně příznivější než přímý výpočet
+    flat = coefficient(ratio, plate, held, kx=push / scale, ks=f["s"] / scale)[0].factor / scale
+    rc, rs = push / v["k_c0"], abs(f["s"]) / v["k_s0"]
+    sheet.numeric("m_i", min(1.0, flat * (rc + math.sqrt(rc * rc + 4 * rs * rs)) / 2), "",
+                  N_("oprava interakční rovnice na uložení okrajů, z přímého výpočtu rovné desky"), RITZ)
+    x = sheet.calc("x_cr", "m_i*2/(R_c + sqrt(R_c**2 + 4*R_s**2))", "", N_("násobek zadaného zatížení při vyboulení"),
                    N_("Rs² + Rc = 1, NACA TN 3783, rov. 89"))
     return x, shape, trouble
 

@@ -290,7 +290,8 @@ the effective width; the program solves both together and highlights the effecti
 
 On p. 633 to 638 Niu calculates the same panel by two procedures and the results differ by 21 %. The program decides by the
 lower one, which includes stringer crippling; the sheet shows the other only for comparison. For U, Z and hat stringers
-the strength is also limited by a formula from tests of short panels.
+the strength is also limited by a formula from tests of short panels. The program recognises the shape by its walls, so this
+holds for a stringer entered as your own section too.
 
 A stringer with a single rivet row can trip about that row. The program does not count the help of the skin stiffness, so
 long panels with Z, U or L stringers come out on the safe side. The sheet also shows the strength without tripping, so you
@@ -303,10 +304,13 @@ Pressure on the skin bends the stringer with the skin between ribs and the axial
 does not fall in proportion to the load. RF is the multiplier of all loads at once, including the air pressure. The fixity
 for this bending is entered separately: Niu recommends cm = 2 for the moment at midspan and cs = 3.5 over the rib. Positive
 pressure compresses the skin at midspan and the free end of the stringer over the rib; suction does the opposite.
+The bending stress in the skin also counts in the strength with shear.
 
 If the skin buckles below the ultimate load, the shear is carried by diagonal tension, as in a web with stiffeners. The
 stringer then carries both the panel compression and the compression from diagonal tension, and their utilisations are added.
-The program needs the area of the rib flange for this; without it the shear stays not assessed. The rib itself is not
+Shear also narrows the skin that helps to carry the compression. If the whole panel buckles in compression and shear first,
+no diagonal tension develops and RF ends there. The program needs the area of the rib flange; when it matters and is missing,
+the check stays not assessed. The rib itself is not
 assessed; the sheet *Panel shear* shows the compression in its flange. The method is valid for the alloys 2024-T3 and 7075-T6
 and protruding head rivets. For different alloys and weak rivets the same applies as for a web with stiffeners.
 

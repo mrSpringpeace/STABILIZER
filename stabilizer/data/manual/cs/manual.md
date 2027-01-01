@@ -281,7 +281,7 @@ společně a nosný potah ve výkresu zvýrazní.
 
 Niu na str. 633 až 638 počítá tentýž panel dvěma postupy a výsledky se liší o 21 %. Program rozhoduje podle nižšího, který
 zahrnuje crippling výztuhy; druhý uvádí v listu jen pro srovnání. U výztuh U, Z a klobouk navíc únosnost omezí
-vzorcem ze zkoušek krátkých panelů.
+vzorcem ze zkoušek krátkých panelů. Tvar pozná podle stěn, takže platí i pro výztuhu zadanou jako vlastní průřez.
 
 Výztuha s jednou řadou nýtů se může klopit kolem této řady. Tuhost, kterou by jí v tom pomáhal potah, program
 nezapočítává, takže dlouhé panely s výztuhou Z, U nebo L vycházejí na bezpečné straně. List uvádí i únosnost bez klopení,
@@ -293,11 +293,12 @@ napíše, kolik nýt musí unést.
 Tlak na potah ohýbá výztuhu s potahem mezi žebry a osová síla ohyb zvětšuje, takže rezerva neklesá úměrně zatížení. RF
 je násobek, kterým se zvětší všechna zatížení najednou, tedy i tlak vzduchu. Uložení pro tento ohyb se zadává zvlášť: Niu
 doporučuje cm = 2 pro moment uprostřed a cs = 3,5 pro moment nad žebrem. Kladný tlak uprostřed stlačuje potah a nad žebrem
-volný konec výztuhy, sání naopak.
+volný konec výztuhy, sání naopak. Ohyb v potahu se počítá i do pevnosti se smykem.
 
 Vyboulí-li se potah dřív než při početním zatížení, přenáší smyk diagonální tah stejně jako u stojiny s výztuhami. Výztuha
-pak nese tlak panelu i tlak od diagonálního tahu a jejich využití se sčítají. Program k tomu potřebuje plochu pásnice žebra;
-bez ní zůstane smyk neposouzený. Žebro samo neposuzuje, tlak v jeho pásnici uvádí list *Smyk panelu*. Metoda platí pro
+pak nese tlak panelu i tlak od diagonálního tahu a jejich využití se sčítají. Smyk také zúží potah, který pomáhá nést tlak.
+Vyboulí-li se tlakem a smykem dřív celý panel, diagonální tah nevznikne a RF tím končí. Program potřebuje plochu pásnice
+žebra; když na ní záleží a chybí, zůstane kontrola neposouzená. Žebro samo neposuzuje, tlak v jeho pásnici uvádí list *Smyk panelu*. Metoda platí pro
 slitiny 2024-T3 a 7075-T6 a nýty s vyčnívající hlavou. Pro různé slitiny a slabé nýty platí totéž co u stojiny s výztuhami.
 
 ### Zakřivený potah trupu

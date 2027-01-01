@@ -408,21 +408,25 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
     if part.seam:
         sheet.given("q_a", part.seam, "N/mm", N_("únosnost nýtů stojiny v pásnici"), N_("zadal uživatel"))
     if not buckled:
-        if not part.seam:
-            return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů stojiny v pásnici. Při početním zatížení musí unést "
-                                                          "{a:.0f} N/mm.", a=edge), OPEN, sheet)
+        end = 0.0
         if flanged:
             sheet.given("d_c", part.between, "mm", N_("šířka pole, u oboustranných výztuh světlá, u jednostranných mezi řadami nýtů"))
             sheet.given("A_U", now.area, "mm²", N_("plocha výztuhy, u oboustranných obou"))
             end = sheet.calc("P_U", "0.0024*A_U*j_u*q*d_c/t**2*h_c/(h_c - D)", "N",
                              N_("nejmenší síla na konci výztuhy u lemovaných otvorů"), N_("Niu, rov. 13.3.7, str. 542"))
-            if not part.joint and now.edge(project.required) <= part.seam:
-                return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů na konci výztuhy. Při početním zatížení musí unést "
-                                                              "{b:.0f} N.", b=end), OPEN, sheet)
         joint = part.joint if flanged and part.joint else math.inf
         if flanged and part.joint:
             sheet.given("P_e", part.joint, "N", N_("únosnost nýtů na konci výztuhy"), N_("zadal uživatel"))
-        rf = dt.reach(lambda x: max(now.edge(x) / part.seam, now.least(x) / joint if flanged else 0.0))
+        seam = part.seam or math.inf
+        rf = dt.reach(lambda x: max(now.edge(x) / seam, now.least(x) / joint if flanged else 0.0))
+        if rf >= project.required and not part.seam:
+            return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů stojiny v pásnici. Při početním zatížení musí unést "
+                                                          "{a:.0f} N/mm.", a=edge), OPEN, sheet)
+        if rf >= project.required and flanged and not part.joint:
+            return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů na konci výztuhy. Při početním zatížení musí unést "
+                                                          "{b:.0f} N.", b=end), OPEN, sheet)
+        if not part.seam or flanged and not part.joint:
+            sheet.note(N_("Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je."))
         sheet.numeric("RF", rf, "", N_("rezerva nýtů"))
         return judged("rivets", JOINTS, ULTIMATE, rf, project.required, sheet)
     sheet.head(N_("Nýty na konci výztuhy"))
@@ -515,10 +519,11 @@ def chord(now: Tensioned, moment: float, project: Project, buckled: bool, most: 
                       N_("NACA TN 2661, obr. 18"))
         turn = sheet.calc("M_F", "k*C_3*j_u*q*b**2*T/12/1000", "N·m", N_("místní ohyb pásnice nad výztuhou, uprostřed pole poloviční"),
                           N_("NACA TN 2661, kap. 4.16"))
-    if part.crush and not part.modulus and bend > part.crush / project.required:
+    plain = dt.reach(lambda x: (x * bend + now.squeeze(x)) / part.crush) if part.crush else math.inf
+    if not part.modulus and plain < project.required:
         sheet.given("F_cc", part.crush, "MPa", N_("napětí při cripplingu pásnice"), N_("zadal uživatel"))
-        sheet.note(N_("Chybí průřezový modul pásnice. Nevyhovuje ale už samotný ohyb nosníku."))
-        rf = sheet.calc("RF", "F_cc/s_b", "", N_("rezerva pásnice"))
+        sheet.note(N_("Chybí průřezový modul pásnice. Nevyhovuje ale už tlak bez místního ohybu."))
+        rf = sheet.numeric("RF", plain, "", N_("rezerva pásnice"))
         return judged("chord", CHORD, ULTIMATE, rf, project.required, sheet)
     if not part.crush or not part.modulus:
         reason = N_("Zadejte napětí při cripplingu a průřezový modul pásnice. Při početním zatížení ji tlačí {a:.0f} MPa a místně ohýbá "
@@ -646,10 +651,12 @@ def _bay(now: Tensioned, project: Project, sheet: Sheet) -> Check:
     return judged("end", END, ULTIMATE, rf, project.required, sheet)
 
 
-def _end_bay(now: Tensioned, project: Project) -> Check:
-    found = end(now, project)
-    assert found is not None
-    return found
+def _plain(part: Girder, moment: float, project: Project, x: float, now: Tensioned, around: list[Check]) -> list[Check]:
+    """Kontroly, které platí i bez diagonálního tahu."""
+    out = [unbuckled(part, now.q / project.to_ultimate, project, x), *around, rivets(now, project, False),
+           chord(now, moment, project, False, x / project.to_ultimate)]
+    last = end(now, project) if part.end == "bay" else None  # krajní pole nese smyk, i když se stojina nevyboulí
+    return [*out, last] if last else out
 
 
 def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Check]:
@@ -671,7 +678,7 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
         out.given("q_g", whole, "N/mm", N_("smykový tok při vyboulení i s výztuhami"), LISTED)
         out.note(N_("Výztuhy jsou poddajné, vyboulí se společně se stojinou a diagonální tah nevznikne."))
         rf = out.calc("RF", "q_g/(j_u*q)", "", N_("rezerva do vyboulení stojiny i s výztuhami"))
-        return [first, judged("general", WHOLE, ULTIMATE, rf, project.required, out), *around]
+        return [first, judged("general", WHOLE, ULTIMATE, rf, project.required, out), *_plain(part, moment, project, x, now, around)]
     flanged = part.hole == "flanged"
     trouble = outside(part) or (lightened.outside(part) if flanged else None)
     if buckled and trouble:
@@ -687,9 +694,6 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
         if buckled or flanged or all(c.state in (OK, BAD) for c in out):
             return [first, *out]
     else:
-        last, failed = None, {}
-    plain = [unbuckled(part, q, project, x), *around, rivets(now, project, False),
-             chord(now, moment, project, False, x / project.to_ultimate)]
-    if part.end == "bay":                                    # krajní pole nese smyk, i když se stojina nevyboulí
-        plain.append(last or _end_bay(now, project))
+        failed = {}
+    plain = _plain(part, moment, project, x, now, around)
     return [first, *(failed.pop(c.key, c) for c in plain), *failed.values()]

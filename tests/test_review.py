@@ -8,7 +8,7 @@ from stabilizer.calc import panel as pn
 from stabilizer.calc import tension as dt
 from stabilizer.calc.result import BAD, BEYOND, OK, OPEN
 from stabilizer.calc.solve import solve_part
-from stabilizer.gui.input_panel import _put_flow, read_rows
+from stabilizer.gui.input_panel import _put_flow, _with_shape, read_rows
 from stabilizer.gui.sheet_view import rows
 from stabilizer.model.material import find
 from stabilizer.model.project import Case, Plate, Profile, Project, Web
@@ -273,3 +273,101 @@ def test_saving_confirms_an_open_wall_cell(window):
     assert window.finish_editing() and window.session.part.walls[0][4] == 2
     table.editItem(table.item(0, 4))
     assert window.finish_editing() and Qt
+
+
+# ── třetí kolo ──────────────────────────────────────────────────────────────
+
+def test_soft_uprights_do_not_hide_flanges_and_rivets():
+    found = run(book(hole="", h=8, b1=8, tw=1, seam=25), (45, 120000), required=0.75)[1]
+    assert found["general"].state == OK and found["rivets"].state == found["chord"].state == BAD
+
+
+def test_mirrored_stringer_gives_the_same_result():
+    walls = ((-25, 0, -12, 0, 1.6), (-12, 0, -12, 28, .7), (-12, 28, 12, 28, 1.6), (12, 28, 12, 0, 2.4), (12, 0, 25, 0, 1.6))
+    found = []
+    for d in (1, -1):
+        mirrored = tuple((d * a, b, d * c, e, t) for a, b, c, e, t in walls)
+        part = replace(ZED, shape="own", offset=6, length=200, onset="ultimate", walls=mirrored)
+        found.append({k: c.rf for k, c in run(part, (600, 0, 0))[1].items()})
+    assert found[0] == pytest.approx(found[1]) and found[0]["wrinkling"] < 1
+
+
+def test_panel_that_buckles_as_a_whole_has_no_diagonal_tension():
+    """Přímý výpočet tlaku se smykem dává 0,94, interakční rovnice je přísnější."""
+    part = replace(ZED, shape="T", t=2, length=625, b=65, onset="ultimate")
+    found = [run(replace(part, rib=rib), (315, 195, 0))[1]["shear"].rf for rib in (0, 300)]
+    assert found[0] == pytest.approx(found[1]) and 0.75 < found[0] < 0.941
+
+
+def test_third_load_keeps_the_interaction_limit():
+    part = replace(PLATE, a=100, b=100, t=2)
+    both = run(part, (160, 0, 0, 160))[1]["onset"].rf
+    assert both < 1
+    for bend in (1, 20, 80):
+        assert run(part, (160, bend, 0, 160))[1]["onset"].rf <= both * 1.0001
+
+
+def test_shape_entered_by_walls_has_the_same_strength():
+    part = replace(ZED, t=.5, tw=2.5, length=100, onset="percent", percent=10)
+    hat = replace(part, shape="H", b1=24, b2=16, tw=1.6, c2=5)
+    for p in (part, hat):
+        assert run(p, (320, 0, 0))[1]["column"].rf == pytest.approx(run(_with_shape(p, "own"), (320, 0, 0))[1]["column"].rf)
+    assert [pn._tested(p) for p in (part, hat, replace(part, shape="T"), replace(part, c1=6))] == ["Z", "H", "", ""]
+
+
+def test_pressure_bending_counts_in_the_skin():
+    """Vetknutí w·L²/12 = 81,7 N·m dává v potahu 50,4 MPa."""
+    part = replace(ZED, onset="ultimate", b=40, tw=2.5, t=2.5, h=18, length=350, cs=4, cm=4, rib=500)
+    strength = run(part, (0, 417, 200), safety=1)[1]["strength"]
+    assert strength.state == BAD and abs(strength.sheet.values["f_o"]) == pytest.approx(50.39, rel=0.001)
+
+
+def test_shear_that_narrows_the_skin_lowers_the_compression_strength():
+    found = [run(SIDE, (40, shear, 0))[1]["shear"] for shear in (1e-6, 40)]
+    assert found[0].rf == pytest.approx(run(SIDE, (40, 0, 0))[1]["column"].rf, rel=0.2)
+    v = found[1].sheet.values
+    assert v["R_c"] <= v["U_N"] <= v["U"]
+
+
+def test_mesh_follows_the_shorter_side():
+    """Síť s 24 × 18 prvky na stranu dává 0,956."""
+    tall = Web(name="W", material=PLATE.material, cases=(), h=500, b=100, d=80, height=50, t=.8, hole="slot", row=False, onset="ultimate")
+    for part in (tall, replace(tall, h=100, b=500, d=50, height=80)):
+        assert run(part, (11.85,))[1]["onset"].rf == pytest.approx(0.956, rel=0.01)
+
+
+@pytest.mark.parametrize("edges", ["CCCC", "SSSS", "CSCS"])
+def test_nearly_flat_plate_is_not_stronger_than_a_flat_one(edges):
+    part = replace(PLATE, a=100, b=100, t=1, edges=edges)
+    flat, above, below = (run(replace(part, radius=r), (49, 0, 0, 49))[1]["onset"].rf for r in (0, 1501, 1499))
+    assert above == pytest.approx(flat) and flat <= below < 1.08 * flat
+
+
+def test_thin_skin_from_thick_stock_is_announced():
+    m = find("7075-T6", 1.6)
+    part = replace(ZED, material=m, skin=m, t=1)
+    assert len(part.notes()) == 1 and not replace(part, skin=find("7075-T6", 1)).notes()
+
+
+def test_tension_with_a_hinge_over_the_rib():
+    assert run(replace(ZED, cs=1, onset="ultimate"), (-100, 0, 10))[1]["bending"].state == OK
+
+
+def test_negligible_compression_does_not_crash():
+    part = Profile(name="I", material=PLATE.material, cases=(), shape="I", h=42, b1=20, tw=2, length=500, onset="ultimate")
+    assert run(part, (-15990, 213.3, 0))[1]["crippling"].state == OK
+
+
+GIRDERS = [book(hole="", end="bay", bay=200, bay_t=2.159, post=500, post_crush=220, post_out=50000), book(), book(hole="", pull=50),
+           book(hole="", seam=150), book(joint=400, rivets="countersunk"), book(hole="", double=True, cut=2000)]
+PANELS = [replace(ZED, onset="ultimate", b=40, tw=3, t=3, rib=300, pull=5000), replace(ZED, onset="ultimate", rib=300, pull=200), SIDE]
+
+
+@pytest.mark.parametrize("part, loads, blank", [
+    *((p, x, k) for p in GIRDERS for x in ((20, 0), (90, 40000), (130, 0), (200, 84500))
+      for k in ("seam", "joint", "pull", "crush", "modulus")),
+    *((p, x, k) for p in PANELS for x in ((100, 20, 0), (-1300, 360, 0), (60, 60, 0)) for k in ("rib", "pull"))])
+def test_missing_input_never_improves_the_verdict(part, loads, blank):
+    """Co nevyhoví s úplným zadáním, nesmí bez jednoho údaje vyhovět."""
+    if run(part, loads)[0] != OK:
+        assert run(replace(part, **{blank: 0}), loads)[0] != OK
