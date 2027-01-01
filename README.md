@@ -102,6 +102,7 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Buckling of a plate with a ring around the hole, 2 tests, to a plate without a hole | NASA CR-132548 | 1.69 / 0.93 | 0.81 / 0.69 |
 | Panel stringer in diagonal tension, peak to average stress | Niu, p. 518 | 1.22 | 1.22 |
 | Cylinder in torsion, stringer stress at failure | NACA TN 2661, example 1 | 20.6 ksi, measured 20.2 | 20.7 ksi |
+| The same cylinder with compression, stringer stress from the axial load | NACA TN 2661, example 2 | 10.55 ksi | 10.54 ksi |
 | Skin buckling of 7 stiffened cylinders in torsion | NACA TN 2662, Table 8 | calculated by NACA | within 10 % before the reduction of the curvature gain |
 | Five cylinders with Z stringers, torsion and compression | test, NACA TN 2662 | failing load | predicted 48 to 66 % of the failing load |
 | Three cylinders that failed in the skin, skin strength alone | test, NACA TN 2662 | failing load | predicted 75 to 88 % of the failing load |

@@ -354,7 +354,7 @@ class Panel(Stiffened):
             found.append(N_("Plocha žebra nesmí být záporná."))
         if self.radius < 0 or self.hoop < 0:
             found.append(N_("Poloměry nesmí být záporné."))
-        elif self.radius and self.radius <= max(float(np.ptp(self.section.points[:, 1])), self.b / 2):
+        elif self.radius and not self.misshapen() and self.radius <= max(float(np.ptp(self.section.points[:, 1])), self.b / 2):
             found.append(N_("Poloměr potahu musí být větší než výška výztuhy a než polovina rozteče výztuh."))
         return found
 
@@ -436,7 +436,7 @@ class Girder(Stiffened):
             if value > m.fcy + EPS:
                 found.append(N_("Napětí při cripplingu {v:g} MPa je vyšší než mez kluzu materiálu {m}, {f:g} MPa.", v=value,
                                 m=m.name, f=m.fcy))
-        return found + (self.unfit() if self.hole else [])
+        return found + (self.unfit() if self.hole and not self.misshapen() and self.rows else [])
 
     def unfit(self) -> list[Note]:
         """Otvor a prstenec, které se do pole nevejdou."""

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -25,14 +26,27 @@ LEVEL = (0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8, 0.
 ALLOWED = {"2024": (62.0, (27.5, 26.65, 25.7, 24.95, 24.35, 23.8, 23.4, 23.05, 22.8, 22.4, 22.1, 21.95, 21.8, 21.65, 21.55)),
            "7075": (72.0, (34.8, 33.45, 32.3, 31.25, 30.4, 29.7, 29.1, 28.65, 28.3, 27.9, 27.75, 27.65, 27.55, 27.5, 27.45))}
 CRIPPLING = {"2024": (26.0, 21.0), "7075": (32.5, 26.0)}                               # rov. 36 a 37, výztuhy z jedné a z obou stran
-NEED = N_("Požadavek na tah nezávisí na zatížení. Splněný RF neomezuje, u nesplněného je RF nejvýš poměr únosnosti a požadavku.")
+NEED = N_("Požadavek na tah nezávisí na zatížení, vyplývá z vln vybouleného plechu. Splněný RF neomezuje, při nesplněném se plech "
+          "nesmí vyboulit.")
 NO_ALLOY = N_("Zkoušky s diagonálním tahem jsou jen pro slitiny 2024-T3 a 7075-T6.")
 
 
 def family(m: Material) -> str:
-    """Slitina ze zkoušek; prázdné = žádná."""
-    return next((key for key, tempers in (("2024", ("T3", "T4")), ("7075", ("T6",)))
-                 if any(m.name.startswith(f"{key}-{t}") for t in tempers)), "")
+    """Slitina ze zkoušek; prázdné = žádná. Stavy T351 a T3511 jsou T3 po vyrovnání tahem, T42 a T62 zkoušky nepokrývají."""
+    found = re.match(r"(2024-T3|7075-T6)(?:511?)?(?!\d)", m.name)
+    return found[1][:4] if found else ""
+
+
+def constant(m: Material, skin: Material, double: bool) -> float:
+    """Konstanta pro zborcení výztuhy [ksi]; zkoušky mají plech i výztuhu ze stejné slitiny, jinak se bere nižší."""
+    return min(CRIPPLING[family(x)][double] for x in (m, skin))
+
+
+def constant_steps(sheet: Sheet, m: Material, skin: Material, double: bool) -> None:
+    sheet.given("C", constant(m, skin, double) * KSI, "MPa", N_("konstanta ze zkoušek, dolní okraj rozptylu"),
+                N_("NACA TN 2661, rov. 36 a 37"))
+    if family(m) != family(skin):
+        sheet.note(N_("Zkoušky měly plech i výztuhu ze stejné slitiny. Tady se liší, proto platí nižší z obou konstant."))
 
 
 def factor(ratio: float, curve: float = 0.0) -> float:
@@ -66,7 +80,10 @@ class Field:
             upright = -k * tan / (self.across + 0.5 * (1 - k) * across) / self.ea
             flange = -(k / tan / (self.along + 0.5 * (1 - k) * along) + push / tau) / self.el
             return tan * tan - (sheet - flange) / (sheet - upright + self.bow / tau)
-        return float(brentq(miss, 1e-4 if self.bow or push else 0.05, 20.0, xtol=1e-10))
+        high = 20.0
+        while miss(high) <= 0:                                 # velký tlak s malým smykem: vlny skoro kolmo k výztuze
+            high *= 4
+        return float(brentq(miss, 1e-4 if self.bow or push else 0.05, high, xtol=1e-10))
 
 
 def peak(ratio: float, k: float) -> float:
@@ -80,9 +97,9 @@ def allowed(m: Material, k: float) -> float:
     return float(np.interp(k, LEVEL, curve)) * m.ftu / top
 
 
-def forced(m: Material, k: float, ratio: float, double: bool) -> float:
+def forced(m: Material, k: float, ratio: float, double: bool, skin: Material | None = None) -> float:
     """Dovolené napětí výztuhy proti vynucenému zborcení paty od vln plechu; ``ratio`` je tloušťka paty k tloušťce plechu."""
-    elastic = CRIPPLING[family(m)][double] * KSI * k ** (2 / 3) * ratio ** (1 / 3)
+    elastic = constant(m, skin or m, double) * KSI * k ** (2 / 3) * ratio ** (1 / 3)
     fcy = m.core if m.clad else m.fcy
     if elastic <= 0:
         return 0.0

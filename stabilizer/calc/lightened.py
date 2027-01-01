@@ -172,11 +172,15 @@ def ring(part: Girder, q: float, project: Project) -> Check:
     need = sheet.calc("P_R", "2*j_u*q*D*t_r/(t_r + 0.8*t)", "N", N_("síla na nýty jedné poloviny prstence"),
                       N_("Niu, rov. 13.4.1, str. 547"))
     sheet.note(N_("Počítají se nýty na jedné straně otvoru mezi dvěma rovnoběžnými tečnami otvoru. Rozhoduje střih nebo otlačení."))
+    known = sheet.calc("RF_k", "min(RF_r, RF_s)", "", N_("rezerva prstence bez nýtů"))
+    if not part.hold and known < project.required:
+        sheet.note(N_("Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je."))
+        return judged("ring", RING, ULTIMATE, known, project.required, sheet)
     if not part.hold:
         return unjudged("ring", RING, ULTIMATE, N_("Zadejte únosnost nýtů prstence. Na jedné straně otvoru musí při početním zatížení "
                                                    "unést {p:.0f} N.", p=need), OPEN, sheet)
     sheet.given("P_a", part.hold, "N", N_("únosnost nýtů na jedné straně otvoru"), N_("zadal uživatel"))
     sheet.calc("RF_n", "P_a/P_R", "", N_("rezerva nýtů"))
     sheet.head(N_("Posouzení"))
-    rf = sheet.calc("RF", "min(RF_r, RF_s, RF_n)", "", N_("rezerva prstence"))
+    rf = sheet.calc("RF", "min(RF_k, RF_n)", "", N_("rezerva prstence"))
     return judged("ring", RING, ULTIMATE, rf, project.required, sheet)

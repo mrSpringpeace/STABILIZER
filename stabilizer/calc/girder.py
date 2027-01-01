@@ -92,7 +92,7 @@ class Tensioned:
         return self.k(x) * x * self.q / self.tangent(x)
 
     def forced(self, x: float) -> float:
-        return dt.forced(self.part.material, self.k(x), self.part.foot / self.part.t, self.part.double)
+        return dt.forced(self.part.material, self.k(x), self.part.foot / self.part.t, self.part.double, self.part.skin)
 
     def length(self, x: float) -> float:
         """Vzpěrná délka: oboustranné výztuhy podpírá napnutý plech, u jednostranných nahrazuje výstřednost poloviční délka."""
@@ -129,7 +129,12 @@ class Tensioned:
         p, force = self.part, self.upright(x) * self.effective
         if p.hole != "flanged":
             return force
-        return max(force, 0.0024 * self.area * x * self.q * p.between / p.t ** 2 * p.clear / (p.clear - p.d))
+        return max(force, self.least(x))
+
+    def least(self, x: float) -> float:
+        """Nejmenší síla na konci výztuhy u lemovaných otvorů, i bez diagonálního tahu."""
+        p = self.part
+        return 0.0024 * self.area * x * self.q * p.between / p.t ** 2 * p.clear / (p.clear - p.d)
 
     def edge(self, x: float) -> float:
         """Smykový tok v nýtech stojiny v pásnicích."""
@@ -323,8 +328,7 @@ def forced(now: Tensioned, project: Project) -> Check:
     sheet.numeric("m", dt.peak(part.b / part.length, now.k(1.0)), "", N_("největší k průměrnému napětí po délce výztuhy"),
                   N_("NACA TN 2661, obr. 15"))
     sheet.calc("s_m", "m*s_U", "MPa", N_("největší napětí výztuhy, v půlce délky"))
-    sheet.given("C", dt.CRIPPLING[dt.family(m)][part.double] * dt.KSI, "MPa",
-                N_("konstanta ze zkoušek, dolní okraj rozptylu"), N_("NACA TN 2661, rov. 36 a 37"))
+    dt.constant_steps(sheet, m, part.skin, part.double)
     sheet.calc("F_0_el", "C*k**(2/3)*(t_U/t)**(1/3)", "MPa", N_("dovolené napětí před opravou na plasticitu"),
                N_("NACA TN 2661, rov. 36 a 37"))
     sheet.given("n", m.n, "", N_("exponent křivky výztuhy, typická hodnota"), m.n_source)
@@ -407,7 +411,18 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
         if not part.seam:
             return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů stojiny v pásnici. Při početním zatížení musí unést "
                                                           "{a:.0f} N/mm.", a=edge), OPEN, sheet)
-        rf = dt.reach(lambda x: now.edge(x) / part.seam)
+        if flanged:
+            sheet.given("d_c", part.between, "mm", N_("šířka pole, u oboustranných výztuh světlá, u jednostranných mezi řadami nýtů"))
+            sheet.given("A_U", now.area, "mm²", N_("plocha výztuhy, u oboustranných obou"))
+            end = sheet.calc("P_U", "0.0024*A_U*j_u*q*d_c/t**2*h_c/(h_c - D)", "N",
+                             N_("nejmenší síla na konci výztuhy u lemovaných otvorů"), N_("Niu, rov. 13.3.7, str. 542"))
+            if not part.joint and now.edge(project.required) <= part.seam:
+                return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů na konci výztuhy. Při početním zatížení musí unést "
+                                                              "{b:.0f} N.", b=end), OPEN, sheet)
+        joint = part.joint if flanged and part.joint else math.inf
+        if flanged and part.joint:
+            sheet.given("P_e", part.joint, "N", N_("únosnost nýtů na konci výztuhy"), N_("zadal uživatel"))
+        rf = dt.reach(lambda x: max(now.edge(x) / part.seam, now.least(x) / joint if flanged else 0.0))
         sheet.numeric("RF", rf, "", N_("rezerva nýtů"))
         return judged("rivets", JOINTS, ULTIMATE, rf, project.required, sheet)
     sheet.head(N_("Nýty na konci výztuhy"))
@@ -442,6 +457,13 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
     sheet.numeric("s_m", now.top(1.0), "MPa", N_("největší napětí výztuhy při početním zatížení"),
                   N_("list Zborcení výztuhy vlnami stojiny"))
     needs = {"a": edge, "b": end, "c": pull}
+    seam, joint = part.seam or math.inf, part.joint or math.inf
+    x = dt.reach(lambda x: max(now.edge(x) / seam, now.end(x) / joint, now.top(x) / between))
+    complete = part.seam and part.joint and part.pull and (part.cut or not part.double)
+    if x < project.required and not complete:
+        sheet.note(N_("Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je."))
+        sheet.numeric("RF", x, "", N_("rezerva nýtů"))
+        return judged("rivets", JOINTS, ULTIMATE, x, project.required, sheet)
     if not (part.seam and part.joint and part.pull and (part.cut or not part.double)):
         reason = N_("Zadejte únosnosti nýtů. Při početním zatížení musí unést: stojina v pásnici {a:.0f} N/mm, konec výztuhy {b:.0f} N, "
                     "jeden nýt výztuhy v tahu {c:.0f} N.", **needs)
@@ -450,11 +472,17 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
                         "{b:.0f} N, jeden nýt výztuhy v tahu {c:.0f} N a ve střihu {d:.0f} N.",
                         **needs, d=sheet.values["P_R"] * part.pitch / part.length)
         return unjudged("rivets", JOINTS, ULTIMATE, reason, OPEN, sheet)
-    x = dt.reach(lambda x: max(now.edge(x) / part.seam, now.end(x) / part.joint, now.top(x) / between))
+    if flanged and part.pull < pull and x >= project.required:
+        return unjudged("rivets", JOINTS, ULTIMATE, N_("Postup pro lemované otvory vyžaduje, aby jeden nýt výztuhy unesl v tahu aspoň "
+                                                       "{c:.0f} N.", c=pull), BEYOND, sheet)
     sheet.head(N_("Posouzení"))
     sheet.numeric("x_n", x, "", N_("násobek početního zatížení, při kterém první z nýtů nebo plech mezi nimi dosáhne únosnosti"))
     sheet.note(dt.NEED)
-    rf = sheet.calc("RF", "x_n" if part.pull >= pull else "min(x_n, P_t/P_n)", "", N_("rezerva nýtů"))
+    if part.pull >= pull:
+        rf = sheet.calc("RF", "x_n", "", N_("rezerva nýtů"))
+    else:
+        sheet.given("x_b", now.q_cr / now.q, "", N_("násobek početního zatížení při vyboulení stojiny"), LISTED)
+        rf = sheet.calc("RF", "min(x_n, x_b)", "", N_("rezerva nýtů"))
     return judged("rivets", JOINTS, ULTIMATE, rf, project.required, sheet)
 
 
@@ -483,6 +511,11 @@ def chord(now: Tensioned, moment: float, project: Project, buckled: bool, most: 
                       N_("NACA TN 2661, obr. 18"))
         turn = sheet.calc("M_F", "k*C_3*j_u*q*b**2*T/12/1000", "N·m", N_("místní ohyb pásnice nad výztuhou, uprostřed pole poloviční"),
                           N_("NACA TN 2661, kap. 4.16"))
+    if part.crush and not part.modulus and bend > part.crush / project.required:
+        sheet.given("F_cc", part.crush, "MPa", N_("napětí při cripplingu pásnice"), N_("zadal uživatel"))
+        sheet.note(N_("Chybí průřezový modul pásnice. Nevyhovuje ale už samotný ohyb nosníku."))
+        rf = sheet.calc("RF", "F_cc/s_b", "", N_("rezerva pásnice"))
+        return judged("chord", CHORD, ULTIMATE, rf, project.required, sheet)
     if not part.crush or not part.modulus:
         reason = N_("Zadejte napětí při cripplingu a průřezový modul pásnice. Při početním zatížení ji tlačí {a:.0f} MPa a místně ohýbá "
                     "{b:.0f} N·m.", a=bend + extra, b=turn)
@@ -586,7 +619,7 @@ def _bay(now: Tensioned, project: Project, sheet: Sheet) -> Check:
     sheet.given("h_k", part.bay_h or part.clear, "mm", N_("největší výška pole mezi vodorovnými výztuhami"))
     short, long = ("b_k", "h_k") if part.bay <= (part.bay_h or part.clear) else ("h_k", "b_k")
     pl.material_steps(sheet, m)
-    sheet.given("lam", pl.cladding(m.clad, part.t), "", N_("redukce tloušťky plátováním, 1 = bez plátování"),
+    sheet.given("lam", pl.cladding(m.clad, part.bay_t), "", N_("redukce tloušťky plátováním, 1 = bez plátování"),
                 N_("Niu, obr. 11.2.6, str. 458"))
     sheet.calc("k_s", f"5.34 + 4*({short}/{long})**2", "", N_("součinitel boulení smykem, kloubové okraje"),
                N_("Gerard, Becker, NACA TN 3781"))
@@ -640,7 +673,7 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
         last = end(now, project)
         out += [last] if last else []
         # pod vyboulením platí rezerva za jeho hranicí, jen když je posouzené všechno, co po něm rozhoduje
-        if buckled or flanged or all(c.state == OK or (c.state == BAD and c.key != "rivets") for c in out):
+        if buckled or flanged or all(c.state in (OK, BAD) for c in out):
             return [first, *out]
     return [first, unbuckled(part, q, project, x), *around, rivets(now, project, False),
             chord(now, moment, project, False, x / project.to_ultimate)]

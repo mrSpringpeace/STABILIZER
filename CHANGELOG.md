@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.0
+
+An independent review before 1.0 found cases where a part came out better than it should. All are fixed and covered by tests.
+**Recalculate parts from older versions, especially those listed here.**
+
+- Pasting load cases: a column of numbers under an unknown heading is refused instead of being read as case names
+- Plates: a third load component no longer switches off the interaction equation under plasticity; the gain from curvature no
+  longer hides an edge stiffener that twists under its own compression
+- Stiffened panels: suction on the skin loads the rivets even without compression; skin and stringers with different elastic
+  moduli share tension by stiffness; above R/t = 1500 the whole panel gets no gain from curvature either; under combined
+  compression and shear the effective skin width follows NACA TN 2661, Eq. 59 and 60
+- Webs with stiffeners: rivets at the stiffener end are checked with flanged holes even outside the range of diagonal tension;
+  the end bay uses the cladding reduction for its own thickness
+- Diagonal tension: only 2024-T3 and 7075-T6 with their stress-relieved tempers; for a stiffener of another alloy the lower test
+  constant applies. When the rivets cannot hold the waves of the sheet, RF ends at buckling
+- Missing rivet strengths no longer hide a failure that can already be seen from the other input
+- A disconnected or empty section of your own is reported instead of freezing the program, and a very small shear with high
+  compression no longer stops the calculation
+
 ## 0.11.1
 
 - Webs with stiffeners: when the web does not buckle up to ultimate load, RF above 1 left out the checks that govern after

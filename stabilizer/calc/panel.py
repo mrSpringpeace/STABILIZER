@@ -36,7 +36,7 @@ OFFSET = RegularGridInterpolator(              # účinné odsazení nýtu f/tw 
 CORNERS = {"Z": (3, ((0, 1.26),)), "U": (3, ((0, 1.26),)), "H": (6, ((0.39, 1.16), (0.63, 1.2), (1.0, 1.35), (1.25, 1.42)))}
 WIDTH, GERARD = N_("Niu, rov. 14.2.1 a obr. 14.2.3, str. 611"), N_("Gerard, NACA TN 3785, rov. 1")
 JOHNSON, SEMONIAN = N_("Niu, rov. 10.8.1, str. 450"), N_("NACA TN 3785, rov. 20 a obr. 14")
-STRIPS = N_("metoda konečných pásů")
+STRIPS, SUCTION = N_("metoda konečných pásů"), N_("Nýty při sání")
 ONSET_SKIN, ONSET_STRINGER = N_("Boulení potahu"), N_("Boulení výztuhy")
 COLUMN, RIVETED, WRINKLING = N_("Vzpěr panelu"), N_("Boulení mezi nýty"), N_("Zvlnění potahu")
 BENDING, SHEARED = N_("Ohyb tlakem na potah"), N_("Smyk panelu")
@@ -518,18 +518,45 @@ def wrinkling(part: Panel, flow: float, project: Project, air: float = 0.0) -> C
     sheet.given("m", len(part.rows), "", N_("počet řad nýtů jedné výztuhy"))
     sheet.calc("P_n", "E_p/(1 - nu**2)/q**3*(3*q + b_w/t_w)/(3*q + 4*b_w/t_w)*t/5*s/m", "N",
                N_("tah v jednom nýtu při zvlnění"), N_("Niu, rov. 14.4.7, str. 625"))
+    alone = sheet.values["N_w"] / (project.to_ultimate * flow)
+    if not part.pull and alone < project.required:
+        sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
+        sheet.note(N_("Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je."))
+        rf = sheet.calc("RF", "N_w/(j_u*N_x)", "", N_("rezerva do zvlnění potahu"))
+        return judged("wrinkling", WRINKLING, ULTIMATE, rf, project.required, sheet)
     if not part.pull:
         need = N_("Zadejte únosnost nýtu v tahu. Při zvlnění musí jeden nýt unést {p:.0f} N.", p=sheet.values["P_n"])
         return unjudged("wrinkling", WRINKLING, ULTIMATE, need, OPEN, sheet)
     sheet.given("P_t", part.pull, "N", N_("únosnost nýtu v tahu"), N_("zadal uživatel"))
     if air < 0:
-        sheet.given("p", -air, "kPa", N_("sání na vnější straně potahu"))
-        sheet.calc("Q", "p/1000*b*s/m", "N", N_("tah v jednom nýtu od sání"))
+        _sucked(sheet, part, air)
     sheet.head(N_("Posouzení"))
     sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
     formula = "min(N_w/N_x, P_t/(P_n*N_x/N_w + Q))/j_u" if air < 0 else "N_w*min(1, P_t/P_n)/(j_u*N_x)"
     rf = sheet.calc("RF", formula, "", N_("rezerva do zvlnění potahu nebo utržení nýtů"))
     return judged("wrinkling", WRINKLING, ULTIMATE, rf, project.required, sheet)
+
+
+def _sucked(sheet: Sheet, part: Panel, air: float) -> float:
+    sheet.given("p", -air, "kPa", N_("sání na vnější straně potahu"))
+    sheet.given("b", part.b, "mm", N_("rozteč výztuh"))
+    sheet.given("s", part.pitch, "mm", N_("rozteč nýtů"))
+    sheet.given("m", len(part.rows), "", N_("počet řad nýtů jedné výztuhy"))
+    return sheet.calc("Q", "p/1000*b*s/m", "N", N_("tah v jednom nýtu od sání"))
+
+
+def suction(part: Panel, air: float, project: Project) -> Check:
+    """Sání táhne potah od výztuh i bez tlaku podél nich."""
+    sheet = Sheet()
+    force = _sucked(sheet, part, air)
+    sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
+    sheet.note(N_("Páčení hlavy nýtu ohybem potahu výpočet nezahrnuje."))
+    if not part.pull:
+        reason = N_("Zadejte únosnost nýtu v tahu. Sání při početním zatížení táhne za jeden nýt {p:.0f} N.", p=force * project.to_ultimate)
+        return unjudged("suction", SUCTION, ULTIMATE, reason, OPEN, sheet)
+    sheet.given("P_t", part.pull, "N", N_("únosnost nýtu v tahu"), N_("zadal uživatel"))
+    rf = sheet.calc("RF", "P_t/(j_u*Q)", "", N_("rezerva nýtů při sání"))
+    return judged("suction", SUCTION, ULTIMATE, rf, project.required, sheet)
 
 
 def _free_wall(part: Panel, values: dict[str, float]) -> float:
@@ -648,10 +675,10 @@ def _outside(part: Panel) -> Note | None:
     return None
 
 
-def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sheet, column_check: Check,
+def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sheet, skin_onset: Check, column_check: Check,
               pressed: list[Check]) -> list[Check]:
     """Panel po vyboulení potahu smykem: výztuha, potah a nýty. NACA TN 2661, kap. 9 až 11, a Niu, kap. 12.5."""
-    flow, shear, _air = loads
+    flow, shear, air = loads
     if trouble := _outside(part) or (column_check.reason if "F" not in column_check.sheet.values else None):
         return [unjudged("shear", SHEARED, ULTIMATE, trouble, BEYOND, start)]
     if not part.rib:
@@ -667,7 +694,8 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
     loose = bool(size and part.floating)
     field = dt.Field(part.skin.e, part.skin.nu, part.skin.e, m.e, part.rib / lt, area / bt, bow)
     rise = 300 * part.t / size * (2.0 if loose else min(part.length / part.b, 2.0)) if size else 0.0
-    axial = _axial(part, flow * j)
+    held = _share(loads, skin_onset)
+    axial = _axial(part, flow * j, *held)
 
     def k(x: float) -> float:
         return dt.factor(x * j / v["x_cr"], rise)
@@ -695,8 +723,9 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
     if flow < 0:
         sheet.note(N_("Tah podél výztuh tlaku od diagonálního tahu ulevuje, program to nezapočítává."))
     if flow > 0:
+        sheet.given("R_C", held[0], "", N_("podíl tlaku na vyboulení, zmenšuje spolupůsobící šířku"), N_("NACA TN 2661, rov. 57 a 60"))
         sheet.numeric("f_N", axial(1.0), "MPa", N_("tlak ve výztuze od Nx, její zkrácení mění úhel"),
-                      N_("NACA TN 2661, kap. 11"))
+                      N_("NACA TN 2661, rov. 59 a 60"))
     sheet.numeric("T", tan(1.0), "", N_("tangens úhlu diagonálního tahu, z rovnosti přetvoření"),
                   N_("NACA TN 2661, rov. 30 a 44") if size else N_("NACA TN 2661, rov. 30"))
     sheet.calc("s_t", "k*tau/T/(A_s/(b*t) + 0.5*(1 - k)*R_T)", "MPa", N_("tlak ve výztuze od diagonálního tahu"),
@@ -719,11 +748,10 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
     sheet.given("t_a", part.foot, "mm", N_("tloušťka paty"))
     ratio = part.b / part.length
     sheet.numeric("m", dt.peak(ratio, k(1.0)), "", N_("největší k průměrnému napětí po délce výztuhy"), N_("NACA TN 2661, obr. 15"))
-    sheet.given("C", dt.CRIPPLING[dt.family(m)][0] * dt.KSI, "MPa", N_("konstanta ze zkoušek, dolní okraj rozptylu"),
-                N_("NACA TN 2661, rov. 36 a 37"))
+    dt.constant_steps(sheet, m, part.skin, False)
     sheet.calc("F_0_el", "C*k**(2/3)*(t_a/t)**(1/3)", "MPa", N_("dovolené napětí před opravou na plasticitu"),
                N_("NACA TN 2661, rov. 36 a 37"))
-    forced = sheet.numeric("F_0", dt.forced(m, k(1.0), part.foot / part.t, False), "MPa",
+    forced = sheet.numeric("F_0", dt.forced(m, k(1.0), part.foot / part.t, False, part.skin), "MPa",
                            N_("dovolené napětí proti zborcení paty vlnami potahu, řešení rovnice F = Es/E · F_el"),
                            N_("NACA TN 2661, kap. 4.10"))
     inward = _pressed_in(sheet, part, column_check, axial(1.0)) if size else None
@@ -741,7 +769,7 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
     def used(x: float) -> float:
         if k(x) < 1e-9:
             return x / rf_c
-        s, foot = stress(x), dt.peak(ratio, k(x)) / dt.forced(m, k(x), part.foot / part.t, False)
+        s, foot = stress(x), dt.peak(ratio, k(x)) / dt.forced(m, k(x), part.foot / part.t, False, part.skin)
         if not inward:
             return x / rf_c + s * max(1 / limit, foot)
         near, far = inward.at(k(x) * x * tau * tan(x), axial(x) + s)
@@ -761,10 +789,10 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
                  N_("NACA TN 2661, obr. 19"))
     skin.calc("D", "0.3*tanh(A_z/(L*t)) + 0.1*tanh(A_s/(b*t))", "", N_("tuhost mříže výztuh a žeber"), N_("NACA TN 2661, rov. 54"))
     skin.calc("F_all", "F_b*(0.65 + D)", "MPa", N_("dovolené napětí potahu"), N_("NACA TN 2661, rov. 53; Niu, rov. 12.5.7"))
-    pull = max(-flow, 0.0) * j * part.b / (area + bt) / part.skin.ftu
+    pull = max(-flow, 0.0) * j * part.b * part.skin.e / (area * m.e + bt * part.skin.e) / part.skin.ftu
     if pull:
         skin.given("N_x", flow, "N/mm", N_("zadané zatížení na jednotku šířky, tlak kladně"))
-        skin.calc("R_t", "-j_u*N_x*b/(A_s + b*t)/F_tu", "", N_("využití potahu v tahu podél výztuh"))
+        skin.calc("R_t", "-j_u*N_x*b*E_p/(A_s*E + b*t*E_p)/F_tu", "", N_("využití potahu v tahu podél výztuh"))
         skin.note(N_("Využití smykem a tahem se sčítají, to je na bezpečné straně."))
     skin.calc("U", "tau_m/F_all + R_t" if pull else "tau_m/F_all", "", N_("využití při početním zatížení"))
 
@@ -787,18 +815,42 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
                                                        p=need), OPEN, ties))
         return out
     ties.given("P_t", part.pull, "N", N_("únosnost nýtu v tahu"), N_("zadal uživatel"))
-    rf = ties.calc("R", "P_t/P_n", "", N_("poměr únosnosti a požadavku"))
+    ties.calc("R", "P_t/P_n", "", N_("poměr únosnosti a požadavku"))
     ties.note(dt.NEED)
-    out.append(judged("ties", TIES, ULTIMATE, math.inf if rf >= 1 else rf, project.required, ties))
+    ties.given("x_cr", v["x_cr"], "", N_("násobek zadaného zatížení při vyboulení potahu"), N_("list Boulení potahu"))
+    ties.given("j_u", j, "", N_("početní zatížení jako násobek zadaného"))
+    if air < 0:
+        _sucked(ties, part, air)
+        rf = ties.calc("RF", "max((P_t - P_n)/(j_u*Q), min(x_cr, P_t/Q)/j_u)", "",
+                       N_("rezerva nýtů, sání se k požadavku přičítá; do vyboulení potahu táhne nýty jen sání"))
+    elif part.pull >= need:
+        rf = math.inf
+    else:
+        rf = ties.calc("RF", "x_cr/j_u", "", N_("rezerva do vyboulení potahu"))
+    out.append(judged("ties", TIES, ULTIMATE, rf, project.required, ties))
     return out
 
 
-def _axial(part: Panel, flow: float) -> Callable[[float], float]:
-    """Tlak ve výztuze od osového toku podle jeho násobku, potah nese jen spolupůsobící šířkou. Tah se nezapočítává."""
+def _share(loads: tuple[float, ...], skin_onset: Check) -> tuple[float, float]:
+    """R^C z rov. 57, tedy tlak při společném vyboulení k tlaku, který by potah vyboulil sám, a tento tlak [MPa]."""
+    v = skin_onset.sheet.values
+    if loads[0] <= 0 or "f" not in v:
+        return 1.0, math.inf
+    return float(np.clip(v["f"] / v["F_c"] * (1.0 if loads[2] else v["x_cr"]), 0.0, 1.0)), v["F_c"]
+
+
+def _axial(part: Panel, flow: float, share: float, critical: float) -> Callable[[float], float]:
+    """Tlak ve výztuze od osového toku podle jeho násobku, TN 2661, rov. 59 a 60. Tah se nezapočítává.
+
+    Spolupůsobící šířku potahu zmenšuje smyk: 0,89·R^C·√(σ_cr/σ), kde σ_cr = R^C·``critical``.
+    """
     if flow <= 0:
         return lambda _x: 0.0
-    grid = np.geomspace(1e-3, 1, 60) * part.material.fcy
-    loads = [working(part, float(f)).load for f in grid]
+    skin, m = part.skin, part.material
+    grid = np.geomspace(1e-4, 1, 200) * m.fcy
+    top = np.minimum(grid * skin.e / m.e, skin.fcy)
+    width = np.minimum(0.89 * share * np.sqrt(share * critical / top), 1.0) * part.b
+    loads = part.section.area * grid + top * width * part.t
 
     def stress(x: float) -> float:
         load = x * flow * part.b
@@ -887,9 +939,9 @@ def overall(part: Panel, loads: tuple[float, ...], project: Project) -> Check:
 
 def _shell(part: Panel) -> general.Shell | None:
     """Zakřivený panel s výztuhami rozprostřenými po šířce."""
-    if not part.radius:
-        return None
     skin = part.skin
+    if not part.radius or part.radius > curved.ROUND * pl.cladding(skin.clad, part.t) * part.t:
+        return None
     wall = skin.e * part.t
     along = wall + part.material.e * part.section.area / part.b
     return general.Shell(1 / part.radius, 1 / along, 1 / wall, 2 * (1 + skin.nu) / wall - 2 * skin.nu / along)
@@ -926,16 +978,18 @@ def sheared(part: Panel, loads: tuple[float, ...], project: Project, skin_onset:
     else:
         sheet.numeric("k_g", flat, "", N_("součinitel široké ortotropní desky kloubově podepřené na žebrech"),
                       N_("vlastní číslo, shoda s Timošenkem a Gerem"))
+        if part.radius:
+            sheet.note(N_("R/t je větší než {n}, přínos zakřivení program nezapočítává.", n=curved.ROUND))
     sheet.calc("N_g", "1000*k_g*(D_1**3*D_2)**(1/4)/L**2", "N/mm", N_("smykový tok při vyboulení celého panelu"))
     stiff, buckled = sheet.values["N_g"] >= sheet.values["F_s"] * sheet.values["t_e"], x < project.to_ultimate * project.required
     if stiff and buckled:
         sheet.note(N_("Potah se vyboulí dřív než při početním zatížení, výztuhy zůstanou rovné a vznikne diagonální tah."))
-        return tensioned(part, loads, project, sheet, column_check, pressed)
+        return tensioned(part, loads, project, sheet, skin_onset, column_check, pressed)
     if stiff:                                            # s úplným zadáním jde rezerva spočítat i za vyboulení potahu
         further = copy.deepcopy(sheet)
         further.note(N_("Při početním zatížení se potah nevyboulí. Rezerva počítá s diagonálním tahem, který vznikne při vyšším."))
-        found = tensioned(part, loads, project, further, column_check, pressed)
-        if all(c.state == OK or (c.state == BAD and c.key != "ties") for c in found):
+        found = tensioned(part, loads, project, further, skin_onset, column_check, pressed)
+        if all(c.state in (OK, BAD) for c in found):
             return found
     sheet.head(N_("Posouzení"))
     worst = min((c for c in pressed if c.rf is not None), key=lambda c: c.rf, default=None)  # type: ignore[arg-type, return-value]
@@ -955,26 +1009,32 @@ def strength(part: Panel, loads: tuple[float, ...], project: Project) -> Check:
     sheet, m = Sheet(), part.material
     sheet.given("A_s", part.section.area, "mm²", N_("plocha výztuhy ze střednic stěn"))
     sheet.given("b", part.b, "mm", N_("rozteč výztuh"))
+    skin = part.skin
     sheet.given("t", part.t, "mm", N_("tloušťka potahu"))
-    fty, ftu = min(m.fty, part.skin.fty), min(m.ftu, part.skin.ftu)
-    if flow > 0:
-        fty = min(fty, m.fcy, part.skin.fcy)
-    sheet.given("F_ty", fty, "MPa", N_("mez kluzu, menší z obou materiálů") if flow > 0 else N_("mez kluzu v tahu, menší z obou materiálů"))
-    sheet.given("F_tu", ftu, "MPa", N_("pevnost v tahu, menší z obou materiálů"))
+    sheet.given("E", m.e, "MPa", N_("modul pružnosti výztuhy"), m.source)
+    sheet.given("E_p", skin.e, "MPa", N_("modul pružnosti potahu"), skin.source)
     sheet.given("N_x", flow, "N/mm", N_("zadané zatížení na jednotku šířky, tlak kladně"))
-    sheet.calc("f", "abs(N_x)*b/(A_s + b*t)", "MPa", N_("napětí v plném průřezu"))
+    sheet.calc("f_p", "abs(N_x)*b*E_p/(A_s*E + b*t*E_p)", "MPa", N_("napětí v potahu, průřez je plný a protahuje se stejně"))
+    sheet.calc("f_v", "f_p*E/E_p", "MPa", N_("napětí ve výztuze"))
     sheet.given("j_l", project.to_ultimate / project.safety, "", N_("provozní zatížení jako násobek zadaného"))
     sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
-    rf = []
+    rf, used = [], "f_p"
     if shear:
         sheet.given("N_xy", abs(shear), "N/mm", N_("zadaný smykový tok"))
-        sheet.given("F_su", part.skin.fsu, "MPa", N_("pevnost potahu ve smyku"), part.skin.source)
+        sheet.given("F_su", skin.fsu, "MPa", N_("pevnost potahu ve smyku"), skin.source)
         sheet.calc("tau", "N_xy/t", "MPa", N_("smykové napětí"))
-        sheet.calc("s_v", "sqrt(f**2 + 3*tau**2)", "MPa", N_("srovnávací napětí"), N_("von Mises"))
+        used = "s_v"
+        sheet.calc("s_v", "sqrt(f_p**2 + 3*tau**2)", "MPa", N_("srovnávací napětí v potahu"), N_("von Mises"))
         rf.append(sheet.calc("RF_s", "F_su/(j_u*tau)", "", N_("smyk při početním zatížení")))
-    rf.append(sheet.calc("RF_y", f"F_ty/(j_l*{'s_v' if shear else 'f'})", "", N_("kluz při provozním zatížení")))
-    if flow <= 0:
-        rf.append(sheet.calc("RF_t", f"F_tu/(j_u*{'s_v' if shear else 'f'})", "", N_("tah při početním zatížení")))
+    for tag, metal, name, text in (("p", skin, used, N_("mez kluzu potahu")), ("v", m, "f_v", N_("mez kluzu výztuhy"))):
+        if name == "f_v" and not flow:
+            continue
+        sheet.given(f"F_y{tag}", min(metal.fty, metal.fcy) if flow > 0 else metal.fty, "MPa", text, metal.source)
+        rf.append(sheet.calc(f"RF_y{tag}", f"F_y{tag}/(j_l*{name})", "", N_("kluz při provozním zatížení")))
+        if flow <= 0:
+            sheet.given(f"F_u{tag}", metal.ftu, "MPa", N_("pevnost potahu v tahu") if tag == "p" else N_("pevnost výztuhy v tahu"),
+                        metal.source)
+            rf.append(sheet.calc(f"RF_u{tag}", f"F_u{tag}/(j_u*{name})", "", N_("tah při početním zatížení")))
     sheet.note(N_("Oslabení dírami pro nýty výpočet nezahrnuje."))
     title = N_("Pevnost se smykem") if shear else N_("Pevnost v tahu")
     return judged("strength", title, ULTIMATE, min(rf), project.required, sheet)
@@ -996,6 +1056,8 @@ def check(part: Panel, loads: tuple[float, ...], project: Project) -> list[Check
         if air:
             pressed.append(bending(part, loads, project, basis))
     out += pressed
+    if air < 0:
+        out.append(suction(part, air, project))
     if shear:
         first = basis[0] if basis else column(part, 1.0, project)       # bez tlaku jen kvůli dovolenému napětí
         out += sheared(part, loads, project, out[0], first, pressed)

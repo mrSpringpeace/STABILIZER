@@ -789,11 +789,9 @@ EN: dict[str, str] = {
     "exponent křivky potahu, typická hodnota": "skin curve exponent, typical value",
     "materiál potahu": "skin material",
     "mez kluzu potahu v tlaku": "compressive yield strength of the skin",
-    "mez kluzu v tahu, menší z obou materiálů": "tensile yield strength, lower of the two materials",
     "mez kluzu výztuhy v tlaku": "compressive yield strength of the stiffener",
     "modul pružnosti potahu": "elastic modulus of the skin",
     "modul pružnosti výztuhy": "elastic modulus of the stiffener",
-    "napětí v plném průřezu": "stress in the full section",
     "napětí v potahu před vyboulením": "stress in the skin before buckling",
     "napětí v potahu u nýtů, nejvýš mez kluzu potahu": "skin stress at the rivets, at most the skin yield strength",
     "napětí ve výztuze v tu chvíli, nejvýš crippling": "stringer stress at that moment, at most crippling",
@@ -801,7 +799,6 @@ EN: dict[str, str] = {
     "nejmenší tloušťka výztuhy": "smallest stringer thickness",
     "nosná šířka potahu mezi výztuhami": "effective skin width between stringers",
     "nosná šířka potahu pod výztuhou": "effective skin width under the stringer",
-    "pevnost v tahu, menší z obou materiálů": "tensile strength, lower of the two materials",
     "plastická redukce potahu": "plasticity reduction of the skin",
     "plná plocha výztuhy s potahem": "full area of stringer and skin",
     "plocha nosného potahu": "effective skin area",
@@ -912,7 +909,6 @@ EN: dict[str, str] = {
     "list Boulení potahu": "sheet Skin buckling",
     "list Vzpěr panelu": "sheet Panel column strength",
     "list Zvlnění potahu": "sheet Skin wrinkling",
-    "mez kluzu, menší z obou materiálů": "yield strength, the lower of the two materials",
     "moment setrvačnosti": "moment of inertia",
     "moment setrvačnosti výztuhy s celým potahem": "moment of inertia of the stringer with the full skin",
     "nejmenší rezerva z kontrol tlaku a ohybu bez smyku": "lowest reserve of the compression and bending checks without shear",
@@ -1046,9 +1042,6 @@ EN: dict[str, str] = {
         "The skin buckles below ultimate load, the stringers stay straight and diagonal tension develops.",
     "Potah se vyboulí smykem dřív než při početním zatížení. Pro diagonální tah zadejte plochu průřezu pásnice žebra.":
         "The skin buckles in shear below ultimate load. Enter the area of the rib flange for the diagonal tension calculation.",
-    "Požadavek na tah nezávisí na zatížení. Splněný RF neomezuje, u nesplněného je RF nejvýš poměr únosnosti a požadavku.":
-        "The tension requirement does not depend on the load. Once met, it does not limit RF; if not met, RF is at most the "
-        "ratio of strength to requirement.",
     "Pružné boulení mezi výztuhami": "Elastic buckling between stiffeners",
     "Průřez výztuhy": "Stiffener section",
     "Pásnice": "Flanges",
@@ -1448,7 +1441,6 @@ EN: dict[str, str] = {
         ("The limit comes from torsion tests of 2024-T3 cylinders. General instability of the whole fuselage in bending and "
          "compression is not assessed."),
     "NACA TN 2661, kap. 10.5; Niu, rov. 12.5.18": "NACA TN 2661, Sec. 10.5; Niu, Eq. 12.5.18",
-    "NACA TN 2661, kap. 11": "NACA TN 2661, Sec. 11",
     "NACA TN 2661, obr. 34": "NACA TN 2661, Fig. 34",
     "NACA TN 2661, rov. 30 a 44": "NACA TN 2661, Eqs. 30 and 44",
     "NACA TN 2661, rov. 47; Niu, rov. 12.5.24": "NACA TN 2661, Eq. 47; Niu, Eq. 12.5.24",
@@ -1628,4 +1620,45 @@ EN: dict[str, str] = {
     "Žebro s prstenci kolem otvorů": "Rib with rings around holes",
     "Při početním zatížení se potah nevyboulí. Rezerva počítá s diagonálním tahem, který vznikne při vyšším.":
         "The skin does not buckle at ultimate load. The reserve counts on the diagonal tension that develops at a higher load.",
+    "Chybí průřezový modul pásnice. Nevyhovuje ale už samotný ohyb nosníku.":
+        "The section modulus of the flange is missing, but the beam bending alone already fails.",
+    "Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je.": "The rivet strength is missing, but what has been entered already fails.",
+    "Další složka zatížení únosnost nezvýší, proto rozhoduje nejpřísnější z kontrolních hodnot.":
+        "Another load component does not raise the strength, so the strictest of the check values governs.",
+    "NACA TN 2661, rov. 57 a 60": "NACA TN 2661, Eq. 57 and 60",
+    "NACA TN 2661, rov. 59 a 60": "NACA TN 2661, Eq. 59 and 60",
+    "Nýty při sání": "Rivets under suction",
+    "Postup pro lemované otvory vyžaduje, aby jeden nýt výztuhy unesl v tahu aspoň {c:.0f} N.":
+        "The procedure for flanged holes requires each stiffener rivet to carry at least {c:.0f} N in tension.",
+    ("Požadavek na tah nezávisí na zatížení, vyplývá z vln vybouleného plechu. Splněný RF neomezuje, při nesplněném se plech nesmí "
+     "vyboulit."):
+        ("The tension requirement does not depend on the load, it comes from the waves of the buckled sheet. When met it does not "
+         "limit RF, when not met the sheet must not buckle."),
+    "Páčení hlavy nýtu ohybem potahu výpočet nezahrnuje.": "Prying of the rivet head by skin bending is not included.",
+    "Zadejte únosnost nýtu v tahu. Sání při početním zatížení táhne za jeden nýt {p:.0f} N.":
+        "Enter the tension strength of a rivet. At ultimate load suction pulls each rivet with {p:.0f} N.",
+    "Zadejte únosnost nýtů na konci výztuhy. Při početním zatížení musí unést {b:.0f} N.":
+        "Enter the strength of the rivets at the stiffener end. At ultimate load they must carry {b:.0f} N.",
+    "Zkoušky měly plech i výztuhu ze stejné slitiny. Tady se liší, proto platí nižší z obou konstant.":
+        "In the tests the sheet and the stiffener were of the same alloy. Here they differ, so the lower of the two constants applies.",
+    "mez kluzu potahu": "yield strength of the skin",
+    "mez kluzu výztuhy": "yield strength of the stiffener",
+    "mez pro nejvíc využitou složku samotnou": "limit for the most used component alone",
+    "napětí v potahu, průřez je plný a protahuje se stejně": "stress in the skin, full section with equal strain",
+    "napětí ve výztuze": "stress in the stiffener",
+    "nejmenší síla na konci výztuhy u lemovaných otvorů": "least force at the stiffener end with flanged holes",
+    "nižší z obou hodnot": "the lower of the two values",
+    "násobek početního zatížení při vyboulení stojiny": "multiple of the ultimate load at web buckling",
+    "pevnost výztuhy v tahu": "tensile strength of the stiffener",
+    "plocha výztuhy, u oboustranných obou": "stiffener area, both for a pair",
+    "podíl tlaku na vyboulení, zmenšuje spolupůsobící šířku": "share of compression in buckling, reduces the effective width",
+    "rezerva do vyboulení potahu": "reserve to skin buckling",
+    "rezerva do zvlnění potahu": "reserve to skin wrinkling",
+    "rezerva nýtů při sání": "reserve of the rivets under suction",
+    "rezerva nýtů, sání se k požadavku přičítá; do vyboulení potahu táhne nýty jen sání":
+        "reserve of the rivets, suction adds to the requirement; up to skin buckling only suction pulls the rivets",
+    "rezerva prstence bez nýtů": "reserve of the ring without rivets",
+    "součinitel, při kterém se výztuha v okraji zkroutí vlastním tlakem":
+        "coefficient at which the edge stiffener twists under its own compression",
+    "srovnávací napětí v potahu": "equivalent stress in the skin",
 }

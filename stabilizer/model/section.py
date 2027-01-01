@@ -185,12 +185,16 @@ def section(walls: tuple[Wall, ...], closed: bool = False) -> Section:
         return Section(points, tuple(joined), area, iy, iz, iyz, 0.0, 0.0, 4 * inside ** 2 / float((size / t ** 2).sum()) + it, 0.0,
                        (float(centre[0]), float(centre[1])))
     omega, known = np.zeros(len(points)), {joined[0][0]}
-    while len(known) < len(points):            # výsečová souřadnice s pólem v těžišti po stromu stěn
+    for _ in points:                           # výsečová souřadnice s pólem v těžišti po stromu stěn
         for m, n, _ in joined:
             for p, q in ((m, n), (n, m)):
                 if p in known and q not in known:
                     omega[q] = omega[p] + points[p][0] * points[q][1] - points[p][1] * points[q][0]
                     known.add(q)
+        if len(known) == len(points):
+            break
+    else:
+        raise ValueError("apart")
     one = np.ones(len(points))
     omega -= mix(omega, one) / area
     ys, zs = np.linalg.solve([[iyz, -iz], [iy, -iyz]], [mix(omega, y), mix(omega, z)]) if iy * iz - iyz ** 2 > 1e-9 * iy * iz else (0, 0)

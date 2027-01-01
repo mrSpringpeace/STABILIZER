@@ -58,7 +58,8 @@ If a part buckles below ultimate load, its strength after buckling has to be ass
 
 The table accepts data from Excel by `Ctrl+V`: the case name and the load columns in the same order as in the program.
 With a header the columns may come in another order and some may be missing. Pasted cases replace the present ones.
-Numbers must not contain a thousands separator; if any row cannot be read, nothing is pasted.
+Numbers must not contain a thousands separator; if any row cannot be read, nothing is pasted. A column of numbers under an
+unknown heading is refused, so that a misspelled load symbol is not taken for the case name.
 
 ## Plate
 
@@ -78,7 +79,8 @@ The program computes the buckling coefficient directly by the Ritz method for th
 book formula exists, the sheet shows it alongside. If they differ by more than 8 %, the result is not accepted.
 
 For combined loading all components are solved together. In the elastic range this solution governs. Once plasticity
-lowers the stress by more than 5 %, the stricter of it and the interaction equation governs.
+lowers the stress by more than 5 %, the stricter of it and the interaction equation governs. With three or more components
+every pair that has an equation is compared.
 
 The drawing shows the buckled shape. The calculation does not give its size.
 
@@ -211,6 +213,11 @@ enter their shear strength.
 
 The tests cover the alloys 2024-T3 and 7075-T6, protruding head rivets, stiffeners closer together than the web depth and
 a stiffener foot at least 0.6 of the web thickness. Outside this range the program leaves the strength unassessed and says why.
+If the stiffener is of another alloy than the web, the lower of the two test constants is used for forced crippling, because
+the tests had no such pair.
+
+The waves of the buckled sheet pull it off the stiffener with a force that does not depend on the load. If the rivets cannot
+carry it, the sheet must not buckle and RF ends at the buckling load.
 
 In this calculation the flanges alone carry the beam bending. The crippling stress and section modulus of the flange are
 entered; a *Profile* part with the same section can calculate the crippling. Until they are given, the flange stays not
@@ -274,6 +281,7 @@ skin. In your own section the lowest horizontal walls are the foot.
 | Panel shear | combined compression and shear, also buckling of the whole panel between ribs | Niu, Ch. 11.5; eigenvalue |
 | Skin in diagonal tension | strength of the skin after it buckles in shear | NACA TN 2661, Sec. 9; Niu, Ch. 12.5 |
 | Rivets in diagonal tension | rivet tension from skin waves | NACA TN 2661, Eq. 42 |
+| Rivets under suction | rivet tension from suction on the skin, even without compression | equilibrium |
 | General instability of the cylinder | instability of the whole fuselage in shear, curved skin only | NACA TN 2661, Fig. 34 |
 
 After buckling the skin carries load only near the rivet rows. The effective width depends on the stress and the stress on
@@ -299,7 +307,7 @@ If the skin buckles below the ultimate load, the shear is carried by diagonal te
 stringer then carries both the panel compression and the compression from diagonal tension, and their utilisations are added.
 The program needs the area of the rib flange for this; without it the shear stays not assessed. The rib itself is not
 assessed; the sheet *Panel shear* shows the compression in its flange. The method is valid for the alloys 2024-T3 and 7075-T6
-and protruding head rivets.
+and protruding head rivets. For different alloys and weak rivets the same applies as for a web with stiffeners.
 
 ### Curved fuselage skin
 

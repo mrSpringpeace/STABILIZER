@@ -7,7 +7,6 @@ from stabilizer.calc import girder, panel
 from stabilizer.calc import tension as dt
 from stabilizer.calc.girder import Tensioned
 from stabilizer.calc.result import BAD, BEYOND, OK, OPEN
-from stabilizer.calc.solve import solve_part
 from stabilizer.model.material import find
 from stabilizer.model.project import Case, Girder, Panel, Project
 
@@ -64,7 +63,7 @@ def test_first_example_fails_as_a_column():
     assert 8.56 < now.shearing(1) / KIP < 1.12 * 8.56            # náhradní úhelník má jiný statický moment, zpráva 8,56 kip
     assert now.column(1) / KSI == pytest.approx(16.5, rel=0.02) and now.split(1) == pytest.approx(0.944, abs=0.02)
     checks = {c.key: c for c in girder.check(FIRST, FIRST.cases[0].loads, RULES)}
-    found = {k: c.rf for k, c in checks.items() if c.rf}
+    found = {k: c.rf for k, c in checks.items() if c.rf and k != "rivets"}                     # rozteč nýtů zpráva neuvádí
     assert min(found, key=found.get) == "column"
     assert 0.88 < found["column"] < 1 and checks["column"].state == BAD
 
@@ -136,8 +135,9 @@ def test_soft_uprights_do_not_hold():
 
 def test_rivets_stay_open_without_strength():
     checks = {c.key: c for c in girder.check(FIRST, FIRST.cases[0].loads, RULES)}
-    assert checks["rivets"].state == OPEN
-    assert solve_part(Project((FIRST,)), FIRST).state != OK
+    assert checks["rivets"].state == BAD and checks["rivets"].rf < 1                            # plech se mezi nýty vyboulí i tak
+    dense = {c.key: c for c in girder.check(replace(FIRST, pitch=25.4), FIRST.cases[0].loads, RULES)}
+    assert dense["rivets"].state == OPEN
     weak = replace(FIRST, seam=1e6, joint=1e9, pull=1e6, cut=100.0)
     assert {c.key: c.rf for c in girder.check(weak, FIRST.cases[0].loads, RULES)}["column"] < checks["column"].rf
 

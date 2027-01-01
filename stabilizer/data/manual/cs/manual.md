@@ -58,7 +58,8 @@ Když se díl vyboulí dřív než při početním zatížení, je potřeba poso
 
 Tabulku jde vložit z Excelu přes `Ctrl+V`: název stavu a sloupce zatížení ve stejném pořadí jako v programu. Se
 záhlavím můžou být sloupce v jiném pořadí a některé můžou chybět. Vložené stavy nahradí ty původní. Čísla musí být bez
-oddělovače tisíců; když některý řádek nejde přečíst, nevloží se nic.
+oddělovače tisíců; když některý řádek nejde přečíst, nevloží se nic. Sloupec čísel s neznámým záhlavím program odmítne, aby
+se překlep v označení zatížení nevzal za název stavu.
 
 ## Deska
 
@@ -78,7 +79,8 @@ Součinitel boulení počítá program přímo Ritzovou metodou pro zadané okra
 je v listu vedle. Když se liší o víc než 8 %, výsledek se nepřijme.
 
 U kombinace zatížení se počítají všechny složky najednou. V pružné oblasti tento výpočet rozhoduje. Jakmile plasticita
-sníží napětí o víc než 5 %, rozhoduje přísnější z něj a z interakční rovnice.
+sníží napětí o víc než 5 %, rozhoduje přísnější z něj a z interakční rovnice. U tří a více složek se porovnává každá dvojice,
+pro kterou rovnice existuje.
 
 Výkres ukazuje tvar vyboulení. Jeho velikost výpočet neurčuje.
 
@@ -204,7 +206,11 @@ Bez únosností nýtů zůstane kontrola nýtů neposouzená a program napíše,
 drží dvojici pohromadě; slabé nýty snižují i únosnost ve vzpěru, ale jen když zadáte jejich únosnost ve střihu.
 
 Zkoušky pokrývají slitiny 2024-T3 a 7075-T6, nýty s vyčnívající hlavou, výztuhy blíž než výška stojiny a patu výztuhy
-nejméně 0,6 tloušťky stojiny. Mimo tento rozsah program únosnost neposoudí a napíše proč.
+nejméně 0,6 tloušťky stojiny. Mimo tento rozsah program únosnost neposoudí a napíše proč. Má-li výztuha jinou slitinu než
+stojina, bere se pro zborcení výztuhy nižší ze dvou zkušebních konstant, protože zkoušky takovou dvojici neměly.
+
+Vlny vybouleného plechu odtahují plech od výztuhy silou, která na zatížení nezávisí. Když ji nýty neunesou, plech se nesmí
+vyboulit a RF končí na zatížení při vyboulení.
 
 Ohyb nosníku nesou v tomto výpočtu jen pásnice. Napětí při cripplingu a průřezový modul pásnice se zadávají; crippling
 spočítá třeba díl *Profil* se stejným průřezem. Dokud chybí, zůstane pásnice neposouzená a program napíše, kolik nese.
@@ -266,6 +272,7 @@ stěny.
 | Smyk panelu | společný tlak a smyk, i vyboulení celého panelu mezi žebry | Niu, kap. 11.5; vlastní číslo |
 | Potah s diagonálním tahem | pevnost potahu po vyboulení smykem | NACA TN 2661, kap. 9; Niu, kap. 12.5 |
 | Nýty při diagonálním tahu | tah v nýtech od vln potahu | NACA TN 2661, rov. 42 |
+| Nýty při sání | tah v nýtech od sání na potah, i bez tlaku podél výztuh | rovnováha |
 | Stabilita vyztuženého válce | ztráta stability celého trupu ve smyku, jen u zakřiveného potahu | NACA TN 2661, obr. 34 |
 
 Po vyboulení nese potah jen u řad nýtů. Nosná šířka závisí na napětí a napětí na nosné šířce, program obojí řeší
@@ -290,7 +297,7 @@ volný konec výztuhy, sání naopak.
 Vyboulí-li se potah dřív než při početním zatížení, přenáší smyk diagonální tah stejně jako u stojiny s výztuhami. Výztuha
 pak nese tlak panelu i tlak od diagonálního tahu a jejich využití se sčítají. Program k tomu potřebuje plochu pásnice žebra;
 bez ní zůstane smyk neposouzený. Žebro samo neposuzuje, tlak v jeho pásnici uvádí list *Smyk panelu*. Metoda platí pro
-slitiny 2024-T3 a 7075-T6 a nýty s vyčnívající hlavou.
+slitiny 2024-T3 a 7075-T6 a nýty s vyčnívající hlavou. Pro různé slitiny a slabé nýty platí totéž co u stojiny s výztuhami.
 
 ### Zakřivený potah trupu
 

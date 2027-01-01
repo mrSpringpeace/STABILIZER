@@ -589,6 +589,12 @@ def _is_number(text: str) -> bool:
         return False
 
 
+def _names(head: str, cells: list[str]) -> bool:
+    """Je první sloupec s neznámým záhlavím opravdu názvem stavu? Sloupec čísel s cizím záhlavím může být překlep v zatížení."""
+    known = {"", "stav", "název", "zatěžovací stav", "case", "load case", "name", "lc"}
+    return head.casefold() in known or not re.search(r"[\[(]", head) and not all(_is_number(c) for c in cells if c)
+
+
 def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case]:
     """Stavy ze schránky: sloupec s názvem je nepovinný, záhlaví může sloupce přeházet nebo některé vynechat."""
     rows = [[c.strip() for c in line.split("\t")] for line in text.splitlines()]
@@ -604,7 +610,8 @@ def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case
         for i, cell in enumerate(head):
             found = re.fullmatch(r"([^\s\[(]+)\s*(?:[\[(](.*?)[\])])?", cell)
             at = symbols.index(found[1]) if found and found[1] in symbols else None
-            if at is None and i or at is not None and (at in order or found[2] not in (None, columns[at][1])):  # type: ignore[index]
+            lost = at is None and (i > 0 or not _names(cell, [r[0] for r in rows[1:]]))
+            if lost or at is not None and (at in order or found[2] not in (None, columns[at][1])):  # type: ignore[index]
                 raise ValueError("\t".join(head))        # neznámý sloupec nebo jiná jednotka by se tiše spletly
             order.append(at)
         rows = rows[1:]
