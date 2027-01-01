@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..i18n import Note
+from ..i18n import Note, say
 from .sheet import Sheet
 
 ONSET, ULTIMATE = "onset", "ultimate"          # počátek boulení, konečné porušení
@@ -21,6 +21,7 @@ class Check:
     sheet: Sheet = field(default_factory=Sheet, compare=False)
     reason: Note | None = None                 # proč není posouzeno nebo proč metoda neplatí
     picture: object = field(default=None, compare=False)    # tvar vyboulení nebo graf s odečtem
+    warnings: tuple[Note, ...] = ()            # vyhovuje, ale běžná odchylka by to obrátila
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,11 @@ class PartResult:
     @property
     def state(self) -> str:
         return worst(c.state for c in self.cases)
+
+    def told(self) -> list[str]:
+        """Důvody a upozornění kontrol; upozornění má u sebe zatěžovací stav, jeho čísla platí jen pro něj."""
+        checks = [(case.name, c) for case in self.cases for c in case.checks]
+        return [text for name, c in checks for text in ([say(c.reason)] if c.reason else []) + [f"{name}: {say(w)}" for w in c.warnings]]
 
     @property
     def governing(self) -> tuple[int, Check] | None:

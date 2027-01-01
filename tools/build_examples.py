@@ -60,6 +60,8 @@ def profiles() -> Project:
         Profile(name="Klobouková výztuha", material=find("2024-T3", 1.2), shape="H", h=30.0, b1=28.0, b2=16.0, tw=1.2, length=450.0,
                 onset="ultimate", reason="výztuha drží okraj potahu",
                 cases=(Case("Stav 1", (9000.0, 0.0, 0.0)), Case("Stav 2", (5000.0, 40.0, 0.0)))),
+        Profile(name="Prohnutá vzpěra", material=find("2024-T3", 1.6), shape="U", h=50.0, b1=25.0, tw=1.6, length=800.0, bow=0.8,
+                onset="ultimate", cases=(Case("Stav 1", (8000.0, 0.0, 0.0)), Case("Stav 2", (4000.0, 0.0, 15.0)))),
     ), "Profily")
 
 

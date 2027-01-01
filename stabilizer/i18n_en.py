@@ -1756,9 +1756,6 @@ EN: dict[str, str] = {
     "Posouzení není úplné, nejmenší spočítané RF {rf}": "The assessment is not complete, lowest computed RF {rf}",
     "Podepřené okraje zůstanou rovné a vetknuté se nenatočí. Co je drží, posuďte zvlášť.":
         "Supported edges stay straight and clamped ones do not rotate. Check what holds them separately.",
-    "Prut je rovný a síla působí v těžišti. Prohnutí o 1/500 délky ubere štíhlému prutu asi 13 % únosnosti.":
-        ("The member is straight and the force acts at the centroid. A bow of 1/500 of the length takes about 13 % off the strength of "
-         "a slender member."),
     "Konce s c nad 1 drží v natočení, zkroucení i deplanaci. Když to není jisté, zadejte c = 1.":
         "Ends with c above 1 hold rotation, twist and warping. If that is not certain, enter c = 1.",
     "Trubka je po délce uzavřená. Řídce nýtovaný nebo bodovaný podélný šev to nezaručí.":
@@ -1795,4 +1792,72 @@ EN: dict[str, str] = {
          "the load."),
     "Zadejte únosnost nýtů prstence. Bez ní se prstenec nedá započítat do boulení stojiny.":
         "Enter the strength of the ring rivets. Without it the ring cannot be counted in the buckling of the web.",
+    "Vzpěr prohnutého prutu": "Column buckling of a bowed member",
+    "Prohnutí musí být mezi 0 a 1/50 délky.": "The bow must be between 0 and 1/50 of the length.",
+    "Prohnutí": "Bow",
+    "prohnutí": "bow",
+    "Prohnutí [mm]": "Bow [mm]",
+    "list Vzpěr": "sheet Column buckling",
+    "Rovný prut": "Straight member",
+    "napětí při cripplingu v osovém tlaku": "crippling stress in axial compression",
+    "Ohyb od prohnutí": "Bending from the bow",
+    "moment od prohnutí bez zvětšení průhybu": "moment from the bow before the deflection grows",
+    "poměr osového napětí k cripplingu": "ratio of the axial stress to crippling",
+    "poměr zadaného ohybu k únosnosti": "ratio of the entered bending to the strength",
+    "násobek zatížení, řešení {e} = 1": "load factor, solution of {e} = 1",
+    "Perry a Robertson; bez prohnutí vyjde rovný prut": "Perry and Robertson; without a bow it gives the straight member",
+    "Vetknuté konce moment od prohnutí zmenší, výpočet to nezapočítává.":
+        "Clamped ends reduce the moment from the bow; the calculation does not count it.",
+    "násobek zatížení při vybočení rovného prutu": "load factor at buckling of the straight member",
+    "rezerva prohnutého prutu": "reserve of the bowed member",
+    "Citlivost na prohnutí: s odchylkou L/1000 vychází RF {a:.2f}, s L/500 {b:.2f}.":
+        "Sensitivity to a bow: a deviation of L/1000 gives RF {a:.2f}, L/500 gives {b:.2f}.",
+    "Rovný prut vyhoví, prohnutý o 1/1000 délky ({e:.2g} mm) už ne, RF {a:.2f}. Ověřte jeho přímost a zadejte prohnutí.":
+        ("The straight member passes, one bowed by 1/1000 of the length ({e:.2g} mm) does not, RF {a:.2f}. Check its straightness and "
+         "enter the bow."),
+    ("Prut není prohnutý víc, než je zadané, a síla působí v těžišti. Prohnutí o 1/500 délky ubere štíhlému prutu i pětinu "
+     "únosnosti."):
+        ("The member is not bowed more than entered and the force acts at the centroid. A bow of 1/500 of the length can take a fifth "
+         "off the strength of a slender member."),
+    "Prohnutá vzpěra": "Bowed strut",
+    "napětí při vybočení s tečným modulem materiálu, n = {n:g}": "column stress with the tangent modulus of the material, n = {n:g}",
+    "Engesser": "Engesser",
+    "násobek zatížení, kdy tah na vypuklé straně dojde k mezi kluzu {f:.0f} MPa":
+        "load multiplier at which tension on the convex side reaches the yield strength {f:.0f} MPa",
+    "násobek zatížení, kdy tah na vypuklé straně dojde k pevnosti {f:.0f} MPa":
+        "load multiplier at which tension on the convex side reaches the ultimate strength {f:.0f} MPa",
+    "největší odchylka osy od přímky, u volného konce jeho vychýlení":
+        "largest deviation of the axis from a straight line, for a free end its offset",
+    "největší tlak od momentu 1 N·m k hlavní ose {i}, horší z obou směrů":
+        "largest compression from a moment of 1 N·m about principal axis {i}, worse of both directions",
+    "únosné napětí v tlaku od tohoto ohybu, i s klopením": "allowable compression from this bending, with lateral buckling",
+    "poměr tohoto ohybu k únosnosti, nejhorší směr prohnutí": "ratio of this bending to the strength, worst direction of the bow",
+    "Zkoušky prohnutých prutů nemáme, postup je ověřený jen výpočtem po vláknech, viz příručka.":
+        "There are no tests of bowed members; the procedure is checked only by a fibre calculation, see the manual.",
+    "Eulerova síla kolem hlavní osy {i}; čím menší, tím víc se prut narovná": (
+            "Euler load about principal axis {i}; the smaller it is, the more the member straightens"),
+    "násobek zatížení, kdy největší tah dojde k mezi kluzu": "load multiplier at which the largest tension reaches the yield strength",
+    "násobek zatížení, kdy největší tah dojde k pevnosti": "load multiplier at which the largest tension reaches the ultimate strength",
+    "Boulení stěn na vnitřní straně prohnutí tato kontrola neposuzuje.":
+        "This check does not cover buckling of the walls on the inner side of the bow.",
+    "Tah prohnutého prutu": "Tension of a bowed member",
+    "moment k hlavní ose {i}, při kterém se stěny vyboulí, horší z obou směrů":
+        "moment about principal axis {i} at which the walls buckle, worse of both directions",
+    "Citlivost na uložení: bez vetknutí, s c nejvýš 1, vychází RF {a:.2f}.":
+        "Sensitivity to end supports: without fixity, with c at most 1, RF is {a:.2f}.",
+    "Vyhoví jen díky uložení s c nad 1. Bez vetknutí vychází RF {a:.2f}, ověřte tuhost uložení.":
+        "It passes only thanks to supports with c above 1. Without fixity RF is {a:.2f}; check the stiffness of the supports.",
+    ("Největší odchylka osy od přímky, změřená nebo dovolená. U prutu s volným koncem je to vychýlení konce. Běžné lisované "
+     "profily mají do 1/1000 délky. Prázdné pole je rovný prut."):
+        ("Largest deviation of the axis from a straight line, measured or allowed. For a member with a free end it is the offset of "
+         "that end. Common extrusions have up to 1/1000 of the length. An empty field is a straight member."),
+    "násobek zatížení, kdy největší tlak dojde k mezi kluzu": "load multiplier at which the largest compression reaches the yield strength",
+    "zatížení je zanedbatelné": "the load is negligible",
+    "Růst průhybu": "Growth of the deflection",
+    "násobek zadaných momentů, při kterém by se stěny vyboulily bez osové síly":
+        "multiplier of the entered moments at which the walls would buckle without the axial force",
+    "násobek zatížení při vyboulení ohnutého prutu, řešení {e} = 1":
+        "load multiplier at buckling of the walls of the bent member, solution of {e} = 1",
+    "U materiálu s n pod 9 vyšel postup proti výpočtu po vláknech až o 17 % výš. Nechte si větší rezervu.":
+        "For a material with n below 9 the procedure came out up to 17 % higher than the fibre calculation. Keep a larger reserve.",
 }

@@ -11,16 +11,16 @@ from functools import lru_cache
 
 import numpy as np
 from scipy.linalg import eigh
-from scipy.optimize import brentq
+from scipy.optimize import brentq, minimize_scalar
 
 from ..i18n import N_, Note
 from ..model.project import Profile, Project
 from ..model.section import Section, section
 from . import plasticity as pl
 from .plate import onset_check
-from .result import BEYOND, ULTIMATE, Check, judged, unjudged
+from .result import BAD, BEYOND, OK, RF_MAX, ULTIMATE, Check, judged, unjudged
 from .ritz import strip
-from .sheet import Sheet
+from .sheet import Sheet, Step
 from .strips import STILL, Mode, Strips, Wave, lowest
 
 FREE, HELD = (0.612, 0.774), (1.184, 0.791)    # Fcc/Fcy = C·x^-m, x = √(Fcy/E)·b/t; odečet z obr. 10.7.10
@@ -31,6 +31,7 @@ JOHNSON = N_("Niu, rov. 10.8.1, str. 450")
 CLASSIC = N_("Vlasov; Timoshenko, Gere, kap. 5")
 STRIPS = N_("metoda konečných pásů")
 ONSET_TITLE, CRIPPLING, COLUMN = N_("Boulení průřezu"), N_("Crippling"), N_("Vzpěr")
+BOW = N_("Vzpěr prohnutého prutu")
 NARROW = N_("Stěnu {i} nedrží na žádném konci dost široká sousední stěna. Takový průřez metoda po segmentech nepopisuje.")
 
 
@@ -357,12 +358,23 @@ def _stability(part: Profile, n: float, my: float, mz: float) -> tuple[float, Mo
     return 1 / float(value[-1]), Moved(v / far, w / far, phi / far, s.ys, s.zs)
 
 
-def _johnson(sheet: Sheet, out: str, elastic: str, crippled: str) -> float:
-    """Johnsonova parabola do poloviny napětí při cripplingu, nad ní Euler."""
+def _johnson(sheet: Sheet, out: str, elastic: str, crippled: str, m) -> float:
+    """Johnsonova parabola do poloviny napětí při cripplingu, nad ní Euler; u měkkých materiálů nejvýš tečný modul."""
     v = sheet.values
     if v[elastic] > v[crippled] / 2:
-        return sheet.calc(out, f"{crippled}*(1 - {crippled}/(4*{elastic}))", "MPa", N_("Johnsonova parabola"), JOHNSON)
-    return sheet.calc(out, elastic, "MPa", N_("pružné vybočení, pod polovinou napětí při cripplingu"), JOHNSON)
+        formula, text = f"{crippled}*(1 - {crippled}/(4*{elastic}))", N_("Johnsonova parabola")
+    else:
+        formula, text = elastic, N_("pružné vybočení, pod polovinou napětí při cripplingu")
+    simple = v[crippled] * (1 - v[crippled] / (4 * v[elastic])) if v[elastic] > v[crippled] / 2 else v[elastic]
+
+    def stiffer(f: float) -> float:                            # pružné napětí, které s tečným modulem odpovídá napětí f
+        return f * (1 + 0.002 * m.n * m.e / m.fcy * (f / m.fcy) ** (m.n - 1)) - v[elastic]
+    if stiffer(0.9999 * simple) > 0:
+        low = brentq(stiffer, 0.0, simple)
+        name = f"F_r{out.removeprefix('F_')}"
+        sheet.numeric(name, low, "MPa", N_("napětí při vybočení s tečným modulem materiálu, n = {n:g}", n=m.n), N_("Engesser"))
+        return sheet.calc(out, f"min({formula}, {name})", "MPa", text, JOHNSON)
+    return sheet.calc(out, formula, "MPa", text, JOHNSON)
 
 
 def _elastic(sheet: Sheet, part: Profile, loads: tuple[float, float, float], name: str, formula: str, text: Note) -> Mode | None:
@@ -433,7 +445,7 @@ def column(part: Profile, loads: tuple[float, ...], project: Project) -> Check:
         _, wrong = segments(sheet, part, even, "F_ccN")
         trouble = trouble or wrong
         if not wrong:
-            _johnson(sheet, "F_N", "F_e", "F_ccN")
+            _johnson(sheet, "F_N", "F_e", "F_ccN", m)
             sheet.calc("N_c", "F_N*A", "N", N_("únosnost v osovém tlaku"))
             parts.append("N")
     if my or mz:
@@ -451,7 +463,7 @@ def column(part: Profile, loads: tuple[float, ...], project: Project) -> Check:
             sheet.numeric("x_M", found, "", N_("pružný násobek momentů při klopení, moment stálý po délce"), CLASSIC)
             moved = _elastic(sheet, part, (0.0, my * 1000, mz * 1000), "F_eM", "x_M*f_b", N_("pružné napětí při klopení")) or moved
             if not wrong:
-                _johnson(sheet, "F_M", "F_eM", "F_ccM")
+                _johnson(sheet, "F_M", "F_eM", "F_ccM", part.material)
         shape = shape or moved
         parts.append("M")
     if trouble:
@@ -476,9 +488,40 @@ def column(part: Profile, loads: tuple[float, ...], project: Project) -> Check:
         x = sheet.numeric("x", brentq(used, 0.0, most) if used(most) > 0 else most, "",
                           N_("násobek zatížení, řešení x·R_N + x·R_M/cos(π/2·√(x·N/P_E)) = 1"),
                           N_("Timoshenko, Gere: prut se stálým momentem"))
-        sheet.calc("RF", "x/j_u", "", N_("rezerva do vybočení"))
-        rf = x / v["j_u"]
+        rf = sheet.calc("RF", _pulled(sheet, part, loads, project, x, plane), "", N_("rezerva do vybočení"))
     return judged("column", COLUMN, ULTIMATE, rf, project.required, sheet, shape)
+
+
+def _pulled(sheet: Sheet, part: Profile, loads: tuple[float, ...], project: Project, x: float, plane: float, most: float = 0.0) -> str:
+    """Vzorec pro RF. Když tah na vypuklé straně dojde dřív než vybočení, zapíše krok a vezme ho.
+
+    ``x`` je násobek při vybočení, ``plane`` Eulerova síla pro zadané momenty a ``most`` únosnost v tlaku pro prohnutí.
+    """
+    s, m, n = part.section, part.material, loads[0]
+    moment, bow = s.stress(0.0, loads[1] * 1000, loads[2] * 1000), _any_way(part) * part.bow
+
+    def tension(k: float) -> float:
+        grown = 1 / math.cos(math.pi / 2 * math.sqrt(k * n / plane)) if moment.any() else 1.0
+        out = k * n * bow / (1 - k * n / most) if most else 0.0
+        return float((out - k * n / s.area - k * grown * moment).max())
+    formula, rf = "x/j_u", x / project.to_ultimate
+    for name, level, j, limit in (("x_t", "j_u", project.to_ultimate, m.ftu), ("x_y", "j_l", project.to_ultimate / project.safety, m.fty)):
+        end = x * 1.0 if level == "j_u" else min(x, rf * j)
+        if tension(end) > limit:
+            if level == "j_l":
+                sheet.given("j_l", j, "", N_("provozní zatížení jako násobek zadaného"))
+                text = N_("násobek zatížení, kdy tah na vypuklé straně dojde k mezi kluzu {f:.0f} MPa", f=limit)
+            else:
+                text = N_("násobek zatížení, kdy tah na vypuklé straně dojde k pevnosti {f:.0f} MPa", f=limit)
+            found = sheet.numeric(name, brentq(lambda k, limit=limit: tension(k) - limit, 0.0, end), "", text)
+            formula, rf = f"{name}/{level}", found / j
+    return formula
+
+
+def _any_way(part: Profile) -> np.ndarray:
+    """Největší napětí v bodech průřezu od momentu 1 N·mm, který může působit v kterémkoli směru."""
+    s = part.section
+    return np.hypot(s.stress(0.0, 1.0, 0.0), s.stress(0.0, 0.0, 1.0))
 
 
 def _euler(part: Profile) -> float:
@@ -509,8 +552,219 @@ def strength(part: Profile, loads: tuple[float, ...], project: Project) -> Check
     return judged("strength", N_("Pevnost průřezu"), ULTIMATE, min(rf), project.required, sheet)
 
 
+def _bends(part: Profile) -> list[tuple[float, float]]:
+    """Jednotkové momenty kolem hlavních os, v obou smyslech."""
+    s = part.section
+    axes = np.linalg.eigh(np.array([[s.iy, s.iyz], [s.iyz, s.iz]]))[1] if abs(s.iyz) > 1e-6 * s.iy else np.eye(2)
+    return [(float(sign * a), float(sign * b)) for a, b in axes.T for sign in (1, -1)]
+
+
+@lru_cache(maxsize=512)
+def _bending(part: Profile, my: float, mz: float) -> tuple[float, float, Note | None]:
+    """Největší tlak od momentu 1 N·mm a únosné napětí v tlaku od ohybu i s klopením."""
+    sheet, stress = Sheet(), part.section.stress(0.0, my, mz)
+    _geometry(sheet, part)
+    _strengths(sheet, part, True)
+    _, wrong = segments(sheet, part, stress, "F_ccM")
+    push = float(stress.max())
+    if wrong:
+        return push, 0.0, wrong
+    found, _ = stability(part, 0.0, my, mz)
+    if math.isfinite(found):
+        sheet.numeric("x_M", found * push, "MPa", N_("pružné napětí při klopení"))
+        _elastic(sheet, part, (0.0, my, mz), "F_eM", "x_M", N_("pružné napětí při klopení"))
+        _johnson(sheet, "F_M", "F_eM", "F_ccM", part.material)
+    return push, sheet.values["F_M" if math.isfinite(found) else "F_ccM"], None
+
+
+def bowed(part: Profile, loads: tuple[float, ...], project: Project, straight: Check) -> Check:
+    """Prut s počátečním prohnutím: síla ho ohýbá a průhyb roste, jak se blíží únosnosti rovného prutu."""
+    sheet, v = Sheet(), straight.sheet.values
+    n, my, mz = loads
+    _geometry(sheet, part)
+    _demand(sheet, part.section, loads)
+    if straight.rf is None:
+        return unjudged("bow", BOW, ULTIMATE, straight.reason, straight.state, sheet)  # type: ignore[arg-type]
+    bare = replace(part, bow=0.0, cases=())                    # na prohnutí ani zatížení nezáleží, spočítá se jednou
+    options = [_bending(bare, *b) for b in _bends(bare)]
+    wrong = next((o[2] for o in options if o[2]), None)
+    if wrong:
+        return unjudged("bow", BOW, ULTIMATE, wrong, BEYOND, sheet)
+    first, second = (max(pair, key=lambda o: o[0] / o[1]) for pair in (options[:2], options[2:]))
+    column_list = N_("list Vzpěr")
+    sheet.head(N_("Rovný prut"))
+    sheet.given("F_ccN", v["F_ccN"], "MPa", N_("napětí při cripplingu v osovém tlaku"), column_list)
+    sheet.given("N_c", v["N_c"], "N", N_("únosnost v osovém tlaku"), column_list)
+    sheet.head(N_("Ohyb od prohnutí"))
+    sheet.given("e_0", part.bow, "mm", N_("největší odchylka osy od přímky, u volného konce jeho vychýlení"))
+    for i, (push, allowed, _) in enumerate((first, second), 1):
+        sheet.numeric(f"f_{i}", push * 1000, "MPa", N_("největší tlak od momentu 1 N·m k hlavní ose {i}, horší z obou směrů", i=i))
+        sheet.numeric(f"F_{i}", allowed, "MPa", N_("únosné napětí v tlaku od tohoto ohybu, i s klopením"))
+    sheet.calc("M_0", "N*e_0/1000", "N·m", N_("moment od prohnutí bez zvětšení průhybu"))
+    sheet.calc("R_0", "M_0*sqrt((f_1/F_1)**2 + (f_2/F_2)**2)", "", N_("poměr tohoto ohybu k únosnosti, nejhorší směr prohnutí"))
+    sheet.calc("R_A", "N/(A*F_ccN)", "", N_("poměr osového napětí k cripplingu"))
+    equation = "x·R_A + x·R_0/(1 − x·N/N_c)"
+    bend, plane = v.get("R_M", 0.0), v.get("P_E", math.inf)
+    if bend:
+        sheet.given("R_M", bend, "", N_("poměr zadaného ohybu k únosnosti"), column_list)
+        sheet.given("P_E", plane, "N", N_("Eulerova síla pro zvětšení průhybu"), column_list)
+        equation += " + x·R_M/cos(π/2·√(x·N/P_E))"
+    got = sheet.values
+
+    def used(x: float) -> float:
+        more = bend / math.cos(math.pi / 2 * math.sqrt(x * n / plane)) if bend else 0.0
+        return x * (got["R_A"] + got["R_0"] / (1 - x * n / got["N_c"]) + more) - 1
+    most = min(got["N_c"], plane) / n * (1 - 1e-9)
+    x = sheet.numeric("x", brentq(used, 0.0, most) if used(most) > 0 else most, "",
+                      N_("násobek zatížení, řešení {e} = 1", e=equation),
+                      N_("Perry a Robertson; bez prohnutí vyjde rovný prut"))
+    sheet.note(N_("Zkoušky prohnutých prutů nemáme, postup je ověřený jen výpočtem po vláknech, viz příručka."))
+    if part.material.n < 9:
+        sheet.note(N_("U materiálu s n pod 9 vyšel postup proti výpočtu po vláknech až o 17 % výš. Nechte si větší rezervu."))
+    if max(part.cy, part.cz) > 1:
+        sheet.note(N_("Vetknuté konce moment od prohnutí zmenší, výpočet to nezapočítává."))
+    sheet.head(N_("Posouzení"))
+    sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
+    sheet.given("x_r", straight.rf * project.to_ultimate, "", N_("násobek zatížení při vybočení rovného prutu"), column_list)
+    rf = sheet.calc("RF", f"min({_pulled(sheet, part, loads, project, x, plane, got['N_c'])}, x_r/j_u)", "", N_("rezerva prohnutého prutu"))
+    return judged("bow", BOW, ULTIMATE, rf, project.required, sheet, straight.picture)
+
+
+def _first_over(size, limit: float, top: float, scale: float) -> float | None:
+    """První násobek, kde ``size`` překročí mez. Tlak na vnitřní straně roste a pak klesá, proto se dohledávají i vrcholy mezi body."""
+    steps = np.unique(np.concatenate([np.linspace(0.0, top, 200), np.minimum(np.geomspace(1e-3, 1e3, 100) * scale, top)]))
+    values = [size(x) for x in steps]
+    for i in range(1, len(steps)):
+        if values[i] > limit:
+            return float(brentq(lambda k: size(k) - limit, steps[i - 1], steps[i]))
+        if i + 1 < len(steps) and values[i] >= max(values[i - 1], values[i + 1]):
+            peak = minimize_scalar(lambda k: -size(k), bounds=(steps[i - 1], steps[i + 1]), method="bounded",
+                                   options={"xatol": 1e-9 * steps[i + 1]}).x
+            if size(peak) > limit:
+                return float(brentq(lambda k: size(k) - limit, steps[i - 1], peak))
+    return None
+
+
+def straightened(part: Profile, loads: tuple[float, ...], project: Project) -> Check:
+    """Tažený prohnutý prut: síla ho rovná, ale prohnutí, které zbývá, ho ohýbá."""
+    sheet, m, s = Sheet(), part.material, part.section
+    n, my, mz = loads
+    _geometry(sheet, part)
+    _demand(sheet, s, loads)
+    sheet.given("F_ty", m.fty, "MPa", N_("mez kluzu v tahu"), m.source)
+    sheet.given("F_tu", m.ftu, "MPa", N_("pevnost v tahu"), m.source)
+    sheet.given("e_0", part.bow, "mm", N_("největší odchylka osy od přímky, u volného konce jeho vychýlení"))
+    moment, axes = s.stress(0.0, my * 1000, mz * 1000), []
+    for i, (a, b) in enumerate(_bends(part)[::2], 1):
+        inertia = float(a * a * s.iy + 2 * a * b * s.iyz + b * b * s.iz)
+        stiff = math.pi ** 2 * m.e * inertia * max(part.cy, part.cz) / part.length ** 2
+        sheet.numeric(f"P_{i}", stiff, "N", N_("Eulerova síla kolem hlavní osy {i}; čím menší, tím víc se prut narovná", i=i))
+        axes.append((s.stress(0.0, a, b) * part.bow, stiff))
+
+    def extreme(k: float, sign: int) -> float:
+        pull = k * -n
+        bent = np.hypot(*(pull * stress / (1 + pull / stiff) for stress, stiff in axes))
+        return float((sign * (pull / s.area - k * moment) + bent).max())
+    rf, top = [], float((-n / s.area - moment).max())
+    provided = N_("provozní zatížení jako násobek zadaného"), N_("početní zatížení jako násobek zadaného")
+    for name, level, j, limit, sign, text in (
+            ("x_y", "j_l", project.to_ultimate / project.safety, m.fty, 1, N_("násobek zatížení, kdy největší tah dojde k mezi kluzu")),
+            ("x_t", "j_u", project.to_ultimate, m.ftu, 1, N_("násobek zatížení, kdy největší tah dojde k pevnosti")),
+            ("x_c", "j_u", project.to_ultimate, m.fcy, -1, N_("násobek zatížení, kdy největší tlak dojde k mezi kluzu"))):
+        over = _first_over(lambda k, sign=sign: extreme(k, sign), limit, min(m.ftu / top, RF_MAX), min(a[1] for a in axes) / -n)
+        if level not in sheet.values:
+            sheet.given(level, j, "", provided[level == "j_u"])
+        if over is not None:
+            sheet.numeric(name, over, "", text)
+            rf.append(f"{name}/{level}")
+    sheet.note(N_("Boulení stěn na vnitřní straně prohnutí tato kontrola neposuzuje."))
+    if not rf:
+        sheet.numeric("x_m", RF_MAX, "", N_("zatížení je zanedbatelné"))
+        rf.append("x_m")
+    least = sheet.calc("RF", f"min({', '.join(rf)})" if len(rf) > 1 else rf[0], "", N_("rezerva prohnutého prutu"))
+    return judged("bent", N_("Tah prohnutého prutu"), ULTIMATE, least, project.required, sheet)
+
+
+@lru_cache(maxsize=512)
+def _wavy(part: Profile, my: float, mz: float) -> float:
+    """Moment [N·m], při kterém se vyboulí stěny."""
+    return onset(Sheet(), part, (0.0, my, mz))[0]
+
+
+def _onset_bent(sheet: Sheet, part: Profile, loads: tuple[float, ...], x: float, straight: Check) -> float:
+    """Počátek boulení tlačeného prutu s ohybem: průhyb roste a s ním i zadané momenty a moment od prohnutí.
+
+    Poměry se sčítají; oblast bez vln je vypuklá, součet je proto na bezpečné straně.
+    """
+    bare, (n, my, mz), v = replace(part, bow=0.0, cases=()), loads, straight.sheet.values
+    plane, limit, terms, share = math.inf, math.inf, ["x/x_cr"], 0.0 if math.isinf(x) else 1 / x
+    grows, rate = 0.0, 0.0
+    sheet.head(N_("Růst průhybu"))
+    if my or mz:
+        plane = sheet.given("P_E", v.get("P_E", _euler(part)), "N", N_("Eulerova síla pro zvětšení průhybu"), N_("list Vzpěr"))
+        alone = _wavy(bare, my, mz)
+        if math.isfinite(alone):
+            sheet.numeric("x_o", alone, "", N_("násobek zadaných momentů, při kterém by se stěny vyboulily bez osové síly"))
+            terms.append("(x/x_o)·(1/cos(π/2·√(x·N/P_E)) − 1)")
+            grows = 1 / alone
+    if part.bow:
+        sheet.given("e_0", part.bow, "mm", N_("největší odchylka osy od přímky, u volného konce jeho vychýlení"))
+        limit = sheet.given("N_c", v.get("N_c", _euler(part)), "N", N_("únosnost v osovém tlaku"), N_("list Vzpěr"))
+        moments = [_wavy(bare, *b) for b in _bends(bare)]
+        for i, m in enumerate((min(moments[:2]), min(moments[2:])), 1):
+            if math.isfinite(m):
+                sheet.numeric(f"M_{i}", m, "N·m", N_("moment k hlavní ose {i}, při kterém se stěny vyboulí, horší z obou směrů", i=i))
+                rate = math.hypot(rate, 1 / m)
+        terms.append("x·N·e_0·√(1/M_1² + 1/M_2²)/(1 − x·N/N_c)")
+    most = min(plane, limit) / n * (1 - 1e-9)
+
+    def used(k: float) -> float:
+        more = k * grows * (1 / math.cos(math.pi / 2 * math.sqrt(k * n / plane)) - 1) if grows else 0.0
+        return k * share + more + k * n * part.bow / 1000 * rate / (1 - k * n / limit) - 1
+    top = min(most, 1 / share) if share else most
+    return sheet.numeric("x_b", brentq(used, 0.0, top) if used(top) > 0 else top, "",
+                         N_("násobek zatížení při vyboulení ohnutého prutu, řešení {e} = 1", e=" + ".join(terms)))
+
+
+def _sensitive(part: Profile, loads: tuple[float, ...], project: Project, straight: Check, passes: bool) -> Check:
+    """K listu vzpěru dopíše, co udělá běžné prohnutí a volnější uložení. Když by díl nevyhověl, upozorní."""
+    if straight.rf is None:
+        return straight
+    texts, warnings = [], []
+    if not part.bow and loads[0] > 0:
+        rf = [bowed(replace(part, bow=part.length / k), loads, project, straight).rf for k in (1000, 500)]
+        if None not in rf:
+            texts.append(N_("Citlivost na prohnutí: s odchylkou L/1000 vychází RF {a:.2f}, s L/500 {b:.2f}.", a=_down(rf[0]),
+                            b=_down(rf[1])))
+            if rf[0] < project.required:  # type: ignore[operator]
+                warnings.append(N_("Rovný prut vyhoví, prohnutý o 1/1000 délky ({e:.2g} mm) už ne, RF {a:.2f}. Ověřte jeho přímost a "
+                                   "zadejte prohnutí.", e=part.length / 1000, a=_down(rf[0])))
+    if max(part.cy, part.cz, part.ct) > 1 and (loads[0] > 0 or any(loads[1:])):
+        loose = replace(part, cy=min(part.cy, 1.0), cz=min(part.cz, 1.0), ct=min(part.ct, 1.0))
+        hinged = column(loose, loads, project)
+        free = (bowed(loose, loads, project, hinged) if part.bow and loads[0] > 0 else hinged).rf
+        if free is not None:
+            texts.append(N_("Citlivost na uložení: bez vetknutí, s c nejvýš 1, vychází RF {a:.2f}.", a=_down(free)))
+            if free < project.required:
+                warnings.append(N_("Vyhoví jen díky uložení s c nad 1. Bez vetknutí vychází RF {a:.2f}, ověřte tuhost uložení.",
+                                   a=_down(free)))
+    steps = [Step("note", text) for text in texts]
+    return replace(straight, sheet=Sheet([*straight.sheet.steps, *steps], straight.sheet.values),
+                   warnings=tuple(warnings) if passes else ())
+
+
+def _down(rf: float | None) -> float:
+    return math.floor((rf or 0.0) * 100) / 100
+
+
 def check(part: Profile, loads: tuple[float, ...], project: Project) -> list[Check]:
-    sheet = Sheet()
+    sheet, straight, bent, by = Sheet(), column(part, loads, project), [], "x_cr"
     x, wave = onset(sheet, part, loads)
-    return [onset_check(project, part, sheet, x, wave, None, ONSET_TITLE), crippling(part, loads, project),
-            column(part, loads, project), strength(part, loads, project)]
+    if loads[0] > 0 and (part.bow or any(loads[1:])):
+        x, by = _onset_bent(sheet, part, loads, x, straight), "x_b"
+    if part.bow and loads[0]:
+        bent = [bowed(part, loads, project, straight) if loads[0] > 0 else straightened(part, loads, project)]
+    first, rest = onset_check(project, part, sheet, x, wave, None, ONSET_TITLE, by), [crippling(part, loads, project)]
+    last = strength(part, loads, project)
+    passes = all(c.state == OK for c in (straight, *bent)) and all(c.state != BAD for c in (first, *rest, last))
+    return [first, *rest, _sensitive(part, loads, project, straight, passes), *bent, last]

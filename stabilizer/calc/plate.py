@@ -387,7 +387,8 @@ def strength(plate: Plate, loads: tuple[float, ...], project: Project) -> Check:
     return judged("strength", STRENGTH, ULTIMATE, min(rf), project.required, sheet)
 
 
-def onset_check(project: Project, part, sheet: Sheet, x: float, shape: object, trouble: Note | None, title: Note = TITLE) -> Check:
+def onset_check(project: Project, part, sheet: Sheet, x: float, shape: object, trouble: Note | None, title: Note = TITLE,
+                by: str = "x_cr") -> Check:
     """Porovná násobek při vyboulení se zatížením, které inženýr zvolil."""
     level = project.level(part)
     if trouble:
@@ -401,7 +402,7 @@ def onset_check(project: Project, part, sheet: Sheet, x: float, shape: object, t
         return judged("onset", title, ONSET, math.inf, project.required, sheet)
     sheet.head(N_("Posouzení"))
     sheet.given("j_o", level, "", N_("zatížení, do kterého se díl nesmí boulit, jako násobek zadaného"), part.reason)
-    rf = sheet.calc("RF", "x_cr/j_o", "", N_("rezerva do počátku boulení"))
+    rf = sheet.calc("RF", f"{by}/j_o", "", N_("rezerva do počátku boulení"))
     return judged("onset", title, ONSET, rf, project.required, sheet, shape)
 
 

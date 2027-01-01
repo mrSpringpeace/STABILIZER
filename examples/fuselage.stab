@@ -1,6 +1,6 @@
 {
  "format": "stabilizer",
- "version": 8,
+ "version": 9,
  "parts": [
   {
    "kind": "panel",

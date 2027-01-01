@@ -118,6 +118,8 @@ def input_rows(part: Part) -> list[tuple[str, str]]:
                  ("A [mm²] / Iy / Iz [mm⁴]", f"{s.area:.5g} / {s.iy:.5g} / {s.iz:.5g}"), (tr("Délka [mm]"), f"{part.length:g}")]
     if part.KIND == "profile":
         rows.append((tr("Součinitele uložení c: ohyb k y, k z, zkrut"), f"{part.cy:g} / {part.cz:g} / {part.ct:g}"))
+        if part.bow:
+            rows.append((tr("Prohnutí [mm]"), f"{part.bow:g}"))
     if part.KIND == "panel":
         rows += [(tr("Potah t, rozteč výztuh b [mm]"), f"{part.t:g}, {part.b:g}"),
                  (tr("Uložení konců c"), f"{part.c:g}"),
@@ -233,7 +235,7 @@ def _part(project: Project, part: Part, result: PartResult, colors: dict) -> lis
                 marks[len(rows)] = "bad" if c.state == "bad" else "open"
             rows.append((case.name, tr(TRACKS[c.track]), say(c.title), state_text(c.state), rf_text(c.rf)))
     out.append(Table((tr("Stav"), tr("Mezní stav"), tr("Kontrola"), tr("Posouzení"), "RF"), rows, 4, marks))
-    for text in dict.fromkeys([say(c.reason) for case in result.cases for c in case.checks if c.reason] + [say(n) for n in result.notes]):
+    for text in dict.fromkeys([*result.told(), *map(say, result.notes)]):
         out.append(("li", text))
     out.append(("h2", tr("Co výpočet předpokládá")))
     out += [("li", say(n)) for n in (*ASSUMED[part.KIND], *ASSUMED[""])]

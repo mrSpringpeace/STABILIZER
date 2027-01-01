@@ -103,8 +103,8 @@ def _check(book: Book, name: str, part: Part, case: str, check: Check) -> None:
     if check.rf is not None:
         page.write_string(3, 0, tr("RF podle programu"), plain)
         book.number(page, 3, VALUE, check.rf, bold=True)
-    if check.reason:
-        page.write_string(4, 0, say(check.reason), plain)
+    if check.reason or check.warnings:
+        page.write_string(4, 0, " ".join(map(say, (check.reason,) if check.reason else check.warnings)), plain)
     for i, text in enumerate(HEAD):
         side = {"align": "right"} if i in (VALUE, KEPT) else {"align": "left", "indent": int(i == VALUE + 1)}
         page.write_string(TOP, i, tr(text), book.style(bold=True, bg_color="#E8EDF3", bottom=1, **side))
@@ -196,7 +196,7 @@ def _write(project: Project, results: list[PartResult], name: str, path: Path) -
             case = result.cases[i]
             _check(book, target, part, case.name, next(c for c in case.checks if c.key == key))
     remarks = [f"{part.name}: {text}" for part, result in zip(project.parts, results, strict=True) for text in dict.fromkeys(
-        [say(c.reason) for case in result.cases for c in case.checks if c.reason] + [say(n) for n in result.notes])]
+        [*result.told(), *map(say, result.notes)])]
     for text in remarks:
         row += 1
         front.write_string(row, 0, text, plain)

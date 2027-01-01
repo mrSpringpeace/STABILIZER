@@ -149,9 +149,11 @@ reserve in column buckling. Transverse shear forces in a profile are not assesse
 
 | Check | What it guards |
 |---|---|
-| Section buckling | the first waves on the walls, or distortion, when a flange moves together with its lip |
+| Section buckling | the first waves on the walls, or distortion, when a flange moves together with its lip; for compression with bending also the growth of the deflection |
 | Crippling | the collapse of a short member after its walls have buckled |
 | Column buckling | buckling by bending, twist or both together, lateral buckling |
+| Column buckling of a bowed member | the same when a bow of the axis is entered |
+| Tension of a bowed member | tension on the convex side, where bending adds to the force; only with a bow |
 | Section strength | yield and strength of the material |
 
 The finite strip method computes the buckling of the whole section. Hinges at the corners, which hand formulas assume,
@@ -168,6 +170,23 @@ formula alone is unsafe. Up to half of the crippling stress the elastic solution
 For a force with a moment the ratios are added and the bending grows with the deflection.
 
 The coefficient c describes the end supports: the effective length is L/√c. A hinge has c = 1.
+
+### Bowed member and sensitivity
+
+A real member is not perfectly straight. *Bow* is the largest deviation of the axis from the line between the ends, measured or allowed by
+the drawing; with c below 1 it is the offset of the free end. It adds the check *Column buckling of a bowed member*: the force bends the
+member and the deflection grows as the load approaches the strength of the straight member. So the onset of wall buckling does not come out
+higher than that strength either. The worst direction of the bow is
+taken. Bending from the bow also counts in section buckling and in tension on the convex side. Without a bow the result is exactly the straight member. For a force with a moment the lower of two
+procedures governs, so a small bow need not change the result.
+
+The check was compared with an independent fibre calculation using the stress-strain curve of the material. The comparison covers
+I, U, Z and L sections and bows of L/1000 to L/300. For n of 10 and more, slender members came out at most 9 % higher, short ones up to
+a half lower. For a soft material with n = 5 it was up to 17 % higher. This holds for buckling by bending; the fibre calculation does not see twist. There are no tests of bowed members among the sources.
+
+If you do not enter a bow, the column sheet shows what the column RF would be with a deviation of L/1000 and L/500. With c above 1 it also shows RF
+without fixity. If a bow of L/1000 or missing fixity would turn a passing result into a failing one, the program says so below the results and in
+the report.
 
 ## Web with holes
 
@@ -389,7 +408,8 @@ review of the whole program found these to be the most likely traps:
 |---|---|
 | A thickness is one sheet | Two loose 1 mm sheets buckle elastically at a quarter of the load of a 2 mm sheet, or earlier if the thinner sheets lose more by cladding. Riveted ones are in between; do not add thicknesses |
 | The thickness is the smallest real one | A flat 0.95 mm plate instead of 1 mm buckles elastically at a flow lower by 14 %, a thin clad sheet even earlier |
-| The member is straight | A bow of 1/1000 of the length takes about 7 % off the column strength of a slender member, 1/500 about 13 % |
+| The member is not bowed more than entered | A bow of 1/1000 of the length takes 13 % off the strength of a 50 × 25 × 1.6 channel 800 mm long, 1/500 takes 22 % |
+| Stiffeners of panels and webs are not of a soft material | Their column curve has no tangent-modulus limit. For the built-in materials it is at most 4 % high, for entered ones with n below 10 up to a third |
 | The ends hold as c says | A channel 800 mm long has a reserve of 1.5, 2.4 and 3.1 with c = 1, 2 and 4. If the restraint is not certain, enter c = 1 |
 | A tube is closed | A lengthwise seam that does not carry shear can lower the torsional stiffness a thousand times |
 | Skin and stringers share the load | At a stringer end and at a splice the skin carries more. If it carries everything, the buckling RF drops for example from 1.15 to 0.67 |

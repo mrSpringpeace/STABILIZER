@@ -246,7 +246,8 @@ def test_curved_plate_keeps_the_sense_of_shear(shear):
 
 def test_plasticity_may_change_the_weakest_wall():
     angle = Profile(name="L", material=PLATE.material, cases=(), shape="L", h=25, b1=40, tw=3, t1=2.5, length=100, onset="ultimate")
-    assert run(angle, (10000, 100, 0))[1]["onset"].rf == pytest.approx(0.848, abs=0.001)
+    found = run(angle, (10000, 100, 0))[1]["onset"]
+    assert found.sheet.values["x_cr"] == pytest.approx(0.848, abs=0.001) and 0.8 < found.rf < 0.848       # RF snižuje růst průhybu
 
 
 def test_missing_rivet_strength_does_not_hide_other_failures():

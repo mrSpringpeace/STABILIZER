@@ -242,6 +242,7 @@ class Profile(Shaped):
     cy: float = 1.0                            # součinitel uložení pro ohyb k ose y, L' = L/√c
     cz: float = 1.0
     ct: float = 1.0
+    bow: float = 0.0                           # největší odchylka osy od spojnice konců, 0 = rovný
 
     KIND = "profile"
     TITLE = N_("Profil")
@@ -253,6 +254,8 @@ class Profile(Shaped):
         found = super().problems()
         if not all(0.25 <= c <= 4 for c in (self.cy, self.cz, self.ct)):
             found.append(N_("Součinitel uložení c musí být mezi 0,25 a 4."))
+        if not 0 <= self.bow <= self.length / 50:
+            found.append(N_("Prohnutí musí být mezi 0 a 1/50 délky."))
         return found + [note for note in self.misshapen() if note not in found]
 
 

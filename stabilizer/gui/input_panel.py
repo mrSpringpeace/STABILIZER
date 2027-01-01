@@ -337,6 +337,9 @@ def profile_sections(form: Form) -> list[Section]:
     held.add(tr("c pro ohyb k ose y"), form.number(tr("uložení"), "cy"), tip=tip)
     held.add(tr("c pro ohyb k ose z"), form.number(tr("uložení"), "cz"), tip=tip)
     held.add(tr("c pro zkrut"), form.number(tr("uložení"), "ct"), tip=tip)
+    held.add(tr("Prohnutí"), form.number(tr("prohnutí"), "bow", 0.0), "mm",
+             tr("Největší odchylka osy od přímky, změřená nebo dovolená. U prutu s volným koncem je to vychýlení konce. "
+                "Běžné lisované profily mají do 1/1000 délky. Prázdné pole je rovný prut."))
     return [size, held]
 
 

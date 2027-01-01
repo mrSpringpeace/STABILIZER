@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+- Profiles: the bow of a member can be entered. New checks compute the column strength of the bowed member, or its tension when the force
+  pulls; section buckling counts the bending from the bow. Without a bow these checks do not change
+- The column sheet shows RF with a bow of 1/1000 and 1/500 of the length and, with c above 1, RF without fixity. The program warns when a
+  bow of 1/1000 or missing fixity would turn a passing result into a failing one
+- Section buckling of a profile under compression and bending counts the growth of the deflection, so its RF can be lower than in 1.0.0
+- Column buckling of a profile under compression and bending checks also tension on the convex side with the growth of the deflection
+- The column strength of a profile does not exceed the value from the tangent modulus. For the built-in materials this lowers it by 4 %
+  at most, for soft materials with n of 5 to 10 by up to a quarter
+- Project files of this version cannot be opened in 1.0.0; older files open as before
+
 ## 1.0.0
 
 First public release. An independent review of the whole program came before it. **Recalculate webs with stiffeners that carry a beam moment.**

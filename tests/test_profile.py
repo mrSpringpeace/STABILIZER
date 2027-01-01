@@ -265,11 +265,14 @@ def test_channel_from_the_design_note():
 
 
 def test_johnson_curve_from_the_book():
-    """Niu, str. 450: L'/ρ = 42 a Fcc = 40 ksi dá z grafu 33 ksi."""
-    part = profile(shape="O", h=30.0, b1=30.0, tw=2.0, m=metal(10.3, 40))
+    """Niu, str. 450: L'/ρ = 42 a Fcc = 40 ksi dá z grafu 33 ksi. Exponent kniha neuvádí, bere se 20 pro neznámou křivku."""
+    part = profile(shape="O", h=30.0, b1=30.0, tw=2.0, m=replace(metal(10.3, 40), n=20))
     s = part.section
     v = run(replace(part, length=42 * math.sqrt(s.iy / s.area)))["column"].sheet.values
     assert v["F_ccN"] / KSI == pytest.approx(40) and v["F_N"] / KSI == pytest.approx(33, rel=0.02)
+    soft = run(replace(part, material=replace(part.material, n=5), length=42 * math.sqrt(s.iy / s.area)))["column"].sheet.values
+    f, m = soft["F_N"], part.material                            # tečný modul: F·E/E_t(F) = pružné napětí
+    assert f < 0.95 * v["F_N"] and f * (1 + 0.002 * 5 * m.e / m.fcy * (f / m.fcy) ** 4) == pytest.approx(soft["F_e"])
 
 
 @pytest.mark.parametrize("shape", ["U", "L", "T", "H"])

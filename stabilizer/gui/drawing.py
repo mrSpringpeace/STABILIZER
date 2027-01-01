@@ -533,7 +533,7 @@ def captions(session) -> list[str]:
         out.append(tr("Tvar vyboulení při {x} násobku zadaného zatížení. Velikost výchylky výpočet neurčuje.", x=rf_text(x)))
     if check and isinstance(check.picture, Mode | Moved | WallWave):
         kind = {"onset": tr("Tvar vyboulení průřezu."), "column": tr("Tvar vybočení prutu."),
-                "stringer": tr("Tvar vyboulení výztuhy.")}.get(check.key, "")
+                "bow": tr("Tvar vybočení prutu."), "stringer": tr("Tvar vyboulení výztuhy.")}.get(check.key, "")
         if isinstance(check.picture, Mode):
             kind += " " + tr("Půlvlna má délku {a:.0f} mm.", a=check.picture.wave)
         out.append(kind + " " + tr("Velikost výchylky výpočet neurčuje."))

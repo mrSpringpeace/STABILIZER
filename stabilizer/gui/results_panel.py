@@ -155,6 +155,7 @@ class ResultsPanel(QWidget):
                     self.tree.setCurrentItem(item)
                 if check.reason:
                     lines.append(f"{say(check.title)}: {say(check.reason)}")
+                lines += [f"{say(check.title)}: {say(w)}" for w in check.warnings]
         lines += [say(n) for n in self.session.result.notes] if self.session.result else []
         self.notes.setText("\n".join("• " + n for n in lines))
         self.notes.setVisible(bool(lines))

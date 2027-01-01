@@ -146,9 +146,11 @@ program u profilu neposuzuje.
 
 | Kontrola | Co hlídá |
 |---|---|
-| Boulení průřezu | první vlny na stěnách nebo distorzi, kdy se pásnice vychýlí i s lemem |
+| Boulení průřezu | první vlny na stěnách nebo distorzi, kdy se pásnice vychýlí i s lemem; u tlaku s ohybem i s růstem průhybu |
 | Crippling | zhroucení krátkého prutu po vyboulení stěn |
 | Vzpěr | vybočení ohybem, zkrutem i obojím najednou, klopení |
+| Vzpěr prohnutého prutu | totéž, když je zadané prohnutí osy |
+| Tah prohnutého prutu | tah na vypuklé straně, kde se k síle přidá ohyb; jen s prohnutím |
 | Pevnost průřezu | kluz a pevnost materiálu |
 
 Boulení celého průřezu počítá metoda konečných pásů. Klouby v rozích, které předpokládají ruční vzorce, by u profilů
@@ -165,6 +167,21 @@ je nebezpečný. Do poloviny napětí při cripplingu platí pružné řešení,
 poměry sčítají a ohyb se zvětší o přírůstek průhybu.
 
 Součinitel c vyjadřuje uložení konců: vzpěrná délka je L/√c. Pro kloub je c = 1.
+
+### Prohnutý prut a citlivost
+
+Skutečný prut není úplně rovný. *Prohnutí* je největší odchylka osy od spojnice konců, změřená nebo dovolená výkresem; když je
+c menší než 1, je to vychýlení volného konce. Přibude kontrola *Vzpěr prohnutého prutu*: síla prut ohýbá a průhyb roste, jak se blíží
+únosnosti rovného prutu. I počátek boulení proto u něj nevyjde výš než tato únosnost. Bere se nejhorší směr prohnutí. Ohyb od prohnutí se počítá i do
+boulení průřezu a do tahu na vypuklé straně. Bez prohnutí vychází přesně rovný prut. U síly
+s momentem rozhoduje nižší ze dvou postupů, a malé prohnutí proto výsledek nemusí změnit.
+
+Kontrolu jsme porovnali s nezávislým výpočtem po vláknech s pracovním diagramem materiálu: průřezy I, U, Z a L, prohnutí L/1000 až L/300.
+Pro n od 10 vyšly štíhlé pruty nejvýš o 9 % výš, krátké až o polovinu níž. Pro měkký materiál s n = 5 to bylo až o 17 % výš. Platí to pro vybočení ohybem; zkrut výpočet po vláknech
+nevidí. Zkoušky prohnutých prutů mezi podklady nejsou.
+
+Když prohnutí nezadáte, list vzpěru ukáže, jak by RF ve vzpěru vyšlo s odchylkou L/1000 a L/500. Při c nad 1 ukáže i RF bez vetknutí. Když by
+prohnutí L/1000 nebo chybějící vetknutí změnily vyhovující výsledek na nevyhovující, program na to upozorní pod výsledky a v protokolu.
 
 ## Stojina s otvory
 
@@ -372,7 +389,8 @@ nejčastěji svede něco z této tabulky:
 |---|---|
 | Tloušťka je jeden plech | Dva volné plechy 1 mm se pružně boulí při čtvrtině zatížení plechu 2 mm, nebo dřív, když tenčí plechy víc oslabí plátování. Snýtované jsou někde mezi; tloušťky nesčítejte |
 | Tloušťka je nejmenší skutečná | Rovná deska 0,95 mm místo 1 mm se pružně vyboulí při toku o 14 % nižším, tenký plátovaný plech ještě dřív |
-| Prut je rovný | Prohnutí o 1/1000 délky ubere štíhlému prutu asi 7 % vzpěrné síly, o 1/500 asi 13 % |
+| Prut není prohnutý víc, než je zadané | Profilu U 50 × 25 × 1,6 dlouhému 800 mm ubere prohnutí o 1/1000 délky 13 % únosnosti, o 1/500 už 22 % |
+| Výztuha panelu a stojiny není z měkkého materiálu | Vzpěrná křivka je u nich bez tečného modulu. U materiálů z databáze je nejvýš o 4 % výš, u ručně zadaných s n pod 10 až o třetinu |
 | Konce prutu drží podle c | Profil U dlouhý 800 mm má s c = 1, 2 a 4 rezervu 1,5, 2,4 a 3,1. Když držení není jisté, zadejte c = 1 |
 | Trubka je uzavřená | Podélný šev, který smyk nepřenese, sníží tuhost v kroucení i tisíckrát |
 | Zatížení je rozdělené mezi potah a výztuhy | U konce výztuhy a u spoje nese potah víc. Když nese celé zatížení sám, klesne RF boulení třeba z 1,15 na 0,67 |

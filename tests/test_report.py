@@ -55,4 +55,4 @@ def test_picture_belongs_to_the_governing_check(app):
     project = Project((part,))
     html = report.to_html(report.build(project, [solve_part(project, part)], "a.stab"), lambda _i: "x")
     assert "Na obrázku: Vzpěr, S, RF 1.05." in html
-    assert "Prut je rovný" in html and "Každá tloušťka je jeden plech" in html
+    assert "Prut není prohnutý" in html and "Každá tloušťka je jeden plech" in html

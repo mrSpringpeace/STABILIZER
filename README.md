@@ -8,7 +8,7 @@ STABILIZER finds when it starts to buckle, whether it carries the ultimate load,
 
 Python · PySide6 · NumPy · SciPy · python-docx.
 
-Current release: **1.0.0** · **[⬇ Download STABILIZER for Windows (.exe)](https://github.com/mrSpringpeace/STABILIZER/releases/latest)**
+Current release: **1.1.0** · **[⬇ Download STABILIZER for Windows (.exe)](https://github.com/mrSpringpeace/STABILIZER/releases/latest)**
 
 **In development.** Functions, results and the project file format may still change between versions. Please try it on parts
 whose answer you know and tell us what does not fit: a part you could not enter, a result you do not trust, an unclear text.
@@ -39,7 +39,7 @@ whose answer you know and tell us what does not fit: a part you could not enter,
 - **Curved plates** — skin panels with a radius in compression and shear, with the reduction for real imperfect shape;
   buckling of the sheet between rivets.
 - **Profiles** — U, Z, L, T, I, hat, tube or your own section in compression and bending: buckling of the whole section
-  by finite strips including distortion, crippling, and column buckling by bending and twist together.
+  by finite strips including distortion, crippling, and column buckling by bending and twist together, also of a bowed member.
 - **Webs with holes** — shear in webs with flanged, beaded or plain round holes, oblong and rectangular cutouts: buckling
   by the finite element method, collapse from NACA tests, net sections and the load for the rivets.
 - **Webs with stiffeners** — beam webs that keep carrying shear after buckling by diagonal tension: web strength, forced
@@ -135,9 +135,10 @@ load transfer at stringer ends.
 | Five cylinders with Z stringers, torsion and compression | test, NACA TN 2662 | failing load | predicted 49 to 68 % of the failing load |
 | Three cylinders that failed in the skin, skin strength alone | test, NACA TN 2662 | failing load | predicted 75 to 88 % of the failing load |
 | Extruded zed, crippling | Niu, p. 445 | 66.4 ksi | 66.3 ksi |
-| Johnson-Euler column, L'/ρ = 42 | Niu, p. 450 | 33.0 ksi | 32.8 ksi |
+| Johnson-Euler column, L'/ρ = 42, n = 20 | Niu, p. 450 | 33.0 ksi | 32.8 ksi |
 | Crippling of an angle, a channel, a square tube and a lipped hat, 2024-T3 | Bruhn, p. C7.7 to C7.9 | 21.6 / 29.4 / 25.6 / 32.8 ksi | 21.4 / 28.5 / 23.8 / 30.1 ksi |
 | Crippling of the angle and the channel, 7075-T6, and of a zed | Bruhn, p. C7.7, C7.25 | 28.0 / 38.2 / 30.6 ksi | 29.1 / 38.7 / 32.3 ksi |
+| Bowed members I, U, Z and L, slenderness 0.5 to 2.2, bow 1/1000 to 1/300 of the length, n 10 to 20 | independent fibre calculation | – | 0.48 to 1.09 of it, short members lowest; up to 1.17 for n = 5 |
 | I-beam, lateral buckling under a force at midspan | Niu, p. 414 | 29.8 ksi | 22.7 ksi, the program assumes a constant moment |
 | Formed sections, crippling, 14 tests | NACA TN 3784 | measured | 7 % lower on average, at most 12 % |
 | Channel in bending, 16 points | Niu, Fig. 10.7.13 | tests | 7 to 30 % lower |
