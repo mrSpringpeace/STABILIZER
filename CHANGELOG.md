@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.16
+
+- Strength of plates and panel skins at ultimate load: shear is combined with the normal stresses by an ellipse. Before, tension and shear of
+  a plate were compared with their strengths one by one. It matters only where yield is close to the strength, e.g. 7075-T6; no example changes
+- Manual: a force away from the centroid of a profile has to be entered as a moment too; local yielding at the edge of a plain hole is not reported
+
 ## 0.12.15
 
 Comparison with more solved examples and tests. **Recalculate panels with Z, U, L or J stringers, flat and curved.**

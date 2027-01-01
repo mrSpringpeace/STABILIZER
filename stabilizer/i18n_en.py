@@ -1734,4 +1734,5 @@ EN: dict[str, str] = {
      "30 % méně. Program to neposuzuje."):
         ("The stringers are tall compared with their spacing. A narrow panel with free side edges can twist as a whole; in tests it "
          "then carried up to 30 % less. The program does not assess this."),
+    "smyk spolu s normálovými napětími při početním zatížení": "shear together with normal stresses at ultimate load",
 }

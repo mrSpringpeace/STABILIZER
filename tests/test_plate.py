@@ -124,6 +124,14 @@ def test_strength_of_a_stocky_plate():
     assert v.rf == pytest.approx(min(37 / 40, 39 / (math.sqrt(3) * 40 / 1.5)), rel=1e-3) and v.state == "bad"
 
 
+def test_tension_and_shear_at_ultimate_load_act_together():
+    m = metal(10.5, 70, 70, ftu=78, fsu=47)          # kluz blízko pevnosti, při početním zatížení rozhoduje pevnost
+    def rf(tension, shear):
+        return run(plate(3, 2, 0.25, (-tension * 0.25, 0, 0, shear * 0.25), m=m), safety=1.5).cases[0].checks[1].rf
+    assert rf(60, 0) == pytest.approx(78 / 60, rel=1e-3) and rf(0, 40) == pytest.approx(47 / 40, rel=1e-3)
+    assert rf(60, 33) == pytest.approx(1 / math.hypot(60 / 78, 33 / 47), rel=1e-3) and rf(60, 33) < 1 < min(78 / 60, 47 / 33)
+
+
 @pytest.mark.parametrize("change", [{"t": 0.0}, {"a": 0.0}, {"a": 1e5}, {"edges": "FFSF"}, {"cases": ()},
                                     {"edges": "SSSF", "cases": (Case("s", (0, 0, 0, 1.0)),)},
                                     {"cases": (Case("0", (0, 0, 0, 0)),)}, {"onset": "percent", "percent": 0.0}])

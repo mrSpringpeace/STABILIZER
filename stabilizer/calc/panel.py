@@ -1197,7 +1197,9 @@ def strength(part: Panel, loads: tuple[float, ...], project: Project, column_che
         sheet.given("F_su", skin.fsu, "MPa", N_("pevnost potahu ve smyku"), skin.source)
         sheet.calc("tau", "N_xy/t", "MPa", N_("smykové napětí"))
         sheet.calc("s_v", f"sqrt({used}**2 + 3*tau**2)", "MPa", N_("srovnávací napětí v potahu"), N_("von Mises"))
-        rf.append(sheet.calc("RF_s", "F_su/(j_u*tau)", "", N_("smyk při početním zatížení")))
+        sheet.given("F_up", skin.ftu, "MPa", N_("pevnost potahu v tahu"), skin.source)
+        rf.append(sheet.calc("RF_s", f"1/(j_u*sqrt(({used}/F_up)**2 + (tau/F_su)**2))", "",
+                             N_("smyk spolu s normálovými napětími při početním zatížení")))
         used = "s_v"
     for tag, metal, name, text in (("p", skin, used, N_("mez kluzu potahu")), ("v", m, "f_v", N_("mez kluzu výztuhy"))):
         if name == "f_v" and not flow:
@@ -1205,8 +1207,9 @@ def strength(part: Panel, loads: tuple[float, ...], project: Project, column_che
         sheet.given(f"F_y{tag}", min(metal.fty, metal.fcy) if flow > 0 or bends else metal.fty, "MPa", text, metal.source)
         rf.append(sheet.calc(f"RF_y{tag}", f"F_y{tag}/(j_l*{name})", "", N_("kluz při provozním zatížení")))
         if flow <= 0:
-            sheet.given(f"F_u{tag}", metal.ftu, "MPa", N_("pevnost potahu v tahu") if tag == "p" else N_("pevnost výztuhy v tahu"),
-                        metal.source)
+            if f"F_u{tag}" not in sheet.values:
+                sheet.given(f"F_u{tag}", metal.ftu, "MPa", N_("pevnost potahu v tahu") if tag == "p" else N_("pevnost výztuhy v tahu"),
+                            metal.source)
             rf.append(sheet.calc(f"RF_u{tag}", f"F_u{tag}/(j_u*{name})", "", N_("tah při početním zatížení")))
     sheet.note(N_("Oslabení dírami pro nýty výpočet nezahrnuje."))
     title = N_("Pevnost se smykem") if shear else N_("Pevnost v tahu")

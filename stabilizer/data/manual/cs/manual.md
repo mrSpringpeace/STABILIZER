@@ -136,6 +136,10 @@ Rohy kreslete ostré: zaoblení zadané krátkými stěnami zúží rovné stěn
 
 Momenty se berou stálé po celé délce, což je na bezpečné straně.
 
+**Síla mimo těžiště je i moment.** Program ho sám nepozná, zadejte sílu krát vzdálenost od těžiště jako My nebo Mz. Záleží i na
+milimetrech: profilu U 50 × 25 × 1,6 mm dlouhému 600 mm sníží posun síly o 3 mm rezervu ve vzpěru na polovinu. Posouvající síly
+program u profilu neposuzuje.
+
 | Kontrola | Co hlídá |
 |---|---|
 | Boulení průřezu | první vlny na stěnách nebo distorzi, kdy se pásnice vychýlí i s lemem |
@@ -182,7 +186,8 @@ pomoci pásnice.
 
 Výpočet platí pro stojinu, kde ohyb nosníku nesou pásnice. Velké otvory v silně ohýbaném nosníku snižují únosnost víc,
 takový případ je potřeba ověřit zkouškou. List uvádí i špičku napětí u okraje otvoru pro posouzení únavy; u rohů
-s malým zaoblením bývá ve skutečnosti ještě vyšší.
+s malým zaoblením bývá ve skutečnosti ještě vyšší. Místní kluz v této špičce program nehlásí, pevnost posuzuje celé oslabené
+průřezy.
 
 ## Stojina s výztuhami
 
@@ -362,7 +367,8 @@ z tahu, je asi o 2 % nižší než v tlaku.
 
 U plátovaného plechu se pro boulení bere tloušťka zmenšená podle Niua, obr. 11.2.6, a mez kluzu samotného jádra. Stejně se
 zmenší i tuhost plátovaných prutů a výztuh při vzpěru: plátování se poddá dřív, než prut vybočí.
-Statická pevnost se počítá na skutečné tloušťce s hodnotami plátovaného plechu.
+Statická pevnost se počítá na skutečné tloušťce s hodnotami plátovaného plechu. Kluz při provozním zatížení hlídá srovnávací
+napětí, při početním zatížení se normálová napětí skládají se smykem elipsou.
 
 ## Výpočtový list
 

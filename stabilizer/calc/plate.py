@@ -378,8 +378,9 @@ def strength(plate: Plate, loads: tuple[float, ...], project: Project) -> Check:
     if pull > 0:
         sheet.numeric("s_t", pull, "MPa", N_("největší tah"))
         rf.append(sheet.calc("RF_t", "F_tu/(j_u*s_t)", "", N_("tah při početním zatížení")))
-    if s:
-        rf.append(sheet.calc("RF_s", "F_su/(j_u*tau)", "", N_("smyk při početním zatížení")))
+    if s:                                      # samotný tah i samotný smyk dají své pevnosti, mezi nimi elipsa
+        rf.append(sheet.calc("RF_s", "1/(j_u*sqrt((s_x**2 + s_y**2 - s_x*s_y)/F_tu**2 + (tau/F_su)**2))", "",
+                             N_("smyk spolu s normálovými napětími při početním zatížení")))
     return judged("strength", STRENGTH, ULTIMATE, min(rf), project.required, sheet)
 
 

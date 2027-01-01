@@ -139,6 +139,10 @@ walls makes the flat walls narrower and RF can come out about a tenth higher.
 
 The moments are taken as constant along the whole length, which is on the safe side.
 
+**A force away from the centroid is also a moment.** The program cannot know it; enter the force times its distance from the
+centroid as My or Mz. Even millimetres matter: for a 50 × 25 × 1.6 mm channel 600 mm long, moving the force by 3 mm halves the
+reserve in column buckling. Transverse shear forces in a profile are not assessed.
+
 | Check | What it guards |
 |---|---|
 | Section buckling | the first waves on the walls, or distortion, when a flange moves together with its lip |
@@ -185,7 +189,8 @@ computed without help from the flange of the beam.
 
 The calculation is valid for a web in which the beam flanges carry the bending. Large holes in a beam with high bending
 reduce the strength more; such a case needs a test. The sheet also gives the peak stress at the edge of the hole for
-a fatigue check; at corners with a small radius the real peak is even higher.
+a fatigue check; at corners with a small radius the real peak is even higher. The program does not report local yielding in
+this peak; the strength check covers the whole net sections.
 
 ## Web with stiffeners
 
@@ -380,6 +385,7 @@ elasticity is the tension one everywhere; it is about 2 % lower than in compress
 For clad sheet, buckling uses the thickness reduced per Niu, Fig. 11.2.6, and the yield stress of the core alone. The
 stiffness of clad columns and stiffeners in column buckling is reduced in the same way, because the cladding yields before
 the column buckles. Static strength is computed on the actual thickness with the values of the clad sheet.
+The equivalent stress guards yield at limit load; at ultimate load normal stresses and shear are combined by an ellipse.
 
 ## Calculation sheet
 
