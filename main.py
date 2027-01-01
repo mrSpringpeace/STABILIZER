@@ -11,9 +11,9 @@ def main() -> int:
     from PySide6.QtCore import QTimer
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
-    from stabilizer.gui.main_window import MainWindow
 
     from stabilizer.gui import crash, selfcheck
+    from stabilizer.gui.main_window import MainWindow
     app = QApplication(sys.argv)
     app.setApplicationName("STABILIZER")
     app.setStyle("Fusion")

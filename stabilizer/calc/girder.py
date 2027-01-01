@@ -25,6 +25,7 @@ JOINTS, WHOLE, POST = N_("Nýty"), N_("Vyboulení stojiny i s výztuhami"), N_("
 ONSET = N_("Boulení stojiny")
 CHORD, END = N_("Pásnice"), N_("Konec stojiny")
 LISTED = N_("list Boulení stojiny")
+HOLED = N_("Postup pro lemované otvory vyžaduje, aby jeden nýt výztuhy unesl v tahu aspoň {c:.0f} N.")
 BENDS = N_("Stojinu vyboulí ohyb nosníku a poddajné výztuhy vlny nezastaví. Pro takový stav nejsou podklady.")
 
 
@@ -67,6 +68,12 @@ class Tensioned:
 
     def top(self, x: float) -> float:
         return self.upright(x) * dt.peak(self.part.b / self.part.length, self.k(x))
+
+    @property
+    def waves(self) -> float:
+        """Síla, kterou vlny vybouleného plechu odtahují jeden nýt výztuhy [N]; na zatížení nezávisí."""
+        p = self.part
+        return (0.15 if p.double else 0.22) * p.t * p.skin.ftu * p.pitch
 
     @property
     def flexible(self) -> float:
@@ -446,13 +453,15 @@ def rivets(now: Tensioned, project: Project, buckled: bool, flat: float) -> Chec
             sheet.given("P_e", part.joint, "N", N_("únosnost nýtů na konci výztuhy"), N_("zadal uživatel"))
         seam = part.seam or math.inf
         rf = dt.reach(lambda x: max(now.edge(x) / seam, now.least(x) / joint if flanged else 0.0))
-        if rf >= project.required and not part.seam:
+        if rf >= project.required and flanged and part.pull < now.waves:
+            return unjudged("rivets", JOINTS, ULTIMATE, (HOLED[0], {"c": now.waves}), BEYOND if part.pull else OPEN, sheet)
+        if rf >= project.required and not part.seam and now.q:
             return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů stojiny v pásnici. Při početním zatížení musí unést "
                                                           "{a:.0f} N/mm.", a=edge), OPEN, sheet)
-        if rf >= project.required and flanged and not part.joint:
+        if rf >= project.required and flanged and not part.joint and now.q:
             return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů na konci výztuhy. Při početním zatížení musí unést "
                                                           "{b:.0f} N.", b=end), OPEN, sheet)
-        if not part.seam or flanged and not part.joint:
+        if now.q and (not part.seam or flanged and not part.joint):
             sheet.note(N_("Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je."))
         sheet.numeric("RF", rf, "", N_("rezerva nýtů"))
         return judged("rivets", JOINTS, ULTIMATE, rf, project.required, sheet)
@@ -497,7 +506,8 @@ def rivets(now: Tensioned, project: Project, buckled: bool, flat: float) -> Chec
     needs = {"a": edge, "b": end, "c": pull}
     seam, joint = part.seam or math.inf, part.joint or math.inf
     x = dt.reach(lambda x: max(now.edge(x) / seam, now.end(x) / joint, now.top(x) / between))
-    complete = part.seam and part.joint and part.pull and (part.cut or not part.double)
+    carried = not now.q or part.seam and part.joint            # bez smyku nýty v pásnicích nic nenesou
+    complete = carried and part.pull and (part.cut or not part.double)
     weak = 0 < part.pull < pull
     known = min(x, flat) if weak else x            # slabé nýty: plech se nesmí vyboulit
     if known < project.required and not complete:
@@ -515,8 +525,7 @@ def rivets(now: Tensioned, project: Project, buckled: bool, flat: float) -> Chec
                         **needs, d=sheet.values["P_R"] * part.pitch / part.length)
         return unjudged("rivets", JOINTS, ULTIMATE, reason, OPEN, sheet)
     if flanged and weak and known >= project.required:
-        return unjudged("rivets", JOINTS, ULTIMATE, N_("Postup pro lemované otvory vyžaduje, aby jeden nýt výztuhy unesl v tahu aspoň "
-                                                       "{c:.0f} N.", c=pull), BEYOND, sheet)
+        return unjudged("rivets", JOINTS, ULTIMATE, (HOLED[0], {"c": pull}), BEYOND, sheet)
     sheet.head(N_("Posouzení"))
     sheet.numeric("x_n", x, "", N_("násobek početního zatížení, při kterém první z nýtů nebo plech mezi nimi dosáhne únosnosti"))
     sheet.note(dt.NEED)
@@ -711,6 +720,8 @@ def _unsheared(now: Tensioned, moment: float, project: Project, flat: float, tro
     most = math.inf
     if soft or trouble:
         most = flat                                       # za vyboulením podklady nejsou, rezerva dál nesahá
+        if part.hole == "flanged":
+            out.append(rivets(now, project, False, flat))
     else:
         pinned = rivets(now, project, True, flat)
         if buckled or part.hole == "flanged" or part.pull and pinned.state != OPEN and pinned.rf == flat:

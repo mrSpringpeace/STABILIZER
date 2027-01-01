@@ -8,7 +8,8 @@ First public release. An independent review of the whole program came before it.
   counted and a web under a large moment could pass although bending alone buckles it. Where bending buckles the web and the stiffeners are
   too flexible to stop the waves, the ultimate strength is not assessed
 - Where the rivets of the stiffeners cannot hold a buckled web, their RF ends where shear and bending together buckle it, also without shear.
-  The smallest stiffener area at flanged holes is required without shear as well
+  The conditions for flanged and ring-reinforced holes that do not depend on the load apply without shear as well
+- The required pull strength of stiffener rivets at flanged holes is checked also where diagonal tension cannot be used
 - The report lists what the calculation assumes for each kind of part; in the window it is the tooltip of the result. The manual has a new
   chapter on the limits of the calculation
 - The result says that the computed checks pass, and an incomplete assessment says so first

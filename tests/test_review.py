@@ -1149,3 +1149,18 @@ def test_bending_alone_is_the_limit_of_small_shear(part, moment):
 def test_waves_across_uprights_are_not_drawn_as_a_bay():
     assert run(replace(SOFT, b=80), (0, 5000))[1]["onset"].picture is None
     assert run(BENT, (5, 1000))[1]["onset"].picture is not None
+
+
+@pytest.mark.parametrize("flow", [0, 1])
+@pytest.mark.parametrize("change", [{"pitch": 33}, {"rivets": "countersunk"}])
+def test_flanged_hole_needs_strong_rivets_also_without_diagonal_tension(flow, change):
+    part = replace(BENT, hole="flanged", d=65, **change)
+    assert run(part, (flow, 1500))[0] == OK
+    assert run(replace(part, pull=50), (flow, 1500))[0] == BEYOND
+    assert run(replace(part, pull=0), (flow, 1500))[0] == OPEN
+
+
+@pytest.mark.parametrize("moment", [4000, 4600])
+def test_bending_alone_does_not_ask_for_rivets_it_does_not_load(moment):
+    state, found = run(replace(BENT, seam=0, joint=0), (0, moment))
+    assert state == OK and min(c.rf for c in found.values()) == pytest.approx(min(c.rf for c in run(BENT, (0, moment))[1].values()))

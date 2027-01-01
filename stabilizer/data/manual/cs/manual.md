@@ -370,7 +370,7 @@ nejčastěji svede něco z této tabulky:
 
 | Předpoklad | Co se stane, když neplatí |
 |---|---|
-| Tloušťka je jeden plech | Dva volné plechy 1 mm se pružně boulí při čtvrtině zatížení plechu 2 mm, plátované ještě dřív. Snýtované jsou někde mezi; tloušťky nesčítejte |
+| Tloušťka je jeden plech | Dva volné plechy 1 mm se pružně boulí při čtvrtině zatížení plechu 2 mm, nebo dřív, když tenčí plechy víc oslabí plátování. Snýtované jsou někde mezi; tloušťky nesčítejte |
 | Tloušťka je nejmenší skutečná | Rovná deska 0,95 mm místo 1 mm se pružně vyboulí při toku o 14 % nižším, tenký plátovaný plech ještě dřív |
 | Prut je rovný | Prohnutí o 1/1000 délky ubere štíhlému prutu asi 7 % vzpěrné síly, o 1/500 asi 13 % |
 | Konce prutu drží podle c | Profil U dlouhý 800 mm má s c = 1, 2 a 4 rezervu 1,5, 2,4 a 3,1. Když držení není jisté, zadejte c = 1 |

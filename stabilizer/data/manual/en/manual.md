@@ -387,7 +387,7 @@ review of the whole program found these to be the most likely traps:
 
 | Assumption | What happens when it is not true |
 |---|---|
-| A thickness is one sheet | Two loose 1 mm sheets buckle elastically at a quarter of the load of a 2 mm sheet, clad ones even earlier. Riveted ones are in between; do not add thicknesses |
+| A thickness is one sheet | Two loose 1 mm sheets buckle elastically at a quarter of the load of a 2 mm sheet, or earlier if the thinner sheets lose more by cladding. Riveted ones are in between; do not add thicknesses |
 | The thickness is the smallest real one | A flat 0.95 mm plate instead of 1 mm buckles elastically at a flow lower by 14 %, a thin clad sheet even earlier |
 | The member is straight | A bow of 1/1000 of the length takes about 7 % off the column strength of a slender member, 1/500 about 13 % |
 | The ends hold as c says | A channel 800 mm long has a reserve of 1.5, 2.4 and 3.1 with c = 1, 2 and 4. If the restraint is not certain, enter c = 1 |
