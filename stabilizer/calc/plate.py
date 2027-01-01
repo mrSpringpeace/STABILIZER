@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import replace
 
+import numpy as np
 from scipy.optimize import brentq
 
 from ..i18n import N_, Note
@@ -11,7 +13,7 @@ from ..model.project import RIVETS, Plate, Project
 from . import curved
 from . import plasticity as pl
 from .result import BEYOND, ONSET, ULTIMATE, Check, judged, unjudged
-from .ritz import Buckling, Held, buckling, twisting
+from .ritz import SETTLED, Buckling, Held, buckling, twisting
 from .sheet import Sheet
 
 RITZ = N_("vlastní číslo, Ritzova metoda")
@@ -67,6 +69,8 @@ def formula(key: str, edges: str, ratio: float) -> tuple[str, Note] | None:
     return None
 
 
+GAINED = N_("nejvyšší přínos přetlaku, řešení Donnellovy rovnice pro kloubové okraje")
+UNUSED = N_("Přínos přetlaku se proto do boulení nezapočítává.")
 WEAK = N_("Výztuha v okraji se tlakem zkroutí dřív, než se vyboulí plech, takže okraj neudrží. Zadejte okraj jako "
           "kloub a výztuhu posuďte zvlášť, nebo použijte tužší.")
 
@@ -114,9 +118,9 @@ def coefficient(ratio: float, plate: Plate, held: Held | None, shape: bool = Fal
     return replace(found, factor=min(found.factor, limit)), low.factor, None
 
 
-def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, object, Note | None]:
-    """Násobek zadaného zatížení na počátku boulení, tvar vyboulení a důvod, proč výsledek neplatí."""
-    m, trouble = plate.material, None
+def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...], air: float = 0.0) -> tuple[float, object, Note | None]:
+    """Násobek zadaného zatížení na počátku boulení, tvar vyboulení a důvod, proč výsledek neplatí; přetlak ``air`` se nenásobí."""
+    m = plate.material
     sheet.head(N_("Zadání"))
     sheet.given("a", plate.a, "mm", N_("délka desky ve směru x"))
     sheet.given("b", plate.b, "mm", N_("šířka desky ve směru y"))
@@ -128,30 +132,94 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     else:
         sheet.calc("t_e", "t", "mm", N_("účinná tloušťka, plech není plátovaný"))
     f = stresses(sheet, plate, loads)
+    everything = dict(f)
+    if air:
+        sheet.given("p", air, "kPa", N_("přetlak na vydutou stranu, stálý, násobek zatížení ho nezvětšuje"))
     held = stiffeners(sheet, plate)
     if plate.radius and plate.radius / sheet.values["t_e"] > curved.ROUND:
         sheet.note(N_("R/t je větší než {n}, přínos zakřivení program nezapočítává.", n=curved.ROUND))
+        if air:
+            sheet.note(UNUSED)
     elif plate.radius:
         bend = max(abs(loads[1]) + min(loads[0], 0.0), 0.0)     # tah se nezapočítává, jen zmenší tlak od ohybu
         calm = (max(loads[0], 0.0), math.copysign(bend, loads[1]) if bend else 0.0, max(loads[2], 0.0), loads[3])
         if calm[2]:
             sheet.note(N_("U tlaku ve směru y program přínos zakřivení nezapočítává a počítá desku jako rovnou."))
+            if air:
+                sheet.note(UNUSED)
         else:
             steps, known = len(sheet.steps), dict(sheet.values)
-            bent, plain = _curved(sheet, plate, f, held), onset(Sheet(), replace(plate, radius=0.0), calm)
-            if bent[2] or plain[2] or plain[0] <= bent[0] * (1 + 1e-9):
-                return bent
+            kept = {k: f[k] * now / was for k, now, was in zip("cbys", calm, loads, strict=True) if now}
+            bent, plain = _curved(sheet, plate, f, held, air), onset(Sheet(), replace(plate, radius=0.0), calm)
+            x, least = (_tightened(into, plate, everything, kept, air, x) if math.isfinite(x) else x for into, x in (
+                (sheet, bent[0]), (Sheet(values=dict(known, x_cr=plain[0])), plain[0])))
+            if bent[2] or plain[2] or least <= x * (1 + 1e-9):
+                return x, *bent[1:]
             del sheet.steps[steps:]                      # zakřivení desku nezeslabí, postup pro válec je tu zbytečně přísný
             sheet.values.clear()
             sheet.values.update(known)
             sheet.note(N_("Postup pro zakřivenou desku vychází přísněji než rovná deska. Zakřivení únosnost nesnižuje, proto se deska "
                           "počítá jako rovná."))
+            if air:
+                sheet.note(UNUSED)
         if calm != loads:
             sheet.note(N_("Tah desku stabilizuje, program ho nezapočítává."))
         if "b" in f and calm[1] and calm[1] != loads[1]:
             f["b"] = sheet.numeric("f_b", f["b"] * calm[1] / loads[1], "MPa", N_("ohyb zmenšený o osový tah"))
         loads, f = calm, {k: v for k, v in f.items() if calm["cbys".index(k)]}
+    x, shape, trouble = _flat(sheet, plate, loads, f, held)
+    return _tightened(sheet, plate, everything, f, air, x) if math.isfinite(x) else x, shape, trouble
 
+
+def _stress(f: dict[str, float], x: float, hoop: float, nu: float) -> tuple[float, float]:
+    """Srovnávací napětí při násobku ``x`` a stálém tahu po obvodu; druhá hodnota je váha mezi rovnicí pro tlak a pro smyk."""
+    mid, bend, y, s = (x * f.get(k, 0.0) for k in "cbys")
+    normal = max(v * v + (y - hoop) ** 2 - v * (y - hoop) for v in (mid + bend, mid - bend))
+    shear = (s / pl.FSY) ** 2
+    return math.sqrt(normal + shear), (normal + shear / (2 * pl.FSY * (1 + nu))) / (normal + shear) if normal + shear else 1.0
+
+
+def _first(most: float, eta: Callable[[float], float]) -> float:
+    """Nejmenší kladné řešení rovnice q = most · η(q). Přetlak a tlak napříč se zprvu ruší, proto jich může být víc."""
+    last = 0.0
+    for q in np.linspace(0.0, most, 401)[1:]:
+        if q >= most * eta(float(q)):
+            return float(brentq(lambda p: p - most * eta(p), last, float(q), xtol=1e-10 * most, rtol=1e-12))
+        last = float(q)
+    return most
+
+
+def _tightened(sheet: Sheet, plate: Plate, f: dict[str, float], counted: dict[str, float], air: float, x: float) -> float:
+    """Násobek při vyboulení, když do plasticity vstoupí i tah, který výpočet boulení nezapočítal; přetlak je stálý."""
+    if f == counted and not air:
+        return x
+    v, m = sheet.values, plate.material
+    hoop = air / 1000 * plate.radius / v["t_e"]
+
+    def eta(part: dict[str, float], x: float, hoop: float) -> float:
+        stress, weight = _stress(part, x, hoop, m.nu)
+        return pl.eta(stress, m.e * weight, v["F_cy"], m.n)
+    bare = eta(counted, x, 0.0)
+    found = _first(x, lambda q: eta(f, q, hoop) / bare)
+    if found > x * (1 - 1e-6):
+        return x
+    sheet.head(N_("Tah, který desku neztužuje"))
+    sheet.note(N_("Zadaný tah ani tah po obvodu od přetlaku se v tomto kroku jako pomoc nepočítá, ale materiál namáhá."))
+    if air and "s_p" not in v:
+        sheet.given("R", plate.radius, "mm", N_("poloměr zakřivení"))
+        sheet.calc("s_p", "p/1000*R/t_e", "MPa", N_("tah po obvodu"), N_("NACA TN 3783, rov. 54"))
+    sheet.calc("x_0", "x_cr", "", N_("násobek zadaného zatížení při vyboulení bez vlivu tohoto tahu"))
+    sheet.numeric("eta_0", bare, "", N_("plastická redukce při tomto násobku bez tahu"), pl.ETA_C)
+    sheet.numeric("s_t", _stress(f, found, hoop, m.nu)[0], "MPa",
+                  N_("srovnávací napětí všech složek při výsledném násobku, Fsy = 0,55 Fcy"))
+    sheet.numeric("eta_t", eta(f, found, hoop), "", N_("plastická redukce při výsledném násobku se všemi složkami"), pl.ETA_C)
+    return sheet.calc("x_cr", "x_0*eta_t/eta_0", "", N_("násobek zadaného zatížení při vyboulení, řešení rovnice"))
+
+
+def _flat(sheet: Sheet, plate: Plate, loads: tuple[float, ...], f: dict[str, float],
+          held: Held | None) -> tuple[float, object, Note | None]:
+    """Rovná deska: každá složka zvlášť a všechny najednou."""
+    m, trouble = plate.material, None
     sheet.head(N_("Pružné boulení"))
     ratio = sheet.calc("r", "a/b", "", N_("poměr stran, okraje {e}", e=edge_text(plate.edges)))
     base = sheet.calc("F_E", "pi**2*E/(12*(1 - nu**2))*(t_e/b)**2", "MPa", N_("vztažné napětí, k = 1"), N_("Niu, rov. 11.2.3, str. 454"))
@@ -266,7 +334,47 @@ def _factor(sheet: Sheet, key: str, ratio: float, plate: Plate, held: Held | Non
     return found, weak
 
 
-def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) -> tuple[float, object, Note | None]:
+def _inflated(sheet: Sheet, plate: Plate, keys: list[str], ratio: float, held: Held | None) -> None:
+    """Zvýší pružná kritická napětí o vliv přetlaku na vydutou stranu. Přetlak je stálý, s ostatním zatížením neroste."""
+    v = sheet.values
+    sheet.head(N_("Přetlak"))
+    sheet.calc("s_p", "p/1000*R/t_e", "MPa", N_("tah po obvodu"), N_("NACA TN 3783, rov. 54"))
+    sheet.calc("Z_a", "a**2/(R*t_e)*sqrt(1 - nu**2)", "", N_("parametr zakřivení s délkou pole"))
+    sheet.numeric("beta", curved.outside(v["Z_a"])[1], "", N_("poměr délky válce k půlvlně po obvodu, při kterém je k nejmenší"),
+                  N_("Batdorf, NACA TN 3783, obr. 35"))
+    sheet.calc("k_y", "(1 + beta**2)**2/beta**2 + 12*Z_a**2/(pi**4*beta**2*(1 + beta**2)**2)", "",
+               N_("součinitel celého válce délky a pod vnějším tlakem"), N_("Batdorf, NACA TN 3783, obr. 35"))
+    sheet.calc("F_p", "max(k_y*F_E/r**2, E/(4*(1 - nu**2))*(t_e/R)**2)", "MPa",
+               N_("napětí, při kterém by se celý válec vnějším tlakem vyboulil"), N_("NACA TN 3783, rov. 55 a 56"))
+    sheet.given("m_p", curved.PRESSED, "", N_("nejvyšší započítaný násobek, dál zkoušky rovnici nepotvrzují"))
+    sheet.calc("R_p", "min(s_p/F_p, m_p)", "", N_("přetlak jako násobek vnějšího tlaku, při kterém by se celý válec vyboulil"))
+    sheet.calc("g_p", "sqrt(1 + R_p)", "", N_("zvýšení kritického napětí"), N_("Rc² + Rp = 1 a Rs² + Rp = 1, NACA TN 3783, rov. 70 a 88"))
+    pull = sheet.calc("q_p", "R_p*F_p/F_E", "", N_("započítaný tah po obvodu dělený vztažným napětím"))
+    for key in keys:
+        if key == "c":
+            sheet.numeric("dg", curved.relief(v["R_p"] * v["F_p"] / v["E"] * v["y"]), "", N_("zmenšení vlivu nepřesnosti tvaru přetlakem"),
+                          N_("NASA SP-8007, obr. 4-5"))
+            better = sheet.calc("gamma_p", "min(gamma + dg*sqrt(3*(1 - nu**2)), 1)", "", N_("redukce na nepřesnost tvaru s přetlakem"),
+                              N_("NASA SP-8007, rov. 48"))
+            rise = curved.pressed(ratio, better * v["Z"], pull)[0] - curved.pressed(ratio, v["gamma"] * v["Z"])[0]
+            sheet.numeric("k_c2", max(rise, 0.0), "", GAINED, N_("nejnižší ze všech tvarů vln"))
+            if held:
+                sheet.numeric("k_t", twisting(plate.edges, held, kx=1.0), "",
+                              N_("součinitel, při kterém se výztuha v okraji zkroutí vlastním tlakem"))
+            sheet.calc("k_c", f"min(g_p*k_c, k_c + k_c2{', k_t' if held else ''})", "",
+                       N_("součinitel s přetlakem: {what}", what=NAMES[key]))
+            if held and v["k_c"] == v["k_t"]:
+                sheet.note(N_("S přetlakem rozhoduje zkroucení výztuhy v okraji, ne plech."))
+        else:
+            least, most = curved.buckling(ratio, v["Z"], 0.0, 1.0), curved.buckling(ratio, v["Z"], 0.0, 1.0, pull=pull)
+            settled = max(least.change, most.change) < SETTLED
+            sheet.numeric("k_s2", max(most.factor - least.factor, 0.0) if settled else 0.0, "", GAINED,
+                          N_("vlastní číslo, {m} × {n} členů", m=most.terms[0], n=most.terms[1]))
+            sheet.calc("k_s", "min(g_p*k_s, k_s + k_s2/1.16)", "", N_("součinitel s přetlakem: {what}", what=NAMES[key]))
+        sheet.calc(f"F_{key}_el", f"k_{key}*F_E", "MPa", N_("pružné kritické napětí: {what}", what=NAMES[key]))
+
+
+def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None, air: float = 0.0) -> tuple[float, object, Note | None]:
     """Válcově zakřivená deska v tlaku podél povrchových přímek a ve smyku."""
     push = f.get("c", 0.0) + abs(f.get("b", 0.0))
     if "b" in f and push > 0:
@@ -309,6 +417,8 @@ def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) 
             sheet.calc("k_s", "k_s0 + k_s1/1.16", "", N_("součinitel zakřivené desky ve smyku, přínos snížený na průměr zkoušek"),
                        "NACA TN 3783")
         sheet.calc(f"F_{key}_el", f"k_{key}*F_E", "MPa", N_("pružné kritické napětí: {what}", what=NAMES[key]), N_("Niu, rov. 11.4.1"))
+    if air:
+        _inflated(sheet, plate, keys, ratio, held)
     sheet.head(N_("Plasticita"))
     for key in keys:
         (pl.shear if key == "s" else pl.compression)(sheet, f"F_{key}", f"F_{key}_el")
@@ -316,7 +426,8 @@ def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) 
     shape = None
     if plate.edges == "SSSS":
         v = sheet.values
-        shape = curved.buckling(ratio, z * v.get("gamma", 1.0), max(push, 0.0), f.get("s", 0.0), True).shape
+        bow, pull = z * v.get("gamma_p", v.get("gamma", 1.0)), v.get("q_p", 0.0)
+        shape = curved.buckling(ratio, bow, max(push, 0.0), f["s"], True, pull).shape if "s" in keys else curved.wave(ratio, bow, pull)
     if len(keys) == 1:
         x = sheet.calc("x_cr", f"1/R_{keys[0]}", "", N_("násobek zadaného zatížení při vyboulení"))
         return x, shape, trouble
@@ -331,9 +442,9 @@ def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) 
     return x, shape, trouble
 
 
-def rivets(plate: Plate, loads: tuple[float, ...], project: Project) -> list[Check]:
+def rivets(plate: Plate, loads: tuple[float, ...], project: Project, air: float = 0.0) -> list[Check]:
     """Vyboulení plechu mezi nýty v podélných okrajích, Niu, kap. 14.3."""
-    x, bend = (v / plate.t if plate.flow else v for v in loads[:2])
+    x, bend, across, shear = (v / plate.t if plate.flow else v for v in loads)
     push = x + abs(bend)
     if not plate.rivets or push <= 0:
         return []
@@ -345,7 +456,24 @@ def rivets(plate: Plate, loads: tuple[float, ...], project: Project) -> list[Che
     sheet.given("s", plate.pitch, "mm", N_("rozteč nýtů"))
     sheet.given("c", RIVETS[plate.rivets], "", N_("vetknutí plechu pod hlavou nýtu"), N_("Niu, str. 613 a 614"))
     sheet.calc("F_r_el", "0.9*c*E*(lam*t/s)**2", "MPa", N_("pružné napětí při boulení mezi nýty"), N_("Niu, rov. 14.3.1, str. 613"))
-    pl.compression(sheet, "F_r", "F_r_el")
+    if air or across or shear:
+        v, hoop, lam = sheet.values, 0.0, sheet.values["lam"]
+        if air:
+            sheet.given("p", air, "kPa", N_("přetlak na vydutou stranu, stálý, násobek zatížení ho nezvětšuje"))
+            sheet.given("R", plate.radius, "mm", N_("poloměr zakřivení"))
+            hoop = sheet.calc("s_p", "p/1000*R/(lam*t)", "MPa", N_("tah po obvodu"), N_("NACA TN 3783, rov. 54"))
+        part = {"c": push / lam, "y": across / lam, "s": shear / lam}
+
+        def eta(q: float) -> float:
+            stress, weight = _stress(part, q, hoop, m.nu)
+            return pl.eta(stress, m.e * weight, v["F_cy"], m.n)
+        found = _first(v["F_r_el"] * lam / push, eta)
+        sheet.numeric("s_r", _stress(part, found, hoop, m.nu)[0], "MPa",
+                      N_("srovnávací napětí všech složek při boulení mezi nýty, Fsy = 0,55 Fcy"))
+        sheet.numeric("eta_r", eta(found), "", N_("plastická redukce při výsledném násobku se všemi složkami"), pl.ETA_C)
+        sheet.calc("F_r", "eta_r*F_r_el", "MPa", N_("skutečné napětí, řešení rovnice F = η · F_el"), pl.ETA_C)
+    else:
+        pl.compression(sheet, "F_r", "F_r_el")
     sheet.numeric("f", push, "MPa", N_("největší tlak v nýtovaném okraji při zadaném zatížení"))
     sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
     rf = sheet.calc("RF", "lam*min(F_r, F_cy)/(j_u*f)", "", N_("rezerva do vyboulení mezi nýty"))
@@ -357,17 +485,39 @@ def _mixed(v: dict[str, float], n: float) -> float:
     return pl.reduced(v["x_el"] * s, v["E"] * v["w"], v["F_cy"], n) / s
 
 
-def strength(plate: Plate, loads: tuple[float, ...], project: Project) -> Check:
+def strength(plate: Plate, loads: tuple[float, ...], project: Project, air: float = 0.0) -> Check:
     """Statická pevnost na skutečné tloušťce: kluz při provozním a pevnost při početním zatížení."""
+    if not air or not any(loads):
+        return _strength(plate, loads, project, air)
+    bare = _strength(plate, loads, project, 0.0)           # tah po obvodu může srovnávací napětí i snížit, na to se program nespoléhá
+    x, bend, y, s = (v / plate.t if plate.flow else v for v in loads)
+    if x or bend or s or abs(y - air / 1000 * plate.radius / plate.t) > 1e-9:
+        full = _strength(plate, loads, project, air)
+        if full.rf <= bare.rf:
+            return full
+        bare.sheet.note(N_("S tahem po obvodu od přetlaku {p:g} kPa by RF vyšlo {rf:.3f}. Platí nižší hodnota bez něj.", p=air, rf=full.rf))
+    else:
+        bare.sheet.note(N_("Tah po obvodu od přetlaku {p:g} kPa zadané zatížení přesně vyruší. Platí hodnota bez něj.", p=air))
+    return bare
+
+
+def _strength(plate: Plate, loads: tuple[float, ...], project: Project, air: float) -> Check:
     sheet, m = Sheet(), plate.material
     for name, value, text in (("F_cy", m.fcy, N_("mez kluzu v tlaku")), ("F_ty", m.fty, N_("mez kluzu v tahu")),
                               ("F_tu", m.ftu, N_("pevnost v tahu")), ("F_su", m.fsu, N_("pevnost ve smyku"))):
         sheet.given(name, value, "MPa", text, m.source)
     x, bend, y, s = (v / plate.t if plate.flow else v for v in loads)
-    worst = max((x + bend, x - bend), key=lambda v: v * v + y * y - v * y)
+    total = y - air / 1000 * plate.radius / plate.t
+    worst = max((x + bend, x - bend), key=lambda v: v * v + total * total - v * total)
     sheet.given("t", plate.t, "mm", N_("tloušťka plechu"))
     sheet.numeric("s_x", worst, "MPa", N_("největší normálové napětí ve směru x, tlak kladně"))
-    sheet.given("s_y", y, "MPa", N_("normálové napětí ve směru y, tlak kladně"))
+    if air:
+        sheet.given("p", air, "kPa", N_("přetlak na vydutou stranu"))
+        sheet.given("R", plate.radius, "mm", N_("poloměr zakřivení"))
+        sheet.given("s_y0", y, "MPa", N_("normálové napětí ve směru y bez přetlaku, tlak kladně"))
+        y = sheet.calc("s_y", "s_y0 - p/1000*R/t", "MPa", N_("normálové napětí ve směru y s tahem po obvodu od přetlaku"))
+    else:
+        sheet.given("s_y", y, "MPa", N_("normálové napětí ve směru y, tlak kladně"))
     sheet.given("tau", abs(s), "MPa", N_("smykové napětí"))
     limit = project.to_ultimate / project.safety
     sheet.given("j_l", limit, "", N_("provozní zatížení jako násobek zadaného"))
@@ -414,8 +564,9 @@ def after_buckling(project: Project, x: float, reason: Note) -> list[Check]:
 
 
 def check(plate: Plate, loads: tuple[float, ...], project: Project) -> list[Check]:
-    sheet = Sheet()
-    x, shape, trouble = onset(sheet, plate, loads)
-    return [onset_check(project, plate, sheet, x, shape, trouble), strength(plate, loads, project), *rivets(plate, loads, project),
+    sheet, loads, air = Sheet(), loads[:4], sum(loads[4:])
+    x, shape, trouble = onset(sheet, plate, loads, air)
+    return [onset_check(project, plate, sheet, x, shape, trouble), strength(plate, loads, project, air),
+            *rivets(plate, loads, project, air),
             *after_buckling(project, x, N_("Deska se vyboulí dřív než při početním zatížení a její únosnost po vyboulení program zatím "
                                            "neposuzuje."))]

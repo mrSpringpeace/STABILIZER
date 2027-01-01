@@ -94,14 +94,16 @@ def test_curvature_never_makes_the_plate_weaker():
 
 
 def test_tension_is_not_counted_on():
-    assert values(SKIN, -50, 0, -30, 10)["x_cr"] == pytest.approx(values(SKIN, 0, 0, 0, 10)["x_cr"])
+    """Tah nepomůže; v pružné oblasti výsledek nemění, blízko meze kluzu ho snižuje."""
+    with_it, without = (values(SKIN, *v)["x_cr"] for v in ((-50, 0, -30, 10), (0, 0, 0, 10)))
+    assert with_it <= without and with_it == pytest.approx(without, rel=1e-3)
     for ny in (0.01, 1, 5):
         assert checks(replace(SKIN, a=240, b=120, radius=1200), -25, 125, ny, 25)["onset"].rf <= checks(
             replace(SKIN, a=240, b=120, radius=1200), -25, 125, 0, 25)["onset"].rf * 1.001
     part = replace(SKIN, a=300, t=1, radius=1400)
     still = [checks(part, -20, bend, 0, 30)["onset"].rf for bend in (0, 1, 15, 20)]
-    assert still == pytest.approx([still[0]] * 4)                                   # žádný okraj není tlačený
-    assert values(SKIN, 0, 10, -30, 5)["x_cr"] == pytest.approx(values(SKIN, 0, 10, 0, 5)["x_cr"])
+    assert still == pytest.approx([still[0]] * 4, rel=1e-3)                                   # žádný okraj není tlačený
+    assert values(SKIN, 0, 10, -30, 5)["x_cr"] == pytest.approx(values(SKIN, 0, 10, 0, 5)["x_cr"], rel=1e-3)
     assert checks(SKIN, -50, 0, 0, 0)["onset"].rf > 1000
 
 

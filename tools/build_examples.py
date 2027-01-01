@@ -22,7 +22,7 @@ def niu() -> Project:
     clad = book("2024-T3 Alclad (Niu)", 10.5, 39, 17, "1230", "p. 463")
 
     def case(name: str, *loads: float) -> Case:
-        return Case(name, tuple(round(v * FLOW, 4) for v in loads))
+        return Case(name, (*(round(v * FLOW, 4) for v in loads), 0.0))
     small = dict(material=thin, a=8 * INCH, b=6 * INCH, t=round(0.04 * INCH, 4), onset="ultimate")
     large = dict(material=clad, a=9 * INCH, b=3 * INCH, t=round(0.125 * INCH, 4), onset="ultimate")
     return Project((
@@ -35,15 +35,16 @@ def niu() -> Project:
 def fields() -> Project:
     return Project((
         Plate(name="Pole potahu", material=find("2024-T3 Alclad", 0.8), a=250.0, b=100.0, t=0.8, onset="limit",
-              reason="hladkost povrchu křídla", cases=(Case("Stav 1", (6.0, 0.0, 0.0, 3.0)), Case("Stav 2", (2.0, 0.0, -1.0, 6.0)))),
+              reason="hladkost povrchu křídla",
+              cases=(Case("Stav 1", (6.0, 0.0, 0.0, 3.0, 0.0)), Case("Stav 2", (2.0, 0.0, -1.0, 6.0, 0.0)))),
         Plate(name="Pole stojiny", material=find("2024-T3", 1.0), a=180.0, b=120.0, t=1.0, onset="ultimate",
               reason="stojina bez diagonálního tahu",
-              cases=(Case("Stav 1", (0.0, 8.0, 0.0, 30.0)), Case("Stav 2", (4.0, 20.0, 0.0, 12.0)))),
+              cases=(Case("Stav 1", (0.0, 8.0, 0.0, 30.0, 0.0)), Case("Stav 2", (4.0, 20.0, 0.0, 12.0, 0.0)))),
         Plate(name="Příruba s volným okrajem", material=find("2024-T3", 1.6), a=300.0, b=22.0, t=1.6, edges="SSSF", onset="ultimate",
-              reason="příruba nese tlak i po vyboulení stojiny", cases=(Case("Stav 1", (150.0, 0.0, 0.0, 0.0)),)),
+              reason="příruba nese tlak i po vyboulení stojiny", cases=(Case("Stav 1", (150.0, 0.0, 0.0, 0.0, 0.0)),)),
         Plate(name="Pole mezi úhelníky L 20 × 20 × 2", material=find("2024-T3 Alclad", 0.8), a=250.0, b=100.0, t=0.8, edges="SSEE",
               jx=101.3, ix=10300.0, onset="limit", reason="hladkost povrchu křídla",
-              cases=(Case("Stav 1", (12.0, 0.0, 0.0, 3.0)), Case("Stav 2", (2.0, 0.0, -1.0, 6.0))))), "Potah")
+              cases=(Case("Stav 1", (12.0, 0.0, 0.0, 3.0, 0.0)), Case("Stav 2", (2.0, 0.0, -1.0, 6.0, 0.0))))), "Potah")
 
 
 def profiles() -> Project:
@@ -69,11 +70,14 @@ def curved() -> Project:
     clad = book("2024-T3 Alclad (Niu)", 10.5, 39, 17, "1230", "p. 463")
     return Project((
         Plate(name="Str. 468: deska R = 50 in", material=clad, a=9 * INCH, b=3 * INCH, t=round(0.125 * INCH, 4), radius=50 * INCH,
-              onset="ultimate", cases=(Case("tlak", (round(3 * FLOW, 4), 0.0, 0.0, 0.0)),
-                                       Case("smyk", (0.0, 0.0, 0.0, round(2 * FLOW, 4))))),
+              onset="ultimate", cases=(Case("tlak", (round(3 * FLOW, 4), 0.0, 0.0, 0.0, 0.0)),
+                                       Case("smyk", (0.0, 0.0, 0.0, round(2 * FLOW, 4), 0.0)))),
         Plate(name="Potah trupu", material=find("2024-T3 Alclad", 1.0), a=400.0, b=150.0, t=1.0, radius=900.0, rivets="countersunk",
               pitch=18.0, onset="limit", reason="hladkost povrchu trupu",
-              cases=(Case("Stav 1", (12.0, 0.0, 0.0, 9.0)), Case("Stav 2", (-10.0, 0.0, -30.0, 20.0)))),
+              cases=(Case("Stav 1", (12.0, 0.0, 0.0, 9.0, 0.0)), Case("Stav 2", (-10.0, 0.0, -30.0, 20.0, 0.0)))),
+        Plate(name="Trup s přetlakem", material=find("2024-T3", 1.0), a=400.0, b=133.0, t=1.0, radius=508.0, onset="ultimate",
+              reason="hladkost povrchu trupu",
+              cases=(Case("Na zemi bez přetlaku", (12.0, 0.0, 0.0, 10.0, 0.0)), Case("Let s přetlakem", (20.0, 0.0, 0.0, 20.0, 34.0)))),
     ), "Křivé desky")
 
 

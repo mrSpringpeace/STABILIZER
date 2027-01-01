@@ -61,7 +61,8 @@ Když se díl vyboulí dřív než při početním zatížení, je potřeba poso
 
 Tabulku jde vložit z Excelu přes `Ctrl+V`: název stavu a sloupce zatížení ve stejném pořadí jako v programu. Se
 záhlavím můžou být sloupce v jiném pořadí a některé můžou chybět. Vložené stavy nahradí ty původní. Čísla musí být bez
-oddělovače tisíců; když některý řádek nejde přečíst, nevloží se nic. Sloupec čísel s neznámým záhlavím program odmítne, aby
+oddělovače tisíců; když některý řádek nejde přečíst, nevloží se nic. U zakřivené desky potřebuje pět čísel bez názvu stavu záhlaví, protože
+by mohlo jít i o název a čtyři zatížení bez přetlaku. Sloupec čísel s neznámým záhlavím program odmítne, aby
 se překlep v označení zatížení nevzal za název stavu. Odmítne i řádky s prázdným sloupcem na konci, když není jasné, co je
 název a co zatížení.
 
@@ -76,6 +77,7 @@ opravdu drží natočení; plech přinýtovaný k tenké výztuze je blíž klou
 | Nb | ohyb v rovině, hodnota na okraji; kladná tlačí horní okraj |
 | Ny | tlak ve směru y |
 | Nxy | smyk |
+| p | přetlak na vydutou stranu v kPa, jen u zakřivené desky |
 
 Zatížení se zadává jako tok v N/mm, nebo jako napětí v MPa. Přepnutí čísla přepočte.
 
@@ -116,9 +118,43 @@ přínos zakřivení v tlaku snižuje podle NASA SP-8007 a ve smyku na průměr 
 výsledek pod nejnižšími zkušebními body odečtenými z grafů této zprávy, a proto i hluboko pod běžnými návrhovými křivkami:
 v příkladu z Bruhna, str. C9.7, asi na polovině.
 
-Ohyb v rovině se bere jako stejnoměrný tlak s hodnotou na více namáhaném okraji. Tah a vnitřní přetlak se jako pomoc
-nezapočítávají. Vyjde-li tak deska hůř než rovná, počítá se jako rovná, protože zakřivení ji nezeslabí. Jako rovná se počítá
+Ohyb v rovině se bere jako stejnoměrný tlak s hodnotou na více namáhaném okraji. Tah se jako pomoc
+nezapočítává. Vyjde-li tak deska hůř než rovná, počítá se jako rovná, protože zakřivení ji nezeslabí. Jako rovná se počítá
 i u tlaku ve směru y a pro R/t nad 1500. Všechny okraje musí být podepřené.
+
+#### Přetlak
+
+Přetlak p na vydutou stranu desku po obvodu napíná a její vyboulení oddálí. Program počítá, kolikrát je větší než vnější
+tlak, při kterém by se vyboulil celý válec se stejným poloměrem, tloušťkou a délkou a (Rp), a kritické napětí v tlaku i ve
+smyku násobí √(1 + Rp) podle NACA TN 3783. Zkoušky této zprávy, 58 v tlaku a 70 ve smyku, leží v průměru na rovnici,
+nejhorší o 16 % pod ní. Přínos proto omezují tři meze:
+
+- Rp se započítá nejvýš 5; u vyšších přetlaků zkoušky ve smyku rovnici nedosahují,
+- součinitel nevzroste víc než v řešení Donnellovy rovnice s tahem po obvodu, rozhoduje to hlavně u dlouhých polí,
+- v tlaku se vliv nepřesnosti tvaru zmenší nejvýš podle NASA SP-8007. To je dolní mez zkoušek celých válců a na pole potahu
+  je tu přenesená jako další omezení, zkouškami panelů ověřená není.
+
+Tlak a smyk najednou s přetlakem podklady neřeší. Program použije stejnou rovnici jako bez přetlaku se zvýšenými kritickými
+napětími; ve všech porovnaných případech vyšla pod výpočtem dokonalé skořepiny s týmž přetlakem. Zkoušky k tomu nejsou.
+
+Výztuhu v okraji přetlak nepodepře. Zkroutí-li se vlastním tlakem dřív, než se vyboulí plech s přetlakem, je kritické toto
+napětí a list to řekne.
+
+Přetlak ale také namáhá materiál. Tah po obvodu s tlakem ve směru x sčítá srovnávací napětí, a proto od určité výše únosnost
+v boulení i mezi nýty zase klesá.
+
+Při zadávání dejte pozor na tohle:
+
+- **Zadejte zvlášť stav bez přetlaku, s nejmenším a s nejvyšším přetlakem.** Rozhodnout může kterýkoli.
+- V boulení je přetlak stálý a RF násobí jen ostatní zatížení. V pevnosti se násobí i tah po obvodu a rozhoduje horší
+  z výsledků s ním a bez něj.
+- Tah po obvodu p·R/t program přičte sám, do Ny ho nezadávejte.
+- Podélný tah od přetlaku na čela trupu program nezná. Pro boulení ho od tlaku Nx neodečítejte, jinak RF nebude násobek
+  zatížení. U taženého potahu ho pro pevnost naopak k tahu přičtěte.
+- Okraje x = 0 a x = a musí být přepážky, které drží kruhový tvar, a plech musí po obvodu pokračovat, aby tah po obvodu
+  měl kdo nést.
+
+Únosnost po vyboulení s přetlakem program neposuzuje.
 
 ### Nýty v okrajích
 
@@ -373,7 +409,8 @@ Zkoušky pokrývají rozteč výztuh nejvýš 0,53 poloměru, tedy asi dvanáct 
 Pět válců NACA s výztuhami Z v krutu, v tlaku a v jejich kombinaci se porušilo při 1,5 až 2,1násobku vypočteného zatížení.
 Výpočet je tak opatrný proto, že sčítá nejnižší dovolené hodnoty, ohyb výztuhy i její klopení.
 
-Tlak vzduchu na zakřivený potah program neposuzuje. Nenahrazuje ani posouzení stability celého trupu v ohybu: předpokládá,
+Tlak vzduchu na zakřivený potah program neposuzuje. Vliv přetlaku na vyboulení jednoho pole potahu spočtete jako zakřivenou
+desku. Program nenahrazuje ani posouzení stability celého trupu v ohybu: předpokládá,
 že přepážky jsou dost tuhé, aby zůstaly na místě.
 
 ### Co výpočet panelu nezahrnuje

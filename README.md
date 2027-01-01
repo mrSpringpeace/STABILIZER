@@ -8,7 +8,7 @@ STABILIZER finds when it starts to buckle, whether it carries the ultimate load,
 
 Python · PySide6 · NumPy · SciPy · python-docx.
 
-Current release: **1.1.0** · **[⬇ Download STABILIZER for Windows (.exe)](https://github.com/mrSpringpeace/STABILIZER/releases/latest)**
+Current release: **1.2.0** · **[⬇ Download STABILIZER for Windows (.exe)](https://github.com/mrSpringpeace/STABILIZER/releases/latest)**
 
 **In development.** Functions, results and the project file format may still change between versions. Please try it on parts
 whose answer you know and tell us what does not fit: a part you could not enter, a result you do not trust, an unclear text.
@@ -37,7 +37,7 @@ whose answer you know and tell us what does not fit: a part you could not enter,
 - **Flat plates** — compression, shear, in-plane bending, biaxial load and any combination of them; every edge hinged,
   clamped, free or held by a stiffener with its torsional stiffness. The buckling coefficient is computed directly and checked by textbook formulas.
 - **Curved plates** — skin panels with a radius in compression and shear, with the reduction for real imperfect shape;
-  buckling of the sheet between rivets.
+  buckling of the sheet between rivets. Internal pressure on a curved plate delays buckling within the range of tests.
 - **Profiles** — U, Z, L, T, I, hat, tube or your own section in compression and bending: buckling of the whole section
   by finite strips including distortion, crippling, and column buckling by bending and twist together, also of a bowed member.
 - **Webs with holes** — shear in webs with flanged, beaded or plain round holes, oblong and rectangular cutouts: buckling
@@ -102,6 +102,8 @@ load transfer at stringer ends.
 | Compression with shear, RF | Niu, p. 471 | 1.15 | 1.14 |
 | Curved plate R = 50 in, compression / shear | Niu, p. 468 | 35.5 / 23.0 ksi | 35.4 / 22.6 ksi |
 | Curved plate R = 20 in, compression | Bruhn, p. C9.7, design curve of NACA TN 1928 | 7.85 ksi | 4.18 ksi, stays below the lowest tests |
+| Curved plate R = 20 in, internal pressure 5 psi: Rp / increase of the critical stress in compression and shear | Bruhn, p. C9.8 | 2.06 / 1.75 / 1.75 | 2.08 / 1.66 / 1.51 with hinged edges, 1.53 / 1.38 clamped; limited by shell theory and NASA SP-8007 |
+| Curved plates with internal pressure, interaction equation against tests, 58 points in compression / 70 in shear | tests, NACA TN 3783, Figs. 43, 50 | read from chart | test to equation 1.04 / 1.00 on average, 0.84 at worst; the program stops at five times the external buckling pressure |
 | Curved plates in shear, 9 chart points | NACA TN 3783, Fig. 49 | chart | within 6 % |
 | Curved plates in compression, 8 lowest test points | NACA TN 3783, Fig. 38 | read from chart | lower, 40–100 % of the test |
 | Rivet pitch, universal / countersunk head, 32 ksi | Niu, p. 615 | 1.68 / 0.84 in | 1.72 / 0.86 in |

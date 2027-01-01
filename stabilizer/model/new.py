@@ -9,7 +9,8 @@ from .project import Case, Girder, Panel, Part, Plate, Profile, Project, Web
 
 def new_part(kind: str, name: str, case_name: str) -> Part:
     if kind == "plate":
-        return Plate(name=name, material=find("2024-T3", 1.0), cases=(Case(case_name, (0.0, 0.0, 0.0, 20.0)),), a=180.0, b=120.0, t=1.0)
+        return Plate(name=name, material=find("2024-T3", 1.0), cases=(Case(case_name, (0.0, 0.0, 0.0, 20.0, 0.0)),),
+                     a=180.0, b=120.0, t=1.0)
     if kind == "profile":
         return Profile(name=name, material=find("2024-T3", 1.6), cases=(Case(case_name, (10000.0, 0.0, 0.0)),), h=50.0, b1=25.0, tw=1.6,
                        length=400.0)

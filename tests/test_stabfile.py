@@ -61,6 +61,7 @@ def test_files_from_older_versions_open():
     """Verze 1 neznala zakřivení ani nýty; díl z ní je rovná deska."""
     data = json.loads(to_text(Project((new_part("plate", "A", "S"),))))
     data["version"] = 1
+    data["parts"][0]["cases"][0]["loads"].pop()                      # přetlak přibyl ve verzi 10
     for name in ("radius", "rivets", "pitch"):
         del data["parts"][0][name]
     part = from_data(data).parts[0]
@@ -95,6 +96,7 @@ def test_girder_from_version_four_opens_with_open_questions():
 def test_plate_from_version_five_has_no_edge_stiffeners():
     data = json.loads(to_text(Project((new_part("plate", "A", "S"),))))
     data["version"] = 5
+    data["parts"][0]["cases"][0]["loads"].pop()
     for name in ("jx", "ix", "jy", "iy", "shared"):
         del data["parts"][0][name]
     part = from_data(data).parts[0]

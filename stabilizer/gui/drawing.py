@@ -93,7 +93,7 @@ def load_text(part: Part, i: int, value: float) -> str:
 
 def paint_plate(p: QPainter, area: QRectF, session, colors: dict, text: int) -> None:
     part: Plate = session.part
-    x, bend, y, s = part.cases[session.case].loads
+    (x, bend, y, s), air = part.cases[session.case].loads[:4], sum(part.cases[session.case].loads[4:])
     check = session.check
     shape = check.picture if check and isinstance(check.picture, Shape) else None
     side, above = 128, 104
@@ -132,7 +132,7 @@ def paint_plate(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
             for i in range(count):
                 p.drawEllipse(c.at(a / 2 + (i - (count - 1) / 2) * part.pitch, py), 2.2, 2.2)
     if part.radius:
-        _paint_arc(c, area, part)
+        _paint_arc(c, area, part, air)
     c.dimension((0, 0), (a, 0), 66 if y else 40, f"a = {a:g}")
     c.dimension((a, 0), (a, b), 66 if x or bend else 40, f"b = {b:g}")
     c.pen("dim", 1)
@@ -143,7 +143,7 @@ def paint_plate(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
         c.label(corner + QPointF(-26, 14) + tip + off, name, back=False)
 
 
-def _paint_arc(c: Canvas, area: QRectF, part: Plate) -> None:
+def _paint_arc(c: Canvas, area: QRectF, part: Plate, air: float) -> None:
     """Řez zakřivenou deskou v rohu výkresu."""
     half = min(part.b / part.radius / 2, math.pi)
     chord = 2 * math.sin(min(half, math.pi / 2))
@@ -152,7 +152,10 @@ def _paint_arc(c: Canvas, area: QRectF, part: Plate) -> None:
     line = [middle + QPointF(k * math.sin(g), k * (1 - math.cos(g))) for g in np.linspace(-half, half, 41)]
     c.pen("line", 2)
     c.p.drawPolyline(line)
-    c.label(QPointF(middle.x(), max(q.y() for q in line) + 14), f"R = {part.radius:g}", back=False)
+    low = max(q.y() for q in line) + 14
+    c.label(QPointF(middle.x(), low), f"R = {part.radius:g}", back=False)
+    if air:
+        c.label(QPointF(middle.x(), low + c.text + 5), f"p = {air:g} kPa", "force", back=False)
 
 
 def moved_lines(s: Section, picture: object) -> list[tuple[np.ndarray, np.ndarray]]:

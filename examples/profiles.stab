@@ -1,6 +1,6 @@
 {
  "format": "stabilizer",
- "version": 9,
+ "version": 10,
  "parts": [
   {
    "kind": "profile",

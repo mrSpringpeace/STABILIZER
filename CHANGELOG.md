@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+
+- Curved plates: internal pressure can be entered for each load case. It raises the buckling stress in compression and in shear by the
+  interaction equations of NACA TN 3783, not beyond the range of its tests, the solution of Donnell's equation with hoop tension and, in
+  compression, the lower bound of NASA SP-8007 for cylinders. The pressure is constant; RF multiplies only the other loads
+- The strength check of a curved plate adds the hoop tension from the pressure and takes the less favourable of the states with and without it.
+  Assess the lowest and the highest pressure as separate cases, either can govern
+- Curved plates and plates with R/t above 1500 under pressure or with tension: tension that buckling does not count as help now lowers the
+  plastic stress, and load across or shear also lowers buckling between rivets of any plate. Before, the result could be too high where
+  the sheet buckles near yield. Nothing changes in the elastic range
+- Pressure on panels with a curved skin is still not assessed
+- Project files of this version cannot be opened in 1.1.0; older files open as before
+
 ## 1.1.0
 
 - Profiles: the bow of a member can be entered. New checks compute the column strength of the bowed member, or its tension when the force

@@ -61,7 +61,8 @@ If a part buckles below ultimate load, its strength after buckling has to be ass
 
 The table accepts data from Excel by `Ctrl+V`: the case name and the load columns in the same order as in the program.
 With a header the columns may come in another order and some may be missing. Pasted cases replace the present ones.
-Numbers must not contain a thousands separator; if any row cannot be read, nothing is pasted. A column of numbers under an
+Numbers must not contain a thousands separator; if any row cannot be read, nothing is pasted. For a curved plate, five
+numbers without a case name need a header, because they could also be a name and four loads without pressure. A column of numbers under an
 unknown heading is refused, so that a misspelled load symbol is not taken for the case name.
 Rows with an empty last column are refused too when it is not clear which cell is the name and which a load.
 
@@ -76,6 +77,7 @@ resists rotation; a sheet riveted to a thin stiffener is closer to hinged.
 | Nb | in-plane bending, value at the edge; positive compresses the top edge |
 | Ny | compression in y |
 | Nxy | shear |
+| p | pressure on the concave side in kPa, only for a curved plate |
 
 The load is entered as a flow in N/mm or as a stress in MPa. Switching converts the numbers.
 
@@ -117,9 +119,46 @@ NASA SP-8007 and in shear to the average of the tests in NACA TN 3783. In compre
 test points read from the charts of that report, and so it is also far below the usual design curves: about one half in
 the example of Bruhn, p. C9.7.
 
-In-plane bending is taken as uniform compression with the value at the more stressed edge. Tension and internal pressure
-are not counted as help. If this gives less than a flat plate, the plate is treated as flat, because curvature does not
+In-plane bending is taken as uniform compression with the value at the more stressed edge. Tension is
+not counted as help. If this gives less than a flat plate, the plate is treated as flat, because curvature does not
 weaken it. It is also treated as flat for compression in the y direction and for R/t above 1500. All edges must be supported.
+
+#### Internal pressure
+
+Pressure p on the concave side stretches the plate around the circumference and delays its buckling. The program computes
+how many times larger it is than the external pressure that would buckle a whole cylinder of the same radius, thickness
+and length a (Rp), and multiplies the critical stress in compression and in shear by √(1 + Rp) per NACA TN 3783. The
+tests in that report, 58 in compression and 70 in shear, lie on the equation on average, the worst 16 % below it. Three
+limits therefore apply to the benefit:
+
+- Rp is counted up to 5; at higher pressures the shear tests do not reach the equation,
+- the coefficient does not rise more than in the solution of Donnell's equation with hoop tension, which governs mainly
+  for long panels,
+- in compression the effect of shape imperfections is reduced at most per NASA SP-8007. That is a lower bound of tests of
+  whole cylinders, used here for a skin bay as a further limit; tests of panels do not confirm it.
+
+The sources do not cover compression and shear together with pressure. The program uses the same equation as without
+pressure with the raised critical stresses; in all compared cases it came out below a perfect shell under the same pressure.
+There are no tests of it.
+
+Pressure does not support a stiffener in an edge. If its own compression twists it before the sheet with pressure buckles,
+that stress is the critical one and the sheet says so.
+
+Pressure also stresses the material. Hoop tension adds to compression in x in the equivalent stress, so above a certain
+pressure the strength in buckling and between rivets falls again.
+
+When entering the loads, watch for this:
+
+- **Enter separate cases without pressure, with the lowest and with the highest pressure.** Any of them can govern.
+- In buckling the pressure is constant and RF multiplies only the other loads. In the strength check the hoop tension is
+  multiplied too, and the worse of the results with and without it governs.
+- The program adds the hoop tension p·R/t itself; do not enter it in Ny.
+- The program does not know the longitudinal tension from pressure on the ends of the fuselage. For buckling do not subtract
+  it from the compression Nx, or RF will not be the load multiplier. For the strength of skin in tension add it to the tension.
+- The edges x = 0 and x = a must be frames that keep the circular shape, and the sheet must continue around the
+  circumference so that the hoop tension is carried.
+
+Strength after buckling with pressure is not assessed.
 
 ### Rivets in edges
 
@@ -391,7 +430,8 @@ stringers closer together than the frames. Five NACA cylinders with Z stringers 
 combination failed at 1.5 to 2.1 times the predicted load. The calculation is this cautious because it adds up the lowest
 allowables, the stringer bending and its tripping.
 
-Air pressure on a curved skin is not assessed. Nor does the program replace a stability analysis of the whole fuselage in
+Air pressure on a curved skin is not assessed. The effect of internal pressure on the buckling of one skin bay can be computed
+as a curved plate. The program does not replace a stability analysis of the whole fuselage in
 bending: it assumes that the frames are stiff enough to stay in place.
 
 ### What the panel calculation leaves out

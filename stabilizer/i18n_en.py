@@ -1860,4 +1860,66 @@ EN: dict[str, str] = {
         "load multiplier at buckling of the walls of the bent member, solution of {e} = 1",
     "U materiálu s n pod 9 vyšel postup proti výpočtu po vláknech až o 17 % výš. Nechte si větší rezervu.":
         "For a material with n below 9 the procedure came out up to 17 % higher than the fibre calculation. Keep a larger reserve.",
+    "Stav {name}: přetlak nemůže být záporný. Tlak na vypouklou stranu program neposuzuje.":
+        "Case {name}: the pressure must not be negative. Pressure on the convex side is not assessed.",
+    "Stav {name}: přetlak se počítá jen u zakřivené desky. Zadejte poloměr zakřivení, nebo přetlak smažte.":
+        "Case {name}: pressure is counted only for a curved plate. Enter the radius of curvature or delete the pressure.",
+    "normálové napětí ve směru y bez přetlaku, tlak kladně": "normal stress in y without the pressure, compression positive",
+    "nejvyšší přínos přetlaku, řešení Donnellovy rovnice pro kloubové okraje":
+        "highest benefit of the pressure, solution of Donnell's equation for hinged edges",
+    "normálové napětí ve směru y s tahem po obvodu od přetlaku": "normal stress in y with the hoop tension from the pressure",
+    "Batdorf, NACA TN 3783, obr. 35": "Batdorf, NACA TN 3783, Fig. 35",
+    "započítaný tah po obvodu dělený vztažným napětím": "counted hoop tension divided by the reference stress",
+    "poměr délky válce k půlvlně po obvodu, při kterém je k nejmenší":
+        "ratio of the cylinder length to the circumferential half-wave that gives the lowest k",
+    "zmenšení vlivu nepřesnosti tvaru přetlakem": "how much the pressure reduces the effect of shape imperfections",
+    "součinitel celého válce délky a pod vnějším tlakem": "coefficient of a whole cylinder of length a under external pressure",
+    "zvýšení kritického napětí": "increase of the critical stress",
+    "přetlak na vydutou stranu, stálý, násobek zatížení ho nezvětšuje":
+        "pressure on the concave side, constant, the load multiple does not increase it",
+    "napětí, při kterém by se celý válec vnějším tlakem vyboulil": "stress at which external pressure would buckle the whole cylinder",
+    "tah po obvodu": "hoop tension",
+    "NACA TN 3783, rov. 55 a 56": "NACA TN 3783, Eqs. 55 and 56",
+    "nejvyšší započítaný násobek, dál zkoušky rovnici nepotvrzují":
+        "highest multiple counted, beyond it the tests do not confirm the equation",
+    "NASA SP-8007, rov. 48": "NASA SP-8007, Eq. 48",
+    "parametr zakřivení s délkou pole": "curvature parameter with the bay length",
+    "Přetlak": "Internal pressure",
+    "Přínos přetlaku se proto do boulení nezapočítává.": "The benefit of the pressure is therefore not counted in buckling.",
+    "NASA SP-8007, obr. 4-5": "NASA SP-8007, Fig. 4-5",
+    "NACA TN 3783, rov. 54": "NACA TN 3783, Eq. 54",
+    "Rc² + Rp = 1 a Rs² + Rp = 1, NACA TN 3783, rov. 70 a 88": "Rc² + Rp = 1 and Rs² + Rp = 1, NACA TN 3783, Eqs. 70 and 88",
+    "přetlak jako násobek vnějšího tlaku, při kterém by se celý válec vyboulil":
+        "pressure as a multiple of the external pressure that would buckle the whole cylinder",
+    "přetlak na vydutou stranu": "pressure on the concave side",
+    "součinitel s přetlakem: {what}": "coefficient with pressure: {what}",
+    "redukce na nepřesnost tvaru s přetlakem": "reduction for shape imperfections with pressure",
+    "Přetlak u zakřivené desky v daném stavu opravdu působí. Stav bez přetlaku posuďte zvlášť.":
+        "The pressure entered for a curved plate really acts in that case. Assess the case without pressure separately.",
+    "Trup s přetlakem": "Fuselage with internal pressure",
+    "Na zemi bez přetlaku": "On the ground without pressure",
+    "Let s přetlakem": "Flight with pressure",
+    "Tah, který desku neztužuje": "Tension not counted as help",
+    "Zadaný tah ani tah po obvodu od přetlaku se v tomto kroku jako pomoc nepočítá, ale materiál namáhá.":
+        "In this step neither the entered tension nor the hoop tension from pressure is counted as help, but both stress the material.",
+    "násobek zadaného zatížení při vyboulení, řešení rovnice": "multiple of the entered load at buckling, solution of the equation",
+    "plastická redukce při tomto násobku bez tahu": "plastic reduction at this multiple without the tension",
+    "srovnávací napětí všech složek při výsledném násobku, Fsy = 0,55 Fcy":
+        "equivalent stress of all components at the final multiple, Fsy = 0.55 Fcy",
+    "plastická redukce při výsledném násobku se všemi složkami": "plastic reduction at the final multiple with all components",
+    "nejnižší ze všech tvarů vln": "lowest of all wave shapes",
+    "násobek zadaného zatížení při vyboulení bez vlivu tohoto tahu":
+        "multiple of the entered load at buckling without the effect of this tension",
+    "S přetlakem rozhoduje zkroucení výztuhy v okraji, ne plech.":
+        "With the pressure, twisting of the edge stiffener governs, not the sheet.",
+    "srovnávací napětí všech složek při boulení mezi nýty, Fsy = 0,55 Fcy":
+        "equivalent stress of all components at buckling between rivets, Fsy = 0.55 Fcy",
+    "S tahem po obvodu od přetlaku {p:g} kPa by RF vyšlo {rf:.3f}. Platí nižší hodnota bez něj.":
+        "With the hoop tension from the pressure of {p:g} kPa, RF would be {rf:.3f}. The lower value without it applies.",
+    "Tah po obvodu od přetlaku {p:g} kPa zadané zatížení přesně vyruší. Platí hodnota bez něj.":
+        "The hoop tension from the pressure of {p:g} kPa exactly cancels the entered load. The value without it applies.",
+    ("Přetlak na vydutou stranu zakřivené desky. V boulení je stálý, RF ho nenásobí. Zadejte zvlášť stav s nejmenším a s nejvyšším "
+     "přetlakem."):
+        ("Pressure on the concave side of a curved plate. In buckling it is constant and RF does not multiply it. Enter one case with "
+         "the lowest and one with the highest pressure."),
 }

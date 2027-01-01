@@ -35,7 +35,7 @@ def plate():
     from stabilizer.model.material import find
     from stabilizer.model.project import Case, Plate, Project
     return Project((Plate(name="Pole", material=find("2024-T3", 1.0), a=180.0, b=120.0, t=1.0, onset="ultimate",
-                          cases=(Case("Stav 1", (0.0, 0.0, 0.0, 20.0)),)),))
+                          cases=(Case("Stav 1", (0.0, 0.0, 0.0, 20.0, 0.0)),)),))
 
 
 @pytest.fixture

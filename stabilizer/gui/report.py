@@ -224,7 +224,7 @@ def _part(project: Project, part: Part, result: PartResult, colors: dict) -> lis
     heads = [f"{s} [{u}]" for s, u in part.columns()]
     rows, marks = [], {}
     for i, (case, found) in enumerate(zip(part.cases, result.cases, strict=True)):
-        rows.append((case.name, *(f"{v:g}" for v in case.loads), rf_text(found.governing.rf if found.governing else None)))
+        rows.append((case.name, *(f"{v:g}" for v in case.loads[:len(heads)]), rf_text(found.governing.rf if found.governing else None)))
         if found.state != "ok":
             marks[i] = "bad" if found.state == "bad" else "open"
     out.append(Table((tr("Stav"), *heads, tr("Min. RF")), rows, 1, marks))

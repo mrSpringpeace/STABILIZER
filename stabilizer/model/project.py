@@ -127,14 +127,18 @@ class Plate(Part):
     LOADS = (Load("x", "Nx", N_("Tlak ve směru x, tah záporně"), stress="σx"),
              Load("b", "Nb", N_("Ohyb v rovině: krajní hodnota, kladná tlačí horní okraj"), stress="σb"),
              Load("y", "Ny", N_("Tlak ve směru y, tah záporně"), stress="σy"),
-             Load("s", "Nxy", N_("Smyk"), stress="τ"))
+             Load("s", "Nxy", N_("Smyk"), stress="τ"),
+             Load("p", "p", N_("Přetlak na vydutou stranu zakřivené desky. V boulení je stálý, RF ho nenásobí. Zadejte zvlášť stav "
+                               "s nejmenším a s nejvyšším přetlakem."), "kPa"))
 
     @property
     def thinnest(self) -> tuple[float, ...]:
         return (self.t,)
 
     def columns(self) -> list[tuple[str, str]]:
-        return super().columns() if self.flow else [(load.stress, "MPa") for load in self.LOADS]
+        """Přetlak jen u zakřivené desky; u rovné, když ho tam někdo nechal a musí ho smazat."""
+        found = super().columns() if self.flow else [(x.stress, "MPa") if x.stress else (x.symbol, x.unit) for x in self.LOADS]
+        return found if self.radius or any(any(c.loads[4:]) for c in self.cases) else found[:4]
 
     def is_sound(self) -> bool:
         return len(self.edges) == 4 and set(self.edges) <= set(EDGES) and self.rivets in ("", *RIVETS)
@@ -162,7 +166,13 @@ class Plate(Part):
             elif "E" in edges and pressed and polar <= 0:
                 found.append(N_("Výztuha v okraji je tlačená. Zadejte její polární moment průřezu, tlak ji v kroucení zeslabuje."))
         for case in self.cases:
-            x, b, y, s = case.loads
+            x, b, y, s = case.loads[:4]
+            air = sum(case.loads[4:])
+            if air < 0:
+                found.append(N_("Stav {name}: přetlak nemůže být záporný. Tlak na vypouklou stranu program neposuzuje.", name=case.name))
+            elif air and not self.radius:
+                found.append(N_("Stav {name}: přetlak se počítá jen u zakřivené desky. Zadejte poloměr zakřivení, nebo přetlak smažte.",
+                                name=case.name))
             if (y and "F" in self.edges[2:]) or ((x or b) and "F" in self.edges[:2]) or (s and "F" in self.edges):
                 found.append(N_("Stav {name}: zatížení působí na volný okraj. Volný okraj může mít jen deska zatížená rovnoběžně s ním.",
                                 name=case.name))

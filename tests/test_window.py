@@ -83,7 +83,7 @@ def test_flow_and_stress_keep_the_load(window):
 def test_every_kind_can_be_added_drawn_and_reported(window, tmp_path, kind):
     window.inputs.parts.add(kind)
     assert window.session.at == 1 and window.session.part.KIND == kind and kind in FORMS
-    assert window.session.result is not None and window.inputs.cases.columnCount() == len(KINDS[kind].LOADS) + 1
+    assert window.session.result is not None and window.inputs.cases.columnCount() == len(window.session.part.columns()) + 1
     for tab in range(window.tabs.count()):
         window.tabs.setCurrentIndex(tab)
         assert not window.grab().isNull()
@@ -112,12 +112,27 @@ def test_parts_list(window):
     assert len(window.session.project.parts) == 2
 
 
+def test_pressure_column_appears_with_the_radius(window, monkeypatch):
+    table, session = window.inputs.cases, window.session
+    assert table.columnCount() == 5
+    session.change_part("x", lambda p: replace(p, radius=900.0))
+    assert table.columnCount() == 6 and "kPa" in table.horizontalHeaderItem(5).text()
+    table.item(0, 5).setText("30")
+    assert session.part.cases[0].loads == (0.0, 0.0, 0.0, 20.0, 30.0)
+    session.change_part("x", lambda p: replace(p, radius=0.0))
+    assert table.columnCount() == 6 and session.part.problems()          # zapomenutý přetlak musí zůstat vidět
+    table.item(0, 5).setText("0")
+    assert table.columnCount() == 5 and not session.part.problems()
+    QApplication.clipboard().setText("A\t1\t0\t0\t4")
+    assert table.paste() and session.part.cases == (Case("A", (1.0, 0.0, 0.0, 4.0, 0.0)),)
+
+
 def test_load_cases(window):
     table = window.inputs.cases
     window.act_add.trigger()
     assert table.rowCount() == 2 and window.session.case == 1
     table.item(1, 1).setText("5")
-    assert window.session.part.cases[1].loads == (5.0, 0.0, 0.0, 20.0)
+    assert window.session.part.cases[1].loads == (5.0, 0.0, 0.0, 20.0, 0.0)
     table.item(1, 1).setText("moc")
     assert window.session.part.cases[1].loads[0] == 5 and table.item(1, 1).text() == "moc" and not window.finish_editing()
     table.item(1, 1).setText("150,000")

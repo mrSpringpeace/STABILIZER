@@ -637,6 +637,8 @@ def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case
                 raise ValueError("\t".join(head))        # neznámý sloupec nebo jiná jednotka by se tiše spletly
             order.append(at)
         rows = rows[1:]
+    elif width == len(columns) == 5 and all(_is_number(c) for r in rows for c in r):
+        raise ValueError("\t".join(rows[0]))                # pět zatížení s přetlakem, nebo název a čtyři bez něj?
     elif width == len(columns) + 1:
         order = [None, *range(len(columns))]
     elif width == len(columns) and not cut and all(_is_number(c) for r in rows for c in r):
@@ -681,11 +683,11 @@ class CaseTable(QTableWidget):
             self._bad.clear()
         self.setColumnCount(len(columns) + 1)
         self.setHorizontalHeaderLabels([tr("Stav"), *(f"{s}\n[{u}]" for s, u in columns)])
-        for i, load in enumerate(part.LOADS, 1):
+        for i, load in enumerate(part.LOADS[:len(columns)], 1):
             self.horizontalHeaderItem(i).setToolTip(say(load.text))
         self.setRowCount(len(part.cases))
         for row, case in enumerate(part.cases):
-            for column, text in enumerate((case.name, *map(number_text, case.loads))):
+            for column, text in enumerate((case.name, *map(number_text, case.loads[:len(columns)]))):
                 item = self.item(row, column)
                 if item is None:
                     item = QTableWidgetItem()
@@ -772,6 +774,8 @@ class CaseTable(QTableWidget):
                 self.complain(tr("Řádek „{row}“ nejde přečíst, nic se nevložilo.", row=str(e).replace("\t", "  ")))
             return False
         self._bad.clear()
+        size = len(self.session.part.LOADS)
+        found = tuple(replace(c, loads=(*c.loads, *[0.0] * (size - len(c.loads)))) for c in found)     # skryté sloupce jsou nulové
         self.session.change_part(tr("Vložení stavů"), lambda p: replace(p, cases=found))
         self.refresh()
         return True
@@ -919,5 +923,5 @@ def _put_flow(part, flow: object):
     if flow == part.flow or part.t <= 0:                   # bez tloušťky nejde přepočítat, jednotka proto zůstane
         return part
     k = part.t if flow else 1 / part.t
-    cases = tuple(replace(c, loads=tuple(float(f"{v * k:.10g}") for v in c.loads)) for c in part.cases)
+    cases = tuple(replace(c, loads=(*(float(f"{v * k:.10g}") for v in c.loads[:4]), *c.loads[4:])) for c in part.cases)
     return replace(part, flow=flow, cases=cases)

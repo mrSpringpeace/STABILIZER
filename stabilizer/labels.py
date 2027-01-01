@@ -37,7 +37,8 @@ def state_text(state: str) -> str:
 
 # Co program neumí poznat ze zadání a musí ověřit člověk; prázdný klíč platí pro všechny díly.
 ASSUMED: dict[str, tuple[Note, ...]] = {
-    "plate": (N_("Podepřené okraje zůstanou rovné a vetknuté se nenatočí. Co je drží, posuďte zvlášť."),),
+    "plate": (N_("Podepřené okraje zůstanou rovné a vetknuté se nenatočí. Co je drží, posuďte zvlášť."),
+              N_("Přetlak u zakřivené desky v daném stavu opravdu působí. Stav bez přetlaku posuďte zvlášť.")),
     "profile": (N_("Prut není prohnutý víc, než je zadané, a síla působí v těžišti. Prohnutí o 1/500 délky ubere štíhlému prutu i pětinu "
                    "únosnosti."),
                 N_("Konce s c nad 1 drží v natočení, zkroucení i deplanaci. Když to není jisté, zadejte c = 1."),

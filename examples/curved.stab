@@ -1,6 +1,6 @@
 {
  "format": "stabilizer",
- "version": 9,
+ "version": 10,
  "parts": [
   {
    "kind": "plate",
@@ -29,6 +29,7 @@
       525.3805,
       0.0,
       0.0,
+      0.0,
       0.0
      ]
     },
@@ -38,7 +39,8 @@
       0.0,
       0.0,
       0.0,
-      350.2537
+      350.2537,
+      0.0
      ]
     }
    ],
@@ -86,7 +88,8 @@
       12.0,
       0.0,
       0.0,
-      9.0
+      9.0,
+      0.0
      ]
     },
     {
@@ -95,7 +98,8 @@
       -10.0,
       0.0,
       -30.0,
-      20.0
+      20.0,
+      0.0
      ]
     }
    ],
@@ -110,6 +114,65 @@
    "radius": 900.0,
    "rivets": "countersunk",
    "pitch": 18.0,
+   "jx": 0.0,
+   "ix": 0.0,
+   "jy": 0.0,
+   "iy": 0.0,
+   "shared": true
+  },
+  {
+   "kind": "plate",
+   "name": "Trup s přetlakem",
+   "material": {
+    "name": "2024-T3",
+    "form": "sheet",
+    "clad": "",
+    "low": 0.26,
+    "high": 3.25,
+    "e": 72395.0,
+    "nu": 0.33,
+    "ftu": 434.4,
+    "fty": 289.6,
+    "fcy": 268.9,
+    "fsu": 268.9,
+    "core": 268.9,
+    "n": 15.0,
+    "source": "MIL-HDBK-5J, Table 3.2.3.0(b1), A-basis",
+    "n_source": "MIL-HDBK-5J, Figure 3.2.3.1.6(a)"
+   },
+   "cases": [
+    {
+     "name": "Na zemi bez přetlaku",
+     "loads": [
+      12.0,
+      0.0,
+      0.0,
+      10.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Let s přetlakem",
+     "loads": [
+      20.0,
+      0.0,
+      0.0,
+      20.0,
+      34.0
+     ]
+    }
+   ],
+   "onset": "ultimate",
+   "percent": 100.0,
+   "reason": "hladkost povrchu trupu",
+   "a": 400.0,
+   "b": 133.0,
+   "t": 1.0,
+   "edges": "SSSS",
+   "flow": true,
+   "radius": 508.0,
+   "rivets": "",
+   "pitch": 0.0,
    "jx": 0.0,
    "ix": 0.0,
    "jy": 0.0,
