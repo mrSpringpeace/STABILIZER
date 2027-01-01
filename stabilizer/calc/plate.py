@@ -184,7 +184,6 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     if len(f) == 1:
         key = next(iter(single))
         x = sheet.calc("x_cr", f"1/R_{key}", "", N_("násobek zadaného zatížení při vyboulení"))
-        _sensitivity(sheet, x, m.n, lambda n: _one(key, sheet.values, n))
         return x, both.shape, trouble
 
     sheet.head(N_("Kombinace zatížení"))
@@ -231,7 +230,6 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
         names.append("x_j")
         hand.append(sheet.calc("x_j", f"1/max({', '.join(f'R_{k}' for k in active)}, 0)", "",
                                N_("mez pro nejvíc využitou složku samotnou")))
-    _sensitivity(sheet, x, m.n, lambda n: _mixed(v, n))
     # v pružné oblasti platí přímý výpočet; interakční rovnice omezuje za 5% redukcí, nebo když rozhoduje i bez ostatních složek
     used = [(n, h) for n, h, pair in zip(names, hand, pairs, strict=False)
             if over or v["eta"] < PLASTIC or set(pair) != set(f) and _ruled(plate, loads, pair, h)]
@@ -267,7 +265,6 @@ def _factor(sheet: Sheet, key: str, ratio: float, plate: Plate, held: Held | Non
 
 def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) -> tuple[float, object, Note | None]:
     """Válcově zakřivená deska v tlaku podél povrchových přímek a ve smyku."""
-    m = plate.material
     push = f.get("c", 0.0) + abs(f.get("b", 0.0))
     if "b" in f and push > 0:
         sheet.numeric("f_c", push, "MPa", N_("ohyb v rovině se bere jako stejnoměrný tlak s hodnotou na více namáhaném okraji"))
@@ -319,7 +316,6 @@ def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) 
         shape = curved.buckling(ratio, z * v.get("gamma", 1.0), max(push, 0.0), f.get("s", 0.0), True).shape
     if len(keys) == 1:
         x = sheet.calc("x_cr", f"1/R_{keys[0]}", "", N_("násobek zadaného zatížení při vyboulení"))
-        _sensitivity(sheet, x, m.n, lambda n: _one(keys[0], sheet.values, n))
         return x, shape, trouble
     sheet.head(N_("Kombinace zatížení"))
     v, scale = sheet.values, max(push, abs(f["s"]))      # u některých okrajů je interakční rovnice mírně příznivější než přímý výpočet
@@ -350,28 +346,12 @@ def rivets(plate: Plate, loads: tuple[float, ...], project: Project) -> list[Che
     sheet.numeric("f", push, "MPa", N_("největší tlak v nýtovaném okraji při zadaném zatížení"))
     sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
     rf = sheet.calc("RF", "lam*min(F_r, F_cy)/(j_u*f)", "", N_("rezerva do vyboulení mezi nýty"))
-    v = sheet.values
-    _sensitivity(sheet, rf, m.n, lambda n: v["lam"] * min(pl.reduced(v["F_r_el"], v["E"], v["F_cy"], n), v["F_cy"]) / (v["j_u"] * v["f"]))
     return [judged("rivets", N_("Boulení mezi nýty"), ULTIMATE, rf, project.required, sheet)]
-
-
-def _one(key: str, v: dict[str, float], n: float) -> float:
-    if key == "s":
-        return pl.reduced(v["F_s_el"], v["G"], v["F_sy"], n) / abs(v["f_s"])
-    return pl.reduced(v[f"F_{key}_el"], v["E"], v["F_cy"], n) / abs(v[f"f_{key}"])
 
 
 def _mixed(v: dict[str, float], n: float) -> float:
     s = v["s_e"]
     return pl.reduced(v["x_el"] * s, v["E"] * v["w"], v["F_cy"], n) / s
-
-
-def _sensitivity(sheet: Sheet, x: float, n: float, again) -> None:
-    """Exponent n není zaručený, proto list ukáže, co udělá jeho změna."""
-    low, high = again(max(n / 1.5, 2.0)), again(n * 1.5)
-    if max(abs(low / x - 1), abs(high / x - 1)) > 0.005:
-        sheet.note(N_("Citlivost na n: pro n = {a:.0f} vychází násobek {x:.3f}, pro n = {b:.0f} vychází {y:.3f}.",
-                      a=max(n / 1.5, 2.0), x=low, b=n * 1.5, y=high))
 
 
 def strength(plate: Plate, loads: tuple[float, ...], project: Project) -> Check:

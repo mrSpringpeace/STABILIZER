@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.8
+
+An independent check of the 0.12.7 fixes. **Recalculate panels with your own stringer section.**
+
+- Skin wrinkling: a foot that is thinner beyond the rivets raised RF (new in 0.12.7). Only the foot between the web and the rivets
+  counts now; when its thickness changes there, the worst one governs
+- Own stringer section with a rounded corner entered as short walls: a piece of the corner, or a lip at the end of the foot, was taken
+  for the web, and RF in skin wrinkling came out too high. The rivet distance is measured from the centre line of the web
+- A foot between two webs: the result depended on the direction in which the walls were entered. The nearer web holds the rivets, in
+  the middle the worse of both
+- The required rivet strength in tension is the least one for the given load and the worst row of rivets. Before, it was the force
+  at wrinkling of one of the rows, which could be too low or needlessly high
+- Sensitivity to the exponent n is calculated by repeating the whole check, also for plates under combined loading, where the sheet
+  could promise a higher RF. It says when the check is not assessed with the changed exponent
+- A damaged file without parts or load cases is refused and the open project stays
+
 ## 0.12.7
 
 The rest of the sixth round of the review. **Recalculate webs with holes, panels with pressure on your own stringer section, and curved

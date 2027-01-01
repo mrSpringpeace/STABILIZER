@@ -16,7 +16,7 @@ from scipy.interpolate import RegularGridInterpolator
 from scipy.optimize import brentq
 
 from ..i18n import N_, Note
-from ..model.project import RIVETS, Panel, Project, Row
+from ..model.project import RIVETS, Panel, Project, Row, Stem
 from ..model.section import Section
 from . import curved, general
 from . import plasticity as pl
@@ -126,7 +126,7 @@ def working(part: Panel, f: float) -> Working:
 def _waves(part: Panel) -> tuple[Strips, Wave | None, Wave | None]:
     """Boulení výztuhy při jednotkovém napětí; řady nýtů drží posun, natočení volné."""
     s, m = part.section, part.material
-    held = tuple((r.wall, s.walls[r.wall][0], abs(r.y - float(s.ends(r.wall)[0][0])) / s.width(r.wall)) for r in part.rows)
+    held = tuple((r.wall, s.walls[r.wall][0], r.at) for r in part.rows)
     strips = Strips(s, np.ones(len(s.points)), m.e, m.nu, lambda t: t * (pl.cladding(m.clad, t) if m.clad else 1.0), held)
     return strips, *lowest(strips, part.length, lambda _a: math.inf)
 
@@ -515,29 +515,36 @@ def riveted(part: Panel, flow: float, project: Project) -> Check:
 
 def wrinkling(part: Panel, flow: float, project: Project, air: float = 0.0) -> Check:
     """Potah se zvlní i s patou výztuhy; vlna je delší než rozteč nýtů a nýty táhne. Rozhoduje horší z řad nýtů."""
-    return min((_wrinkled(part, flow, project, air, row) for row in part.rows), key=weight)
+    return min(_wrinkles(part, flow, project, air), key=_worse)
 
 
-def _wrinkled(part: Panel, flow: float, project: Project, air: float, row: Row) -> Check:
+def _worse(check: Check) -> tuple[float, ...]:
+    """Pořadí kontrol od nejhorší; z neposouzených ta, která potřebuje nejsilnější nýt."""
+    return *weight(check), -check.sheet.values.get("P_m", 0.0)
+
+
+def _wrinkles(part: Panel, flow: float, project: Project, air: float) -> list[Check]:
+    """Zvlnění pro každou řadu nýtů, a když je pata mezi dvěma stojinami nebo mění tloušťku, pro každou možnost."""
+    return [_wrinkled(part, flow, project, air, row, *hold) for row in part.rows for hold in row.holds]
+
+
+def _wrinkled(part: Panel, flow: float, project: Project, air: float, row: Row, stem: Stem, thick: float) -> Check:
     sheet = Sheet()
-    s = _given(sheet, part)
+    _given(sheet, part)
     skin = _skin(sheet, part)
     _load(sheet, part, flow)
     if flow <= 0:
         sheet.note(N_("Tažený panel se nezvlní."))
         return judged("wrinkling", WRINKLING, ULTIMATE, math.inf, project.required, sheet)
     fcc, trouble = crippled(sheet, part, flow)
-    whole, low = s.plain(), float(s.points[:, 1].min()) + 1e-3                # změna tloušťky stojinu nedělí
-    web = max((j for j, w in enumerate(whole.walls) if row.web in w[:2] and max(s.points[w[0]][1], s.points[w[1]][1]) > low),
-              key=whole.width)
     sheet.head(N_("Zvlnění potahu"))
-    sheet.given("t_w", whole.walls[web][2], "mm", N_("tloušťka stojiny"))
-    sheet.given("t_a", row.t, "mm", N_("tloušťka paty"))
-    sheet.given("b_w", whole.width(web), "mm", N_("výška stojiny mezi střednicemi"))
-    sheet.given("b_o", abs(row.y - float(s.points[row.web][0])), "mm", N_("řada nýtů od střednice stojiny"))
+    sheet.given("t_w", stem.t, "mm", N_("tloušťka stojiny"))
+    sheet.given("t_a", thick, "mm", N_("tloušťka paty"))
+    sheet.given("b_w", stem.height, "mm", N_("výška stojiny mezi střednicemi"))
+    sheet.given("b_o", abs(row.y - stem.root), "mm", N_("řada nýtů od střednice stojiny"))
     sheet.given("s", part.pitch, "mm", N_("rozteč nýtů"))
     sheet.given("d", part.d, "mm", N_("průměr nýtu"))
-    far, step = sheet.values["b_o"] / row.t, part.pitch / part.d
+    far, step = sheet.values["b_o"] / thick, part.pitch / part.d
     if not 65000 < part.skin.e < 80000:
         trouble = trouble or N_("Zvlnění potahu je odvozené ze zkoušek hliníkových panelů, pro jiný materiál neplatí.")
     elif far > 11 or step > 14:
@@ -565,8 +572,12 @@ def _wrinkled(part: Panel, flow: float, project: Project, air: float, row: Row) 
         rf = sheet.calc("RF", "N_w/(j_u*N_x)", "", N_("rezerva do zvlnění potahu"))
         return judged("wrinkling", WRINKLING, ULTIMATE, rf, project.required, sheet)
     if not part.pull:
-        need = N_("Zadejte únosnost nýtu v tahu. Při zvlnění musí jeden nýt unést {p:.0f} N.", p=sheet.values["P_n"])
-        return unjudged("wrinkling", WRINKLING, ULTIMATE, need, OPEN, sheet)
+        if air < 0:
+            _sucked(sheet, part, air)
+        sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
+        sheet.given("RF_m", project.required, "", N_("požadovaná rezerva"))
+        sheet.calc("P_m", f"RF_m*j_u*(P_n*N_x/N_w{' + Q' if air < 0 else ''})", "N", N_("nejmenší únosnost nýtu pro zadané zatížení"))
+        return unjudged("wrinkling", WRINKLING, ULTIMATE, _weak(sheet), OPEN, sheet)
     sheet.given("P_t", part.pull, "N", N_("únosnost nýtu v tahu"), N_("zadal uživatel"))
     if air < 0:
         _sucked(sheet, part, air)
@@ -575,6 +586,10 @@ def _wrinkled(part: Panel, flow: float, project: Project, air: float, row: Row) 
     formula = "min(N_w/N_x, P_t/(P_n*N_x/N_w + Q))/j_u" if air < 0 else "N_w*min(1, P_t/P_n)/(j_u*N_x)"
     rf = sheet.calc("RF", formula, "", N_("rezerva do zvlnění potahu nebo utržení nýtů"))
     return judged("wrinkling", WRINKLING, ULTIMATE, rf, project.required, sheet)
+
+
+def _weak(sheet: Sheet) -> Note:
+    return N_("Zadejte únosnost nýtu v tahu. Pro zadané zatížení musí jeden nýt unést aspoň {p} N.", p=math.ceil(sheet.values["P_m"]))
 
 
 def _sucked(sheet: Sheet, part: Panel, air: float) -> float:
@@ -658,7 +673,7 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
     sheet.numeric("z_p", skin_arm, "mm", N_("těžiště od vnějšího líce potahu"))
     sheet.numeric("z_v", free_arm, "mm", N_("těžiště od volného konce výztuhy"))
 
-    ratio, found, squeezed = part.skin.e / stiff(part), [], False
+    ratio, found, squeezed, least = part.skin.e / stiff(part), [], False, 0.0
     for tag, (c, middle) in zip("ab", b.places(), strict=True):
         skin_pressed = (air > 0) == middle
         sheet.head(N_("Uprostřed mezi žebry") if middle else N_("Nad žebrem"))
@@ -697,11 +712,14 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
             sheet.calc(f"s_{tag}", f"(f_{tag} + 1000*M_{tag}*{arm}/I){scale}", "MPa",
                        N_("tlakové napětí, rovná se dovolenému {limit:.4g} MPa", limit=sheet.values[limit]))
             found.append(f"x_{tag}")
-            if skin_pressed and not unknown and hold:
+            if skin_pressed and not unknown:
                 sucked = max(-air, 0.0) * project.to_ultimate / 1000 * part.b * part.pitch / len(part.rows)
                 share = sheet.values["F_3"] / need
-                z = b.reach(hold * share, lambda x, pressed=pressed, more=sucked * share: pressed(x) + x * more)
-                if z < x:
+
+                def torn(x: float, pressed=pressed, more: float = sucked * share) -> float:
+                    return pressed(x) + x * more
+                least = max(least, torn(project.required) / share)
+                if hold and (z := b.reach(hold * share, torn)) < x:
                     sheet.numeric(f"n_{tag}", z, "", N_("násobek početního zatížení, při kterém zvlnění a sání utrhnou nýt"))
                     found.append(f"n_{tag}")
             squeezed = squeezed or skin_pressed
@@ -718,8 +736,8 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
     if unknown and squeezed and rf >= project.required:      # potah je tlačený a mez při zvlnění chybí
         return unjudged("bending", BENDING, ULTIMATE, unknown, BEYOND, sheet)
     if squeezed and not unknown and not hold and rf >= project.required:
-        reason = N_("Zadejte únosnost nýtu v tahu. Při zvlnění musí jeden nýt unést {p:.0f} N.", p=need)
-        return unjudged("bending", BENDING, ULTIMATE, reason, OPEN, sheet)
+        sheet.numeric("P_m", least, "N", N_("nejmenší únosnost nýtu pro zadané zatížení"))
+        return unjudged("bending", BENDING, ULTIMATE, _weak(sheet), OPEN, sheet)
     return judged("bending", BENDING, ULTIMATE, rf, project.required, sheet)
 
 
@@ -1202,10 +1220,10 @@ def check(part: Panel, loads: tuple[float, ...], project: Project) -> list[Check
         if flow > 0:
             pressed += basis
         if air:                                          # v ohybu může rozhodnout jiná řada nýtů než v tlaku
-            bent = [bending(part, loads, project, (*basis[:2], _wrinkled(part, push, project, air, row))) for row in part.rows]
-            pressed.append(min(bent, key=weight))
+            bent = [bending(part, loads, project, (*basis[:2], w)) for w in _wrinkles(part, push, project, air)]
+            pressed.append(min(bent, key=_worse))
             if pressed[-1].sheet.values.get("F_3") != basis[2].sheet.values.get("F_w"):
-                pressed[-1].sheet.note(N_("V ohybu rozhoduje jiná řada nýtů, než kterou ukazuje list Zvlnění potahu."))
+                pressed[-1].sheet.note(N_("V ohybu rozhodují nýty v jiném místě paty, než které ukazuje list Zvlnění potahu."))
     out += pressed
     if air < 0:
         out.append(suction(part, air, project))

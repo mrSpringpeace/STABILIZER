@@ -63,6 +63,8 @@ def from_data(data: object) -> Project:
     if not isinstance(data.get("version"), int) or data["version"] > VERSION:
         raise FileError("Soubor je z novější verze programu.")
     try:
+        if not data["parts"]:
+            raise ValueError("parts")
         return Project(**_plain(data, Project, {"parts"}), parts=tuple(_part(_upgraded(p, data["version"])) for p in data["parts"]))
     except (KeyError, TypeError, ValueError, AttributeError):
         raise FileError("Soubor je poškozený.") from None
@@ -83,7 +85,7 @@ def _upgraded(data: dict, version: int) -> dict:
 def _part(data: dict) -> Part:
     kind = KINDS[data["kind"]]
     cases = tuple(Case(**_plain(c, Case, {"loads"}), loads=tuple(_number(v) for v in c["loads"])) for c in data["cases"])
-    if any(len(c.loads) != len(kind.LOADS) for c in cases):
+    if not cases or any(len(c.loads) != len(kind.LOADS) for c in cases):
         raise ValueError("loads")
     materials = {f.name: material_from(data[f.name]) for f in fields(kind) if str(f.type) == "Material"}
     part = kind(**_plain(data, kind, {"cases", *materials}), **materials, cases=cases)

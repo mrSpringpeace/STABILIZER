@@ -17,6 +17,7 @@ from .section import SHAPES, Section, Wall, fault, section, shaped
 ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl nesmí boulit; prázdné = nezvoleno
 EDGES = ("S", "C", "F", "E")                    # kloub, vetknutí, volný, výztuha tuhá v kroucení
 EPS = 1e-6
+SHORT = 0.25                                   # mírné kusy kratší než tento díl stojiny jsou zaoblení
 RIVETS = {"universal": 4.0, "brazier": 3.0, "countersunk": 1.0}    # vetknutí plechu pod hlavou, Niu, str. 613–614
 HOLES = ("flanged", "beaded", "round", "slot", "rect")
 
@@ -247,14 +248,70 @@ class Profile(Shaped):
 
 
 @dataclass(frozen=True)
+class Stem:
+    """Stojina výztuhy nad patou, prodloužená přes zaoblené rohy až k rovině paty a k horní pásnici."""
+    root: float                                # kde její střednice protne patu, od těžiště výztuhy
+    height: float
+    t: float
+
+
+def stem(s: Section, node: int) -> Stem | None:
+    """Nejvyšší stojina, která z bodu paty vede nahoru; None, když tam žádná není.
+
+    Od paty se jde po stěnách: mírné kusy před strmými a za nimi jsou zaoblení, když jsou proti stojině krátké.
+    """
+    low = float(s.points[:, 1].min())
+
+    def follow(wall: int) -> Stem:
+        at, first, seen, steep, before, top, bent = node, wall, set(), [], 0.0, low, False
+        while wall not in seen:
+            seen.add(wall)
+            far = next(n for n in s.walls[wall][:2] if n != at)
+            dy, dz = s.points[far] - s.points[at]
+            if abs(dz) > abs(dy):
+                if bent:                                                      # za zaoblením už je pásnice nebo lem
+                    break
+                steep.append(wall)
+            elif not steep:
+                before += s.width(wall)
+            elif s.width(wall) > SHORT * sum(map(s.width, steep)):
+                break
+            else:
+                bent = True
+            top = max(top, float(s.points[far][1])) if steep else low
+            more = [i for i, w in enumerate(s.walls) if far in w[:2] and i != wall]
+            if len(more) != 1:
+                break
+            at, wall = far, more[0]
+        if not steep or before > SHORT * sum(map(s.width, steep)):
+            return Stem(float(s.points[node][0]), s.width(first), s.walls[first][2])
+        (y, z), (y2, z2) = s.ends(max(steep, key=s.width))
+        slope = float((y2 - y) / (z2 - z))
+        return Stem(float(y) + (low - float(z)) * slope, (top - low) * math.hypot(1, slope), min(s.walls[i][2] for i in steep))
+    rising = (i for i, w in enumerate(s.walls) if node in w[:2] and max(s.points[n][1] for n in w[:2]) > low + 1e-3)
+    return max((follow(i) for i in rising), key=lambda v: v.height, default=None)
+
+
+def thicknesses(s: Section, chain: list[int], low: float, high: float) -> list[float]:
+    """Tloušťky vodorovných stěn ``chain`` mezi dvěma polohami; když tam žádná není, té nejbližší."""
+    over = {i: min(high, max(ends)) - max(low, min(ends)) for i in chain if (ends := [float(p[0]) for p in s.ends(i)])}
+    return sorted({s.walls[i][2] for i, size in over.items() if size > EPS} or {s.walls[max(over, key=lambda i: over[i])][2]})
+
+
+@dataclass(frozen=True)
 class Row:
     """Řada nýtů v patě výztuhy. Pata může být z několika stěn za sebou, třeba se změnou tloušťky."""
     wall: int                                  # stěna průřezu, kterou nýty procházejí
-    web: int                                   # bod, kde na patu navazuje stojina
-    tip: int                                   # druhý konec celé paty
+    at: float                                  # poloha na této stěně, 0 až 1 od jejího prvního bodu
+    stem: Stem                                 # stojina, od které se měří poloha nýtů
+    holds: tuple[tuple[Stem, float], ...]      # stojiny, které nýty drží, a tloušťky paty mezi nimi a nýty
+    tip: float                                 # druhý konec paty od těžiště výztuhy
     y: float                                   # poloha řady od těžiště výztuhy
-    t: float                                   # nejmenší tloušťka paty
-    width: float                               # šířka celé paty
+    t: float                                   # nejmenší tloušťka celé paty
+
+    @property
+    def width(self) -> float:
+        return abs(self.tip - self.stem.root)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -279,35 +336,36 @@ class Stiffened(Shaped):
     @property
     def rows(self) -> tuple[Row, ...]:
         s, out = self.section, []
-        low, whole = float(s.points[:, 1].min()) + 1e-3, s.plain()            # stojina se změnou tloušťky je jedna stěna
-
-        def flat(w: tuple) -> bool:
-            return max(s.points[w[0]][1], s.points[w[1]][1]) <= low
-
-        def rise(node: int) -> float:
-            return max((whole.width(j) for j, w in enumerate(whole.walls) if node in w[:2] and not flat(w)), default=0.0)
-        left = [i for i, w in enumerate(s.walls) if flat(w)]
+        low = float(s.points[:, 1].min()) + 1e-3
+        left = [i for i, w in enumerate(s.walls) if max(s.points[w[0]][1], s.points[w[1]][1]) <= low]
         while left:                                                           # pata vede od stojiny až na volný konec
             chain = [left.pop(0)]
             ends = list(s.walls[chain[0]][:2])
             for side in (0, 1):
-                while not rise(ends[side]) and (near := [i for i in left if ends[side] in s.walls[i][:2]]):
+                while not stem(s, ends[side]) and (near := [i for i in left if ends[side] in s.walls[i][:2]]):
                     a, b, _ = s.walls[near[0]]
                     ends[side] = b if ends[side] == a else a
                     chain.append(near[0])
                     left.remove(near[0])
-            web, tip = ends if rise(ends[0]) >= rise(ends[1]) else ends[::-1]
-            if rise(web):
-                start, run = float(s.points[web][0]), float(s.points[tip][0] - s.points[web][0])
-                y = start + math.copysign(self.offset or abs(run) / 2, run)
-                under = min(chain, key=lambda i: abs(y - float(s.points[list(s.walls[i][:2]), 0].mean())) - s.width(i) / 2)
-                out.append(Row(under, web, tip, y, min(s.walls[i][2] for i in chain), abs(run)))
+            webs = [(w, m) for n, m in (ends, ends[::-1]) if (w := stem(s, n))]
+            webs.sort(key=lambda v: (-round(v[0].height, 6), v[0].t, v[0].root))
+            if webs:
+                web, end = webs[0][0], float(s.points[webs[0][1]][0])
+                y = web.root + math.copysign(self.offset or abs(end - web.root) / 2, end - web.root)
+                spans = {i: (float(s.ends(i)[0][0]), float(s.ends(i)[1][0])) for i in chain}
+                wall = min(chain, key=lambda i: abs(y - sum(spans[i]) / 2) - s.width(i) / 2)
+                a, b = spans[wall]
+                near = [w for w, _ in webs if w.height >= 0.5 * web.height]   # lem na konci paty stojina není
+                least = min(abs(y - w.root) for w in near)
+                holds = [(w, t) for w in near if abs(y - w.root) <= 1.25 * least + EPS       # vzdálenější stojina nerozhoduje
+                         for t in thicknesses(s, chain, *sorted((w.root, y)))]
+                out.append(Row(wall, min(max((y - a) / (b - a), 0.0), 1.0), web, tuple(holds), end, y, min(s.walls[i][2] for i in chain)))
         return tuple(sorted(out, key=lambda r: r.y))
 
     @property
     def feet(self) -> tuple[float, float]:
         """Krajní body pat od těžiště výztuhy."""
-        found = [float(self.section.points[n][0]) for r in self.rows for n in (r.web, r.tip)]
+        found = [y for r in self.rows for y in (r.stem.root, r.tip)]
         return min(found), max(found)
 
     @property

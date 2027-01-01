@@ -1,5 +1,6 @@
 """Nálezy z prověrky před verzí 1.0: každý test je zadání, které dřív vyšlo příznivěji, než mělo, nebo program shodilo."""
 import itertools
+import json
 import math
 from dataclasses import replace
 
@@ -12,8 +13,10 @@ from stabilizer.calc.result import BAD, BEYOND, OK, OPEN, worst_cases
 from stabilizer.calc.solve import solve_part
 from stabilizer.gui.drawing import moved_lines
 from stabilizer.gui.input_panel import _put_flow, _with_shape, read_rows
+from stabilizer.gui.session import Session
 from stabilizer.gui.sheet_view import rows
 from stabilizer.i18n import say
+from stabilizer.io.stabfile import FileError, to_text
 from stabilizer.model.material import find
 from stabilizer.model.new import new_part
 from stabilizer.model.project import Case, Plate, Profile, Project, Web
@@ -734,13 +737,84 @@ def test_ring_thicker_than_the_stock_of_the_web():
 
 @pytest.mark.parametrize("part, loads, key", [
     (_new("plate", a=120, b=35, t=1.6, rivets="universal", pitch=40, material=find("7075-T6", 1.6)), (610, 0, 0, 0), "rivets"),
+    (_new("plate", a=120, b=35, t=1.6, material=find("7075-T6", 1.6)), (350, 0, 0, 300), "onset"),
+    (_new("plate", a=120, b=35, t=1.6, material=find("7075-T6", 1.6)), (350, 0, 0, 0), "onset"),
     (_new("panel", skin=find("7075-T6", 3.2), t=3.2, b=70, pull=3000), (400, 0, 0), "onset"),
     (_new("web", hole="round", d=22, t=3, b=70, h=60, edge="C", material=find("7075-T6", 3)), (331,), "onset")])
 def test_sheet_shows_what_an_estimated_exponent_does(part, loads, key):
     """List ukáže přesně to, co vyjde po zadání jiného exponentu."""
     check = run(part, loads)[1][key]
-    text = next(say(s.text) for s in check.sheet.steps if s.kind == "note" and say(s.text).startswith(("Exponent n", "Citlivost")))
+    text = say(check.sheet.steps[-1].text)
     for by in (1 / 1.5, 1.5):
         guessed = {k: m for k in ("material", "skin") if (m := getattr(part, k, None)) and not m.n_source}
         changed = {k: replace(m, n=m.n * by, n_source="test") for k, m in guessed.items()}
-        assert f"{run(replace(part, **changed), loads)[1][key].rf:.3f}" in text
+        assert f"{math.floor(run(replace(part, **changed), loads)[1][key].rf * 1000) / 1000:.3f}" in text
+
+
+@pytest.mark.parametrize("radius, pieces", [(1, 1), (3, 1), (3, 2), (3, 3), (5, 4)])
+@pytest.mark.parametrize("offset", [0, 12])
+def test_rounded_corner_of_the_foot_is_not_the_web(radius, pieces, offset):
+    """Zaoblení z krátkých stěn: výška stojiny i poloha nýtů se měří jako u ostrého rohu."""
+    turn = [(radius * (1 - math.cos(a)), radius * (1 - math.sin(a))) for a in np.linspace(0, math.pi / 2, pieces + 1)]
+    walls = ((0, 30, 0, radius, 1.6), *((*a, *b, 1.6) for a, b in itertools.pairwise(turn)), (radius, 0, 32, 0, 1.6), (0, 30, 18, 30, 1.6))
+    sharp = ((0, 30, 0, 0, 1.6), (0, 0, 32, 0, 1.6), (0, 30, 18, 30, 1.6))
+    a, b = (run(_new("panel", shape="own", walls=w, b=70, t=2, length=200, pull=2500, offset=offset), (600, 0, 0))[1]["wrinkling"]
+            for w in (walls, sharp))
+    assert [a.sheet.values[k] for k in ("b_w", "b_o", "t_w")] == pytest.approx([b.sheet.values[k] for k in ("b_w", "b_o", "t_w")])
+    assert a.rf == pytest.approx(b.rf, rel=0.03)
+
+
+def test_thinner_foot_beyond_the_rivets_does_not_help():
+    """Mezi stojinou a nýty se pata nemění, tenčí je jen její volný konec."""
+    found = []
+    for t in (2, 1.6, 1.2):
+        walls = ((0, 0, 14, 0, 2), (14, 0, 20, 0, t), (0, 0, 0, 30, .9), (0, 30, -18, 30, 1.6))
+        part = _new("panel", shape="own", walls=walls, t=2, b=70, length=200, offset=10, pull=2500)
+        found.append(run(part, (460, 0, 0))[1]["wrinkling"])
+    assert {c.sheet.values["t_a"] for c in found} == {2} and found[0].rf > found[1].rf > found[2].rf
+
+
+def test_foot_between_two_webs_does_not_depend_on_the_order():
+    feet = (((0, 0, 16, 0, 1.6), (16, 0, 32, 0, 1.5)), ((32, 0, 16, 0, 1.5), (16, 0, 0, 0, 1.6)))
+    for offset in (0, 10, 24):
+        a, b = (run(_new("panel", shape="own", walls=(*foot, (0, 0, 0, 25, .9), (32, 0, 32, 25, 1.6)), t=2, b=70, length=200, pull=2500,
+                         offset=offset), (350, 0, 0))[1]["wrinkling"] for foot in feet)
+        assert a.rf == pytest.approx(b.rf) and (offset or a.sheet.values["t_w"] == .9)
+
+
+def test_lip_of_the_foot_is_not_the_web():
+    walls = ((0, 0, -15, 0, 1.6), (-15, 0, -32, 0, 1.5), (0, 0, 1, .27, .9), (1, .27, 1.73, 1, .9), (1.73, 1, 2, 2, .9), (2, 2, 2, 30, .9),
+             (2, 30, 20, 30, 1.6), (-32, 0, -32, 7, 1.5))
+    v = run(_new("panel", shape="own", walls=walls, t=2, b=70, length=200, pull=2500), (400, 0, 0))[1]["wrinkling"].sheet.values
+    assert (v["b_w"], v["t_w"], v["b_o"]) == pytest.approx((30, .9, 17))
+
+
+@pytest.mark.parametrize("loads, key", [((160, 0, 0), "wrinkling"), ((100, 0, -40), "wrinkling"), ((0, 0, 80), "bending"),
+                                        ((0, 0, -80), "bending")])
+def test_asked_rivet_strength_is_enough_and_needed(loads, key):
+    walls = ((-32, 0, 0, 0, 1.6), (0, 0, 0, 25, .9), (0, 25, 22, 25, 1.6), (22, 25, 22, 0, .9), (22, 0, 36, 0, 1.6))
+    for side in (1, -1):
+        part = _new("panel", shape="own", walls=tuple((side * a, b, side * c, d, t) for a, b, c, d, t in walls), b=120, t=1.6, length=600)
+        for required in (1.0, 1.03):
+            check = run(part, loads, required=required)[1][key]
+            need = check.reason[1]["p"]
+            assert check.state == OPEN
+            assert run(replace(part, pull=need), loads, required=required)[1][key].state == OK
+            assert run(replace(part, pull=need - 2), loads, required=required)[1][key].state == BAD
+
+
+def test_note_on_the_exponent_says_what_is_missing():
+    check = run(_new("panel", skin=find("7075-T6", 2), b=70, t=2, pull=3000, tw=1.6, length=300), (0, 470, 0))[1]["shear"]
+    a, b = check.sheet.steps[-1].text[1]["a"], check.sheet.steps[-1].text[1]["b"]
+    assert a == ("zůstane neposouzená", {}) and b[1]["x"] == "1.023"
+
+
+def test_damaged_file_without_parts_keeps_the_open_project(app, tmp_path):
+    session = Session(Project((_new("plate"),)))
+    data = json.loads(to_text(session.project))
+    for broken in ({**data, "parts": []}, {**data, "parts": [{**data["parts"][0], "cases": []}]}):
+        path = tmp_path / "a.stab"
+        path.write_text(json.dumps(broken), encoding="utf-8")
+        with pytest.raises(FileError):
+            session.open(path)
+        assert session.part.KIND == "plate" and session.case_result

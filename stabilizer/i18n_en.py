@@ -73,8 +73,6 @@ EN: dict[str, str] = {
         "Plasticity lowers the stress by more than 5 %. The combined solution is not verified by tests in that range, so the "
         "stricter interaction equation governs.",
     "rozhodující násobek zadaného zatížení": "governing multiplier of the entered load",
-    "Citlivost na n: pro n = {a:.0f} vychází násobek {x:.3f}, pro n = {b:.0f} vychází {y:.3f}.":
-        "Sensitivity to n: the multiplier is {x:.3f} for n = {a:.0f} and {y:.3f} for n = {b:.0f}.",
     "mez kluzu v tahu": "tensile yield stress",
     "pevnost v tahu": "ultimate tensile stress",
     "pevnost ve smyku": "ultimate shear stress",
@@ -774,8 +772,6 @@ EN: dict[str, str] = {
     "Výztuha": "Stiffener",
     "Výztuha musí mít dole vodorovnou patu, která leží na plechu a navazuje na stojinu.":
         "The stiffener must have a horizontal foot at the bottom that lies on the sheet and joins the web.",
-    "Zadejte únosnost nýtu v tahu. Při zvlnění musí jeden nýt unést {p:.0f} N.":
-        "Enter the tensile strength of the rivet. In wrinkling one rivet must carry {p:.0f} N.",
     "Zvlnění potahu": "Skin wrinkling",
     "Zvlnění potahu je odvozené ze zkoušek hliníkových panelů, pro jiný materiál neplatí.":
         "Skin wrinkling is derived from tests of aluminium panels and does not apply to other materials.",
@@ -1701,14 +1697,20 @@ EN: dict[str, str] = {
         ("The stress f_N uses a narrower effective width of the skin per NACA than the sheet Panel column strength per Niu, so it may "
          "exceed F. The utilisation follows the sheet Panel column strength."),
     "NACA TN 2661, kap. 10.8, plovoucí přepážky": "NACA TN 2661, sec. 10.8, floating rings",
-    "V ohybu rozhoduje jiná řada nýtů, než kterou ukazuje list Zvlnění potahu.":
-        "In bending another row of rivets governs than the one shown on the sheet Skin wrinkling.",
     "Prstenec má tloušťku {t:g} mm, hodnoty materiálu {m} platí nejvýš do {s:g} mm.":
         "The ring is {t:g} mm thick, the values of the material {m} apply up to {s:g} mm only.",
     "Prstenec je tlustší než polotovar stojiny, patří mu hodnoty {a}. Počítá se s nižší z obou pevností.":
         "The ring is thicker than the stock of the web, the values of {a} apply to it. The lower of the two strengths is used.",
-    "Exponent n je odhad. Při jeho změně {s:g}krát vyjde kontrola mimo rozsah postupu.":
-        "The exponent n is an estimate. When it changes by a factor of {s:g}, the check falls outside the range of the method.",
-    "Exponent n je odhad. S {s:g}krát menším vychází RF {x:.3f}, s {s:g}krát větším {y:.3f}.":
-        "The exponent n is an estimate. With n {s:g} times smaller RF is {x:.3f}, with n {s:g} times larger {y:.3f}.",
+    "V ohybu rozhodují nýty v jiném místě paty, než které ukazuje list Zvlnění potahu.":
+        "In bending the rivets govern at another place of the foot than the one shown on the sheet Skin wrinkling.",
+    "požadovaná rezerva": "required RF",
+    "nejmenší únosnost nýtu pro zadané zatížení": "least rivet strength for the given load",
+    "Zadejte únosnost nýtu v tahu. Pro zadané zatížení musí jeden nýt unést aspoň {p} N.":
+        "Enter the tensile strength of the rivet. For the given load one rivet must carry at least {p} N.",
+    "tato kontrola odpadne": "this check drops out",
+    "zůstane neposouzená": "it is not assessed",
+    "je mimo rozsah postupu": "it is outside the range of the method",
+    "vychází RF {x}": "RF is {x}",
+    "Citlivost na exponent n: když je {s:g}krát menší, {a}; když je {s:g}krát větší, {b}.":
+        "Sensitivity to the exponent n: when it is {s:g} times smaller, {a}; when it is {s:g} times larger, {b}.",
 }
