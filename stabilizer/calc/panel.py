@@ -17,7 +17,7 @@ from scipy.optimize import brentq
 
 from ..i18n import N_, Note
 from ..model.project import RIVETS, Panel, Project, Row, Stem
-from ..model.section import Section
+from ..model.section import STRAIGHT, Section
 from . import curved, general
 from . import plasticity as pl
 from . import tension as dt
@@ -482,12 +482,22 @@ def _tested(part: Panel) -> str:
     low = float(s.points[:, 1].min()) + 1e-3
     if sum(s.points[i][1] <= low for i in ends) != len(rows) or any(r.stem.free for r in rows):
         return ""
-    webs = frozenset().union(*(r.stem.walls for r in rows))
-    rest = [np.abs(s.points[a] - s.points[b]) for i, (a, b, _) in enumerate(s.walls)
-            if i not in webs and max(s.points[a][1], s.points[b][1]) > low]
-    if not rest or any(z > y + 0.01 for y, z in rest):                        # nahoře nic, nebo lem
+    if len(rows) != 1:
+        return "H" if len(rows) == 2 else ""
+    at, rest = next(i for i in ends if s.points[i][1] > low), []              # pásnice od volného konce ke stojině
+    left = set(range(len(s.walls))) - rows[0].stem.walls
+    while walls := [i for i in left if at in s.walls[i][:2]]:
+        left.remove(walls[0])
+        a, b, _ = s.walls[walls[0]]
+        far = b if at == a else a
+        rest.append(s.points[far] - s.points[at])
+        at = far
+    if not rest:
         return ""
-    return {1: "Z", 2: "H"}.get(len(rows), "")
+    size, tip = [float(np.hypot(*v)) for v in rest], rest[0] / np.hypot(*rest[0])
+    flat = sum(x for v, x in zip(rest, size, strict=True) if float(v @ tip) > math.cos(STRAIGHT) * x)
+    # jeden rovný kus, zbytek nejvýš zaoblení u stojiny; jinak má pásnice lem
+    return "Z" if flat >= 2 / 3 * sum(size) and abs(tip[1]) <= abs(tip[0]) + 1e-3 else ""
 
 
 def riveted(part: Panel, flow: float, project: Project) -> Check:

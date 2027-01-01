@@ -1017,3 +1017,43 @@ def test_foot_reaches_to_a_rounded_lip():
     points = [(24, 7), (24, 4), (22.83, 1.17), (20, 0), (0, 0), (0, 30), (-18, 30)]
     row, = _chain(points, [1.6, 1.6, 1.6, 1.6, 1.2, 1.6], b=150, t=1.6, length=250, pull=2500).rows
     assert (row.width, abs(row.y - row.stem.root)) == pytest.approx((24, 12))
+
+
+@pytest.mark.parametrize("side", [1, -1])
+def test_rivets_are_measured_from_the_web_at_the_foot(side):
+    """Prolomení nízko nad patou měření vzdálenosti nýtů neposune na horní část stojiny."""
+    points = [(-24, 0), (0, 0), (0, 6), (7 * side, 7), (7 * side, 34), (7 * side + 18, 34)]
+    row, = _chain(points, [1.6, 1.2, 1.2, 1.2, 1.6], b=80, t=2, length=200, pull=2500).rows
+    assert (row.width, abs(row.y - row.stem.root), row.stem.height) == pytest.approx((24, 12, 34))
+
+
+def test_joggle_may_fall_slightly():
+    part = _chain([(-24, 0), (0, 0), (0, 20), (6, 19.5), (6, 32), (24, 32)], [1.6, 1.2, 1.2, .9, 1.6], b=80, t=2, length=200, pull=2000,
+                  pitch=32)
+    state, checks = run(part, (460, 0, 0))
+    v = checks["wrinkling"].sheet.values
+    assert state == BAD and (v["b_w"], v["t_w"]) == pytest.approx((32, .9)) and checks["column"].rf == pytest.approx(.964, abs=1e-3)
+
+
+@pytest.mark.parametrize(("points", "thick", "width"), [
+    ([(24, 9), (24, 4), (22.83, 1.17), (20, 0), (0, 0), (0, 20)], [1.6, 1.6, 1.6, 1.6, .9], 24),
+    ([(20, 12), (23.464, 6), (23.939, 3.305), (22.571, .936), (20, 0), (0, 0), (0, 30), (-18, 30)], [*[1.6] * 5, .9, 1.6], 26.928)])
+def test_foot_ends_where_the_straight_part_of_the_lip_meets_it(points, thick, width):
+    """Lem u výztuhy bez horní pásnice a lem skloněný dovnitř."""
+    part = _chain(points, thick, b=80, t=2, length=200, pull=2000, pitch=32)
+    assert part.rows[0].width == pytest.approx(width, abs=1e-3)
+    assert run(part, (330, 0, 0))[1]["wrinkling"].rf == pytest.approx(run(replace(part, offset=width / 2), (330, 0, 0))[1]["wrinkling"].rf)
+
+
+@pytest.mark.parametrize(("points", "thick", "options", "flow", "rf"), [
+    ([(-22, 0), (0, 0), (0, 35), (-8, 36)], [1.6, 1.2, 1.6], {"b": 110, "t": 2.8, "length": 160, "offset": 9}, 610, .9528),
+    ([(-18, 0), (0, 0), (24, 20), (44, 27), (68, 0), (86, 0)], [1] * 5, {"b": 180, "t": 2.5, "length": 250, "offset": 8}, 510, .9511)])
+def test_sloped_flange_or_crown_keeps_the_limit_from_tests(points, thick, options, flow, rf):
+    state, checks = run(_chain(points, thick, pull=2000, pitch=24, **options), (flow, 0, 0))
+    assert state == BAD and "P_g" in checks["column"].sheet.values and checks["column"].rf == pytest.approx(rf, abs=1e-4)
+
+
+@pytest.mark.parametrize("tip", [(24, 26), (26, 27), (22, 24), (26, 37)])
+def test_flange_with_an_inclined_lip_is_not_the_tested_z(tip):
+    part = _chain([(-22, 0), (0, 0), (0, 32), (18, 32), tip], [1.6, 1.2, 1.6, 1.6], b=90, t=2.4, length=200, pull=2000, pitch=24, offset=9)
+    assert "P_g" not in run(part, (620, 0, 0))[1]["column"].sheet.values

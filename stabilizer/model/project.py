@@ -255,7 +255,7 @@ class Stem:
     height: float
     t: float
     free: bool                                 # nahoře na ni nic nenavazuje
-    edge: float                                # kde patu protne její nejstrmější kus; konec paty, když je to jen lem
+    edge: float                                # kde patu protne její poslední kus; konec paty, když je to jen lem
     walls: frozenset[int]
 
 
@@ -269,13 +269,14 @@ def stem(s: Section, node: int) -> Stem | None:
     low = float(s.points[:, 1].min())
 
     def follow(wall: int) -> Stem:
-        at, seen, path = node, set(), []                                      # rovné kusy: od, do, délka, tloušťka, stěny
+        at, seen, path, top = node, set(), [], low                            # rovné kusy: od, do, délka, tloušťka, stěny
         while wall not in seen:
             seen.add(wall)
             far = next(n for n in s.walls[wall][:2] if n != at)
             a, b, t, parts = s.points[at], s.points[far], s.walls[wall][2], [wall]
-            if b[1] - a[1] < -1e-3:
+            if b[1] < top - SHORT * (top - low) - 1e-3:                       # prolomení smí i trochu klesnout
                 break
+            top = max(top, float(b[1]))
             (y, z), (y2, z2) = (path[-1][1] - path[-1][0], b - a) if path else ((1, 0), (0, 1))
             if path and abs(y * z2 - z * y2) < 0.02 * path[-1][2] * s.width(wall):                # pokračuje rovně
                 a, t, parts = path[-1][0], min(t, path[-1][3]), path[-1][4] + parts
@@ -286,9 +287,11 @@ def stem(s: Section, node: int) -> Stem | None:
             if len(more) != 1:
                 break
             wall = more[0]
-        most = max((p[1][1] - p[0][1]) / p[2] for p in path)                  # mírná je proti nejstrmější, u svislé do 27°
+        def angle(p) -> float:
+            return math.asin(min(1.0, float(p[1][1] - p[0][1]) / p[2]))
+        most = max(map(angle, path))                                          # mírná do 27°, u ploché stojiny do 0,7 jejího sklonu
         runs = [(steep, list(group)) for steep, group in
-                itertools.groupby(path, key=lambda p: bool((p[1][1] - p[0][1]) / p[2] > 0.447 * most + 1e-6))]
+                itertools.groupby(path, key=lambda p: angle(p) > min(0.4636, 0.7 * most) + 1e-6)]
         long = [sum(p[2] for p in group) for _, group in runs]
         climb = sum(size for (steep, _), size in zip(runs, long, strict=True) if steep)
         short = SHORT * climb + 0.01                                          # mez i s tolerancí kót
@@ -296,7 +299,8 @@ def stem(s: Section, node: int) -> Stem | None:
         for k, (steep, group) in enumerate(runs):
             if not steep and web:
                 if k + 1 == len(runs) or long[k] > climb / 3 + 0.01:          # dál už nestoupá, nebo je dlouhá: pásnice
-                    web += itertools.takewhile(lambda p: p[1][1] > p[0][1] + 1e-9 and p[2] <= short, group)
+                    bend = group if k + 1 < len(runs) else group[:-1]         # poslední kus už není zaoblení, ale pásnice
+                    web += itertools.takewhile(lambda p: p[1][1] > p[0][1] + 1e-9 and p[2] <= short, bend)
                     break
             web += group
             main += [p for p in group if steep and p[2] > short]
@@ -306,12 +310,14 @@ def stem(s: Section, node: int) -> Stem | None:
         def foot(p) -> float:                                                 # kde přímka kusu protne rovinu paty
             (y, z), (y2, z2) = p[:2]
             return float(y + (low - z) * (y2 - y) / (z2 - z))
-        edge = foot(max(path, key=lambda p: (p[1][1] - p[0][1]) / p[2]))
+        edge = foot([p for (steep, group) in runs if steep for p in group][-1])
         if not runs[0][0] and long[0] > short:                                # šikmá stěna u paty se ohýbá se stojinou
             return Stem(float(s.points[node][0]), sum(p[2] for p in web), thin, free, edge, parts)
         main = main or [p for (steep, group) in runs if steep for p in group]
         slant = sum(p[2] for p in main) / sum(float(p[1][1] - p[0][1]) for p in main)
-        return Stem(foot(main[0]), float(web[-1][1][1] - web[0][0][1]) * slant, thin, free, edge, parts)
+        # patou prochází první kus stojiny, který není jen zaoblení: je dlouhý, nebo skoro tak strmý jako nejstrmější
+        first = next(p for p in web if any(p is m for m in main) or math.sin(angle(p)) > 0.985 * math.sin(most))
+        return Stem(foot(first), float(web[-1][1][1] - web[0][0][1]) * slant, thin, free, edge, parts)
     rising = (i for i, w in enumerate(s.walls) if node in w[:2] and max(s.points[n][1] for n in w[:2]) > low + 1e-3)
     return max((follow(i) for i in rising), key=lambda v: v.height, default=None)
 
@@ -378,7 +384,7 @@ class Stiffened(Shaped):
                 web, end = webs[0][0], float(s.points[webs[0][1]][0])
                 if len(webs) > 1:
                     other = webs[1][0]
-                    end = other.edge if other.free > web.free or other.height < 0.5 * tall else other.root
+                    end = other.edge if other.free or other.height < 0.5 * tall else other.root
                 y = web.root + math.copysign(self.offset or abs(end - web.root) / 2, end - web.root)
                 spans = {i: (float(s.ends(i)[0][0]), float(s.ends(i)[1][0])) for i in chain}
                 wall = min(chain, key=lambda i: abs(y - sum(spans[i]) / 2) - s.width(i) / 2)

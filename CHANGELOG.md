@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.13
+
+An independent check of the 0.12.12 fixes. **Recalculate panels with your own stringer section.** Stringers from the menu are not affected.
+
+- Skin wrinkling: the rivet distance is measured from the web at the foot even when the web has a joggle low above it; before, RF could
+  come out too high
+- Skin wrinkling: a joggle may fall slightly; the web ended there and RF came out too high
+- The foot reaches to where the straight part of a lip meets it, also for stringers without an upper flange and for inclined lips
+- Panel column: a Z or U with a slightly rising flange and a hat with a sloped crown keep the limit from tests of short panels; a flange
+  with an inclined lip no longer gets it
+
 ## 0.12.12
 
 An independent check of the 0.12.11 fixes. **Recalculate panels with your own stringer section.** Stringers from the menu are not affected.
