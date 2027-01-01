@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.12.5
+
+The fifth round of the review found 10 more cases. **Recalculate parts from older versions.**
+
+- Clad sections: the cladding no longer stiffens columns, stringers and uprights in column buckling, nor draws load into a stringer
+  from the skin; RF of these checks is up to 10 % lower
+- Columns with different end restraints in the two directions: distortion is searched up to the half-wave of the loosest direction;
+  the reserve could be up to about a third too high. The restraint of one axis no longer helps the other
+- Panels with pressure and no axial load: when the wrinkling limit of the skin is out of range of the tests, the bending check says so
+  instead of passing without it
+- Webs with flanged holes: too small an area of the stiffener is reported also when the web does not buckle
+- Sections by walls: an angle with a step in the thickness of a flange lost its buckling check; the result no longer depends on the
+  order in which walls are entered. Every section needs one corner of at least 15°; enter a rounded corner as a sharp one
+- Pasting loads: negative numbers written as `(100)` or with the sign `−`, and numbers with a unit (`0.8 bar`, `100 N / mm`), are
+  refused instead of being taken for the name of the load case
+- Panels with pressure and shear: when the bending check is out of range, the shear check no longer passes on its own
+- A crash on an angle in tension with bending that leaves only a trace of compression
+- Curved plates: curvature never gives less than the flat plate. Plates in bending were several times too conservative, and adding
+  a small compression across them raised RF. Tension along the plate is no longer counted as help next to compression across it
+
 ## 0.12.4
 
 - Webs with flanged holes: the smallest stiffness of the stiffener is checked also when the web does not buckle and the rest of the

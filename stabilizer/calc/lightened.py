@@ -15,6 +15,7 @@ from .tension import family
 
 KSI, INCH = plain.KSI, plain.INCH
 COLLAPSE, POST, RING = N_("Únosnost stojiny s otvory"), N_("Tuhost výztuhy u otvorů"), N_("Prstenec kolem otvoru")
+SMALL = N_("Výztuha má málo plochy, aby pole s otvorem udržela. Potřebuje aspoň {a:.0f} mm².")
 CHART = N_("Niu, obr. 13.3.6, str. 542")
 
 # Niu, obr. 13.3.6: K2 v závislosti na b/t a D/h, odečteno z grafu
@@ -72,7 +73,7 @@ def outside(part: Girder) -> Note | None:
         return N_("Výztuha musí být aspoň tak silná jako stojina.")
     need = (0.385 - 0.08 * (b / h) ** 3) * b * t
     if part.section.area < need:
-        return N_("Výztuha má málo plochy, aby pole s otvorem udržela. Potřebuje aspoň {a:.0f} mm².", a=need)
+        return SMALL[0], {"a": need}
     for name, value, most in zip(("b1/t", "h/t"), legs(part), (FOOT, LEG), strict=True):
         slim, most = value / part.foot, float(np.interp(part.foot / INCH, THICK, most))
         if slim > most + 1e-9:
@@ -141,6 +142,9 @@ def upright(part: Girder, q: float, project: Project) -> Check:
     sheet.calc("I_m", "j_u*q*d_c*h_c**3/(E_m*(h_c - D))", "mm⁴", N_("nejmenší moment setrvačnosti"), N_("Niu, rov. 13.3.3, str. 541"))
     sheet.head(N_("Posouzení"))
     rf = sheet.calc("RF", "I_s/I_m", "", N_("rezerva tuhosti výztuhy"))
+    need = sheet.values["A_m"]
+    if part.section.area * part.pair < need and rf >= project.required:
+        return unjudged("stiffness", POST, ULTIMATE, (SMALL[0], {"a": need}), BEYOND, sheet)
     return judged("stiffness", POST, ULTIMATE, rf, project.required, sheet)
 
 

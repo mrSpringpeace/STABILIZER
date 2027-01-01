@@ -98,6 +98,11 @@ def fixity(ratio: float) -> float:
     return float(np.interp(ratio, *WIDE))
 
 
+def stiff(part: Panel) -> float:
+    """Modul výztuhy vztažený na celou tloušťku; plátování se při vybočení poddá a výztuhu neztužuje."""
+    return _core(part) * part.material.e
+
+
 def effective(skin: Skin, width: float, f: float) -> float:
     """Kolik ze šířky pole nese napětí ``f``; polovina je u každé řady nýtů."""
     if width <= 0 or f <= 0:
@@ -106,10 +111,10 @@ def effective(skin: Skin, width: float, f: float) -> float:
 
 
 def working(part: Panel, f: float) -> Working:
-    s, skin, m = part.section, skin_of(part), part.material
-    top = min(f * skin.e / m.e, skin.fcy)
+    s, skin, e = part.section, skin_of(part), stiff(part)
+    top = min(f * skin.e / e, skin.fcy)
     outer, inner = (effective(skin, w, top) for w in bays(part))
-    area = (outer + inner) * skin.t * skin.e / m.e
+    area = (outer + inner) * skin.t * skin.e / e
     arm = part.arm
     total = s.area + area
     down = area * arm / total
@@ -145,8 +150,8 @@ class Beam:
 
     def modulus(self, axial: float) -> float:
         """Tečný modul při osovém napětí, menší z výztuhy a potahu."""
-        m, skin = self.part.material, skin_of(self.part)
-        return m.e * min(pl.eta(axial, m.e, m.fcy, m.n), pl.eta(axial * skin.e / m.e, skin.e, skin.fcy, skin.n)) ** 2
+        m, skin, e = self.part.material, skin_of(self.part), stiff(self.part)
+        return e * min(pl.eta(axial, e, m.fcy, m.n), pl.eta(axial * skin.e / e, skin.e, skin.fcy, skin.n)) ** 2
 
     def at(self, x: float, c: float, middle: bool) -> tuple[float, float, float]:
         """Osové napětí a přídavek ohybu v líci potahu a na konci výztuhy při ``x`` násobku zatížení; tlak kladně."""
@@ -184,7 +189,7 @@ def _given(sheet: Sheet, part: Panel) -> Section:
     s, m = part.section, part.material
     sheet.head(N_("Výztuha"))
     sheet.given("A_s", s.area, "mm²", N_("plocha výztuhy ze střednic stěn"))
-    sheet.given("E", m.e, "MPa", N_("modul pružnosti výztuhy"), m.source)
+    pl.member_steps(sheet, m, part.thinnest, N_("modul pružnosti výztuhy"))
     sheet.given("F_cy", m.fcy, "MPa", N_("mez kluzu výztuhy v tlaku"), m.source)
     return s
 
@@ -221,7 +226,7 @@ def _plastic(sheet: Sheet, skin: Skin, name: str, elastic: str) -> float:
 
 def _bent(sheet: Sheet, part: Panel, flow: float, air: float, limit: str, free: bool, shear: float = 0.0) -> float:
     """Násobek zatížení při vyboulení, když napětí od ohybu roste rychleji než zatížení; list ukáže stav při tomto násobku."""
-    b, scale = beam(part, flow, air), 1.0 if free else part.skin.e / part.material.e
+    b, scale = beam(part, flow, air), 1.0 if free else part.skin.e / stiff(part)
     top = sheet.values[limit]
     x = b.reach(1.0, lambda x: max(b.peak(x, free) * scale, 0.0) / top + (x * shear) ** 2)
     if math.isinf(x):
@@ -334,10 +339,9 @@ def onset_stringer(part: Panel, loads: tuple[float, ...], project: Project) -> C
         text = N_("pružné kritické napětí, půlvlna {a:.0f} mm", a=wave.length)
         if m.clad:                                           # plasticita se řídí napětím v jádru, zatížení jmenovitou tloušťkou
             sheet.numeric("F_n", wave.factor, "MPa", text, STRIPS)
-            sheet.given("lam_v", _core(part), "", N_("redukce tloušťky plátováním"), N_("Niu, obr. 11.2.6, str. 458"))
             sheet.calc("F_j_el", "F_n/lam_v", "MPa", N_("totéž v jádru plátované stěny"))
             sheet.given("F_cyj", m.core, "MPa", N_("mez kluzu jádra v tlaku"), m.source)
-            pl.compression(sheet, "F_j", "F_j_el", "F_cyj")
+            pl.compression(sheet, "F_j", "F_j_el", "F_cyj", "E_0")
             sheet.calc("F_c", "lam_v*F_j", "MPa", N_("kritické napětí vztažené na celou tloušťku"))
         else:
             sheet.numeric("F_c_el", wave.factor, "MPa", text, STRIPS)
@@ -354,7 +358,7 @@ def onset_stringer(part: Panel, loads: tuple[float, ...], project: Project) -> C
 
 def _core(part: Panel) -> float:
     """Nejmenší podíl jádra na tloušťce stěn výztuhy."""
-    return min(pl.cladding(part.material.clad, t) for t in part.thinnest)
+    return pl.core(part.material, part.thinnest)
 
 
 def _skin_short(sheet: Sheet, part: Panel) -> None:
@@ -365,20 +369,20 @@ def _skin_short(sheet: Sheet, part: Panel) -> None:
 
 def tangent(part: Panel) -> Working:
     """Druhý postup z Niua: Euler s tečným modulem bez vlivu cripplingu. Nejvýš mez kluzu, jen pro srovnání."""
-    skin, m, length = skin_of(part), part.material, part.length / math.sqrt(part.c)
+    skin, m, e, length = skin_of(part), part.material, stiff(part), part.length / math.sqrt(part.c)
 
     def miss(f: float) -> float:
         now = working(part, f)
-        own = pl.eta(f, m.e, m.fcy, m.n) ** 2 * m.e * part.section.area
-        other = pl.eta(now.skin, skin.e, skin.fcy, skin.n) ** 2 * m.e * (now.area - part.section.area)
+        own = pl.eta(f, e, m.fcy, m.n) ** 2 * e * part.section.area
+        other = pl.eta(now.skin, skin.e, skin.fcy, skin.n) ** 2 * e * (now.area - part.section.area)
         return math.pi ** 2 * (own + other) / now.area / (length / now.radius) ** 2 - f
     return working(part, m.fcy if miss(m.fcy) > 0 else brentq(miss, 1e-3, m.fcy))
 
 
 def crippled(sheet: Sheet, part: Panel, flow: float, whole: bool = False) -> tuple[float, Note | None]:
     """Crippling samotné výztuhy po segmentech; celý postup je jen v listu vzpěru, jinde se uvede výsledek."""
-    skin, m = skin_of(part), part.material
-    stress = flow * part.b / (part.section.area + part.b * skin.t * skin.e / m.e)       # celý potah nese
+    skin = skin_of(part)
+    stress = flow * part.b / (part.section.area + part.b * skin.t * skin.e / stiff(part))       # celý potah nese
     work = sheet if whole else Sheet(values=dict(sheet.values))
     if whole:
         sheet.head(N_("Crippling výztuhy"))
@@ -409,7 +413,7 @@ def column(part: Panel, flow: float, project: Project) -> Check:
     limit = trip.factor if trip is not None else math.inf
 
     def euler(w: Working, most: float = limit) -> float:
-        return min(math.pi ** 2 * part.material.e * part.c * (w.radius / part.length) ** 2, most)
+        return min(math.pi ** 2 * stiff(part) * part.c * (w.radius / part.length) ** 2, most)
 
     def johnson(f: float) -> float:
         return fcc * (1 - fcc / (4 * f)) if f > fcc / 2 else f
@@ -449,7 +453,7 @@ def column(part: Panel, flow: float, project: Project) -> Check:
         sheet.given("beta", float(np.interp(thin / skin.t, *zip(*table, strict=True))), "", N_("součinitel ze zkoušek panelů"), GERARD)
         sheet.calc("A_c", "A_s + b*t_e", "mm²", N_("plná plocha výztuhy s potahem"))
         sheet.calc("F_m", "(F_cy*A_s + F_cyp*b*t_e)/A_c", "MPa", N_("vážená mez kluzu"), GERARD)
-        sheet.calc("F_g", f"F_m*min({top}, beta*(g*t_w*t_e/A_c*sqrt(E/F_m))**0.85)", "MPa",
+        sheet.calc("F_g", f"F_m*min({top}, beta*(g*t_w*t_e/A_c*sqrt({'E_0' if part.material.clad else 'E'}/F_m))**0.85)", "MPa",
                    N_("průměrné napětí při zhroucení krátkého panelu"), GERARD)
         sheet.calc("P_g", "F_g*A_c", "N", N_("únosnost krátkého panelu"))
     other = tangent(part)
@@ -627,7 +631,8 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
     sheet.given("F_1", b.now.skin, "MPa", N_("potah při vzpěru panelu"), N_("list Vzpěr panelu"))
     sheet.given("F_2", v["rivets"]["F_r"], "MPa", N_("potah mezi nýty"), N_("list Boulení mezi nýty"))
     names = "F_1, F_2"
-    if "F_w" in v["wrinkling"]:
+    unknown = None if "F_w" in v["wrinkling"] else next(c.reason for c in basis if c.key == "wrinkling")
+    if not unknown:
         sheet.given("F_3", v["wrinkling"]["F_w"], "MPa", N_("potah při zvlnění"), N_("list Zvlnění potahu"))
         names += ", F_3"
     sheet.calc("F_p", f"min({names})", "MPa", N_("dovolené tlakové napětí potahu"))
@@ -648,7 +653,7 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
     sheet.numeric("z_p", skin_arm, "mm", N_("těžiště od vnějšího líce potahu"))
     sheet.numeric("z_v", free_arm, "mm", N_("těžiště od volného konce výztuhy"))
 
-    ratio, found = part.skin.e / m.e, []
+    ratio, found, squeezed = part.skin.e / stiff(part), [], False
     for tag, (c, middle) in zip("ab", b.places(), strict=True):
         skin_pressed = (air > 0) == middle
         sheet.head(N_("Uprostřed mezi žebry") if middle else N_("Nad žebrem"))
@@ -687,6 +692,7 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
             sheet.calc(f"s_{tag}", f"(f_{tag} + 1000*M_{tag}*{arm}/I){scale}", "MPa",
                        N_("tlakové napětí, rovná se dovolenému {limit:.4g} MPa", limit=sheet.values[limit]))
             found.append(f"x_{tag}")
+            squeezed = squeezed or skin_pressed
         if math.isfinite(y):
             sheet.numeric(f"y_{tag}", y, "", N_("násobek početního zatížení, při kterém tah na opačné straně dosáhne {f:.4g} MPa",
                                                 f=sheet.values[pull]))
@@ -697,6 +703,8 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
         sheet.note(N_("Žádné z míst nedosáhne dovoleného napětí."))
         return judged("bending", BENDING, ULTIMATE, math.inf, project.required, sheet)
     rf = sheet.calc("RF", f"min({', '.join(found)})" if len(found) > 1 else found[0], "", N_("rezerva do porušení ohybem s osovou silou"))
+    if unknown and squeezed and rf >= project.required:      # potah je tlačený a mez při zvlnění chybí
+        return unjudged("bending", BENDING, ULTIMATE, unknown, BEYOND, sheet)
     return judged("bending", BENDING, ULTIMATE, rf, project.required, sheet)
 
 
@@ -848,7 +856,9 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
         skin.given("N_x", flow, "N/mm", N_("zadané zatížení na jednotku šířky, tlak kladně"))
         if bend:
             skin.numeric("f_o", bend, "MPa", N_("ohyb od tlaku na potah, největší tah v potahu"), N_("list Ohyb tlakem na potah"))
-        skin.calc("R_t", f"(-j_u*N_x*b*E_p/(A_s*E + b*t*E_p){' - f_o' if bend else ''})/F_tu", "", N_("využití potahu v tahu podél výztuh"))
+        e = "E_0" if m.clad else "E"
+        skin.calc("R_t", f"(-j_u*N_x*b*E_p/(A_s*{e} + b*t*E_p){' - f_o' if bend else ''})/F_tu", "",
+                  N_("využití potahu v tahu podél výztuh"))
         skin.note(N_("Využití smykem a tahem se sčítají, to je na bezpečné straně."))
     skin.calc("U", "tau_m/F_all + R_t" if pull else "tau_m/F_all", "", N_("využití při početním zatížení"))
 
@@ -951,7 +961,7 @@ def _pressed_in(sheet: Sheet, part: Panel, column_check: Check, push: float) -> 
     for name, arm, text in zip(("z_p", "z_v"), b.arms, (N_("těžiště od vnějšího líce potahu"), N_("těžiště od volného konce výztuhy")),
                                strict=True):
         sheet.numeric(name, arm, "mm", text)
-    euler = sheet.numeric("F_E", math.pi ** 2 * part.material.e * part.c * (b.now.radius / part.length) ** 2, "MPa",
+    euler = sheet.numeric("F_E", math.pi ** 2 * stiff(part) * part.c * (b.now.radius / part.length) ** 2, "MPa",
                           N_("Eulerovo napětí při vybočení kolmo k potahu, uložení c = {c:g}", c=part.c), N_("Euler"))
     size = part.t * part.b * part.length ** 2 / (24 * part.radius) / b.now.inertia
     inward = Inward(size * b.arms[0], size * b.arms[1], euler)
@@ -1010,8 +1020,8 @@ def _shell(part: Panel) -> general.Shell | None:
     skin = part.skin
     if not part.radius or part.radius > curved.ROUND * pl.cladding(skin.clad, part.t) * part.t:
         return None
-    wall = skin.e * part.t
-    along = wall + part.material.e * part.section.area / part.b
+    wall = skin.e * pl.cladding(skin.clad, part.t) * part.t
+    along = wall + stiff(part) * part.section.area / part.b
     return general.Shell(1 / part.radius, 1 / along, 1 / wall, 2 * (1 + skin.nu) / wall - 2 * skin.nu / along)
 
 
@@ -1091,7 +1101,7 @@ def _skin_bend(part: Panel, loads: tuple[float, ...], project: Project,
     if not loads[2] or allowed is None:
         return None
     b = beam(part, project.to_ultimate * loads[0], project.to_ultimate * loads[2], allowed)
-    scale = part.skin.e / part.material.e
+    scale = part.skin.e / stiff(part)
     return lambda x: [b.at(x, c, middle)[1] * scale if middle or c > 1 else 0.0 for c, middle in b.places()]      # kloub moment nemá
 
 
@@ -1176,7 +1186,13 @@ def check(part: Panel, loads: tuple[float, ...], project: Project) -> list[Check
         out.append(suction(part, air, project))
     if shear:
         first = basis[0] if basis else column(part, 1.0, project)       # bez tlaku jen kvůli dovolenému napětí
-        out += sheared(part, loads, project, out[0], first, pressed)
+        # ohyb bez meze při zvlnění zná aspoň horní odhad rezervy; co s ním ve smyku nevyhoví, nevyhoví určitě
+        known = [replace(c, rf=c.sheet.values.get("RF")) if c.key == "bending" and c.rf is None else c for c in pressed]
+        sure = {c.key: c for c in pressed}.get("bending")
+        for c in sheared(part, loads, project, out[0], first, known):
+            if c.key == "shear" and c.state == OK and sure and sure.rf is None and sure.reason:
+                c = unjudged("shear", SHEARED, ULTIMATE, sure.reason, sure.state, c.sheet)
+            out.append(c)
         if part.radius:
             out.append(overall(part, loads, project))
     if flow < 0 or shear:

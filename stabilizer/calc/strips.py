@@ -59,7 +59,8 @@ class Strips:
     """Průřez s napětím v bodech; matice se sestaví jednou, délka vlny se jen dosazuje."""
 
     def __init__(self, s: Section, stress: np.ndarray, e: float, nu: float, thin: Callable[[float], float] = lambda t: t,
-                 held: tuple[tuple[int, int, float], ...] = ()):
+                 held: tuple[tuple[int, int, float], ...] = (), ends: Callable[[float], np.ndarray] | None = None):
+        """``ends(a)`` je přídavek tuhosti od uložení konců pro posuny v, w a natočení φ celého průřezu při půlvlně a."""
         self.section, xy, st = s, [tuple(p) for p in s.points], [float(f) for f in stress]
         self.chains: list[list[int]] = []
         self.parts: list[list[float]] = []      # poloha uzlů na stěně; řada nýtů dostane uzel přesně ve svém místě
@@ -99,9 +100,27 @@ class Strips:
             for q in (4 * node, 4 * node + 2):
                 self.k[0][q, q] += 1e6 * self.k[0].diagonal().max()
 
+        self.ends, self.whole = ends, self._whole(size) if ends else None
+
+    def _whole(self, size: int) -> np.ndarray:
+        """Posun a natočení průřezu z posunů konců stěn, nejmenší čtverce s vahou plochy. Vyboulení stěn mezi nimi uložení nedrží."""
+        s = self.section
+        count = len(s.points)
+        weight, move, pick = np.zeros(count), np.zeros((2 * count, 3)), np.zeros((2 * count, size))
+        plain = s.plain()                                    # změna tloušťky uprostřed stěny není roh
+        for n, (i, j, t) in enumerate(plain.walls):
+            weight[[i, j]] += plain.width(n) * t / 2
+        for i, (y, z) in enumerate(s.points):
+            move[2 * i], move[2 * i + 1] = (1.0, 0.0, s.zs - z), (0.0, 1.0, y - s.ys)
+            pick[2 * i, 4 * i] = pick[2 * i + 1, 4 * i + 2] = 1.0
+        scaled = move * np.repeat(weight, 2)[:, None]
+        return np.linalg.solve(scaled.T @ move, scaled.T @ pick)
+
     def _solve(self, length: float) -> tuple[float, np.ndarray]:
         mu = math.pi / length
         k = self.k[0] + mu * self.k[1] + mu ** 2 * self.k[2] + mu ** 4 * self.k[3]
+        if self.ends is not None:
+            k = k + mu ** 2 * self.whole.T @ self.ends(length) @ self.whole
         unit = 1 / np.sqrt(np.diag(k))
         last = len(k) - 1
         value, vector = eigh(mu ** 2 * self.load * np.outer(unit, unit), k * np.outer(unit, unit), subset_by_index=[last, last])

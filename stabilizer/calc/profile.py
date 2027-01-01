@@ -15,13 +15,13 @@ from scipy.optimize import brentq
 
 from ..i18n import N_, Note
 from ..model.project import Profile, Project
-from ..model.section import Section
+from ..model.section import Section, section
 from . import plasticity as pl
 from .plate import onset_check
 from .result import BEYOND, ULTIMATE, Check, judged, unjudged
 from .ritz import strip
 from .sheet import Sheet
-from .strips import SAME, STILL, Mode, Strips, Wave, lowest
+from .strips import STILL, Mode, Strips, Wave, lowest
 
 FREE, HELD = (0.612, 0.774), (1.184, 0.791)    # Fcc/Fcy = C·x^-m, x = √(Fcy/E)·b/t; odečet z obr. 10.7.10
 MOST = 10.0                                    # konec křivek v grafu
@@ -37,7 +37,7 @@ NARROW = N_("Stěnu {i} nedrží na žádném konci dost široká sousední stě
 @dataclass(frozen=True)
 class WallWave:
     """Průhyb jedné stěny přes šířku."""
-    wall: int
+    nodes: tuple[int, int]
     w: np.ndarray
 
 
@@ -55,6 +55,7 @@ class Moved:
 class Pressed:
     """Stěna aspoň zčásti tlačená. Napětí jsou vztažená k největšímu tlaku na stěně."""
     index: int
+    nodes: tuple[int, int]
     b: float
     t: float
     edges: str                                 # první písmeno patří konci s napětím ``low``
@@ -92,7 +93,7 @@ def pressed(s: Section, stress: np.ndarray) -> list[Pressed]:
         i = n if s is whole else next(j for j, w in enumerate(whole.walls) if a in w[:2] and _between(whole, w, a, b))
         part = 1.0 if min(f, g) >= 0 else peak / (peak - min(f, g))
         mean = (f + g) / 2 if part == 1 else peak / 2
-        out.append(Pressed(i, width, t, edges, round(f / peak, 6), round(g / peak, 6), peak, mean * part * width * t, turned))
+        out.append(Pressed(i, (a, b), width, t, edges, round(f / peak, 6), round(g / peak, 6), peak, mean * part * width * t, turned))
     return out
 
 
@@ -134,10 +135,25 @@ def _waves(part: Profile, n: float, my: float, mz: float, member: bool = False) 
 
     ``member`` hledá, co sníží vybočení prutu: půlvlny nejvýš do vzpěrné délky a každé snížení o víc než 3 %.
     """
-    m, free = part.material, replace(part, cy=1.0, cz=1.0, ct=1.0)
-    strips = Strips(part.section, part.section.stress(n, my, mz), m.e, m.nu, lambda t: t * _thin(part, t))
-    length = part.length / math.sqrt(max(part.cy, part.cz, part.ct, 1.0)) if member else part.length
-    return strips, *lowest(strips, length, lambda a: stability(replace(free, length=a), n, my, mz)[0], 0.97 if member else SAME)
+    m, stress = part.material, part.section.stress(n, my, mz)
+    if not member:
+        strips = Strips(part.section, stress, m.e, m.nu, lambda t: t * _thin(part, t))
+        return strips, *lowest(strips, part.length, lambda a: stability(_held(part, a, False), n, my, mz)[0])
+    fixed = {part.cy, part.cz, part.ct}
+    strips = Strips(part.section, stress, m.e, m.nu, lambda t: t * _thin(part, t),
+                    ends=(lambda a: _ends(_held(part, a))) if len(fixed) > 1 else None)
+    found: list[Wave] = []
+    for c in fixed:                                          # každý směr má vlastní vzpěrnou délku a její půlvlny
+        bent = lowest(strips, part.length / math.sqrt(c), lambda a: stability(_held(part, a), n, my, mz)[0], 0.97)[1]
+        found += [bent] if bent else []
+    return strips, None, min(found, key=lambda w: w.factor, default=None)
+
+
+def _held(part: Profile, a: float, member: bool = True) -> Profile:
+    """Prut délky jedné půlvlny; směr, který má vzpěrnou délku kratší než ``a``, zůstane tužší."""
+    def c(own: float) -> float:
+        return max(own * (a / part.length) ** 2, 1.0) if member else 1.0
+    return replace(part, length=a, cy=c(part.cy), cz=c(part.cz), ct=c(part.ct))
 
 
 def _thin(part: Profile, t: float) -> float:
@@ -158,8 +174,9 @@ def onset(sheet: Sheet, part: Profile, loads: tuple[float, ...]) -> tuple[float,
             held = pl.reduced(elastic, m.e, m.core if m.clad else m.fcy, m.n) * lam / w.peak if math.isfinite(elastic) else math.inf
             found.append((elastic * lam / w.peak, w, wave, lam, held))
     weakest = min(found, key=lambda f: f[0], default=None)
-    if any(all(i in w[:2] for w in s.walls) for i in range(len(s.points))):
-        if weakest is None:
+    joined = s.plain()                                       # změna tloušťky v rovné stěně roh nevytvoří
+    if any(all(i in w[:2] for w in joined.walls) for i in range(len(s.points))):
+        if weakest is None or math.isinf(weakest[0]):
             return math.inf, None
         _, w, wave, lam, _ = min(found, key=lambda f: f[4])      # plasticita může pořadí stěn otočit
         sheet.head(N_("Rozhoduje stěna {i}", i=w.index + 1))
@@ -175,7 +192,7 @@ def onset(sheet: Sheet, part: Profile, loads: tuple[float, ...]) -> tuple[float,
         pl.compression(sheet, "F_c", "F_c_el")
         sheet.given("f", w.peak, "MPa", N_("největší tlak na stěně"))
         return (sheet.calc("x_cr", "F_c*t_e/(f*t)", "", N_("násobek zadaného zatížení při vyboulení")),
-                WallWave(w.index, wave.w[::-1] if w.turned else wave.w))
+                WallWave(w.nodes, wave.w[::-1] if w.turned else wave.w))
     if stress.max() <= 0:
         return math.inf, None
     strips, wave, _ = _waves(part, loads[0], loads[1] * 1000, loads[2] * 1000)
@@ -201,6 +218,7 @@ def onset(sheet: Sheet, part: Profile, loads: tuple[float, ...]) -> tuple[float,
 def segments(sheet: Sheet, part: Profile, stress: np.ndarray, name: str = "F_cc") -> tuple[float, Note | None]:
     """Napětí při cripplingu pro daný průběh napětí, vztažené k největšímu tlaku v průřezu."""
     m, s, tail = part.material, part.section, name.partition("_")[2].removeprefix("cc")
+    e = "E_0" if "E_0" in sheet.values else "E"                # crippling platí se jmenovitým modulem i mezí kluzu
     top, bottom, trouble = [], [], None
     for w in pressed(s, stress):
         i = f"{w.index + 1}{tail}"
@@ -219,7 +237,7 @@ def segments(sheet: Sheet, part: Profile, stress: np.ndarray, name: str = "F_cc"
             sheet.numeric(f"b_{i}", wide, "mm", N_("šířka rovnoměrně tlačené stěny se stejným pružným napětím"))
         if math.sqrt(m.fcy / m.e) * sheet.values[f"b_{i}"] / w.t > MOST:
             trouble = N_("Stěna {i} je štíhlejší, než kam sahají zkoušky v grafu.", i=w.index + 1)
-        sheet.calc(f"F_{i}", f"min(F_cy, {c}*F_cy*(sqrt(F_cy/E)*b_{i}/t_{i})**(-{p}))", "MPa", N_("únosné napětí stěny"), NIU)
+        sheet.calc(f"F_{i}", f"min(F_cy, {c}*F_cy*(sqrt(F_cy/{e})*b_{i}/t_{i})**(-{p}))", "MPa", N_("únosné napětí stěny"), NIU)
         sheet.numeric(f"P_{i}", w.force, "N", N_("tlaková síla ve stěně při zadaném zatížení, váha průměru"))
         top.append(f"P_{i}*F_{i}")
         bottom.append(f"P_{i}")
@@ -251,9 +269,12 @@ def gerard(sheet: Sheet, part: Profile) -> float | None:
     return sheet.calc("F_cc_v", formula, "MPa", N_("kontrola druhou metodou podle počtu rohů"), source)
 
 
-def _strengths(sheet: Sheet, part: Profile) -> None:
+def _strengths(sheet: Sheet, part: Profile, member: bool = False) -> None:
     m = part.material
-    sheet.given("E", m.e, "MPa", N_("modul pružnosti z tahu"), m.source)
+    if member:
+        pl.member_steps(sheet, m, part.thinnest, N_("modul pružnosti z tahu"))
+    else:
+        sheet.given("E", m.e, "MPa", N_("modul pružnosti z tahu"), m.source)
     sheet.given("F_cy", m.fcy, "MPa", N_("mez kluzu v tlaku"), m.source)
 
 
@@ -281,13 +302,32 @@ def crippling(part: Profile, loads: tuple[float, ...], project: Project) -> Chec
     return judged("crippling", CRIPPLING, ULTIMATE, rf, project.required, sheet)
 
 
+def _torsion(part: Profile) -> float:
+    """Moment tuhosti v kroucení, u plátovaného plechu jen z jádra; u otevřených stěn jde s třetí mocninou tloušťky."""
+    lam = pl.core(part.material, part.thinnest)
+    return part.section.it if lam == 1 else section(tuple((*w[:4], lam * w[4]) for w in part.outline), part.shape == "O").it
+
+
+def _stiffness(part: Profile) -> np.ndarray:
+    """Tuhost prutu pro posuny v, w a natočení φ; plátovaný plech jen s jádrem."""
+    s, m, size = part.section, part.material, math.pi / part.length
+    e, g = pl.core(m, part.thinnest) * m.e, m.e / (2 * (1 + m.nu))
+    by, bz = size * math.sqrt(part.cz), size * math.sqrt(part.cy)     # posun ve směru y je ohyb k ose z
+    return np.array([[e * s.iz * by ** 2, e * s.iyz * by * bz, 0.0], [e * s.iyz * by * bz, e * s.iy * bz ** 2, 0.0],
+                     [0.0, 0.0, g * _torsion(part) + e * s.iw * size ** 2 * part.ct]])
+
+
+def _ends(part: Profile) -> np.ndarray:
+    """O kolik uložení s c ≥ 1 zvětší tuhost proti kloubu. Přídavek je kladný i u šikmých hlavních os."""
+    s, e, size = part.section, pl.core(part.material, part.thinnest) * part.material.e, math.pi / part.length
+    y, z = math.sqrt(part.cz - 1), math.sqrt(part.cy - 1)             # posun ve směru y je ohyb k ose z
+    return e * size ** 2 * np.array([[s.iz * y * y, s.iyz * y * z, 0.0], [s.iyz * y * z, s.iy * z * z, 0.0],
+                                     [0.0, 0.0, s.iw * (part.ct - 1)]])
+
+
 def stability(part: Profile, n: float, my: float, mz: float) -> tuple[float, Moved | None]:
     """Nejmenší kladný násobek síly [N] a stálých momentů [N·mm], při kterém pružný prut vybočí ohybem, zkrutem nebo obojím."""
-    s, m, size = part.section, part.material, math.pi / part.length
-    g = m.e / (2 * (1 + m.nu))
-    by, bz = size * math.sqrt(part.cz), size * math.sqrt(part.cy)     # posun ve směru y je ohyb k ose z
-    stiff = np.array([[m.e * s.iz * by ** 2, m.e * s.iyz * by * bz, 0.0], [m.e * s.iyz * by * bz, m.e * s.iy * bz ** 2, 0.0],
-                      [0.0, 0.0, g * s.it + m.e * s.iw * size ** 2 * part.ct]])
+    s, stiff = part.section, _stiffness(part)
     stress = s.stress(n, my, mz)
     load = np.zeros((3, 3))
     for a, b, t in s.walls:                    # posun stěny je v − (z − zs)φ a w + (y − ys)φ; ∫ σ·a·aᵀ dA Simpsonem, polynom 3. stupně
@@ -334,9 +374,12 @@ def column(part: Profile, loads: tuple[float, ...], project: Project) -> Check:
     v = sheet.values
     sheet.given("y_s", round(s.ys, 9) + 0.0, "mm", N_("střed smyku od těžiště"))
     sheet.given("z_s", round(s.zs, 9) + 0.0, "mm", N_("střed smyku od těžiště"))
-    sheet.given("I_t", s.it, "mm⁴", N_("moment tuhosti v kroucení"))
+    if m.clad:
+        sheet.given("I_t", _torsion(part), "mm⁴", N_("moment tuhosti v kroucení, jen jádro plátovaných stěn"))
+    else:
+        sheet.given("I_t", s.it, "mm⁴", N_("moment tuhosti v kroucení"))
     sheet.given("I_w", s.iw, "mm⁶", N_("výsečový moment setrvačnosti"))
-    _strengths(sheet, part)
+    _strengths(sheet, part, True)
     sheet.given("nu", m.nu, "", N_("Poissonovo číslo"), m.source)
     _demand(sheet, s, loads)
     if n <= 0 and not (my or mz):
@@ -352,9 +395,10 @@ def column(part: Profile, loads: tuple[float, ...], project: Project) -> Check:
     skew = abs(s.iyz) > 1e-6 * s.iy
     if n > 0:
         sheet.head(N_("Osový tlak"))
-        sheet.calc("G", "E/(2*(1 + nu))", "MPa", N_("modul ve smyku"))
+        sheet.calc("G", f"{'E_0' if m.clad else 'E'}/(2*(1 + nu))", "MPa", N_("modul ve smyku"))
         sheet.calc("r_0", "sqrt((I_y + I_z)/A + y_s**2 + z_s**2)", "mm", N_("polární poloměr ke středu smyku"))
-        sheet.calc("P_t", "(G*I_t + pi**2*E*I_w*c_t/L**2)/r_0**2", "N", N_("síla při vybočení čistým zkrutem"), CLASSIC)
+        sheet.calc("P_t", "(G*I_t + pi**2*E*I_w*c_t/L**2)/r_0**2", "N",
+                   N_("síla při vybočení čistým zkrutem"), CLASSIC)
         found, shape = stability(part, 1.0, 0.0, 0.0)
         sheet.numeric("P_cr", found, "N", N_("nejnižší pružná síla, ohyb a zkrut dohromady"), CLASSIC)
         off = [abs(s.ys) > 1e-6 * v["r_0"], abs(s.zs) > 1e-6 * v["r_0"]]
@@ -428,7 +472,7 @@ def column(part: Profile, loads: tuple[float, ...], project: Project) -> Check:
 
 def _euler(part: Profile) -> float:
     """Nejnižší Eulerova síla bez zkrutu, i pro šikmé hlavní osy."""
-    s, q = part.section, math.pi ** 2 * part.material.e / part.length ** 2
+    s, q = part.section, math.pi ** 2 * pl.core(part.material, part.thinnest) * part.material.e / part.length ** 2
     mix = s.iyz * math.sqrt(part.cy * part.cz)
     return q * float(np.linalg.eigvalsh([[s.iz * part.cz, mix], [mix, s.iy * part.cy]])[0])
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from scipy.optimize import brentq
 
-from ..i18n import N_
+from ..i18n import N_, Note
 from ..model.material import DEFAULT_N, Material
 from .sheet import Sheet
 
@@ -23,13 +23,14 @@ def reduced(elastic: float, modulus: float, fy: float, n: float) -> float:
     return float(brentq(lambda f: f - eta(f, modulus, fy, n) * elastic, 0.0, elastic, xtol=1e-9 * elastic, rtol=1e-12))
 
 
-def compression(sheet: Sheet, name: str, elastic: str, fcy: str = "F_cy") -> float:
+def compression(sheet: Sheet, name: str, elastic: str, fcy: str = "F_cy", e: str = "E") -> float:
     """Zapíše iteraci do listu a vrátí skutečné kritické napětí v tlaku nebo ohybu."""
     v = sheet.values
-    f = sheet.numeric(name, reduced(v[elastic], v["E"], v[fcy], v["n"]), "MPa",
+    f = sheet.numeric(name, reduced(v[elastic], v[e], v[fcy], v["n"]), "MPa",
                       N_("skutečné napětí, řešení rovnice F = η · F_el"), ETA_C)
     tail = name.partition("_")[2]
-    sheet.calc(f"eta_{tail}", f"(1 + 0.002*E*n/{fcy}*({name}/{fcy})**(n - 1))**(-1/2)", "", N_("plastická redukce při tomto napětí"), ETA_C)
+    sheet.calc(f"eta_{tail}", f"(1 + 0.002*{e}*n/{fcy}*({name}/{fcy})**(n - 1))**(-1/2)", "",
+               N_("plastická redukce při tomto napětí"), ETA_C)
     return f
 
 
@@ -48,6 +49,21 @@ def shear(sheet: Sheet, name: str, elastic: str) -> float:
 def cladding(clad: str, t: float) -> float:
     """Redukce tloušťky plátovaného plechu, Niu, obr. 11.2.6 (str. 458)."""
     return {"": 1.0, "1230": 0.9 if t < 0.064 * 25.4 else 0.95, "7072": 0.92, "6053": 0.8 if t < 0.04 * 25.4 else 0.9}[clad]
+
+
+def core(m: Material, walls: tuple[float, ...]) -> float:
+    """Nejmenší podíl jádra na tloušťce stěn; plátování se při vybočení poddá a prut neztužuje."""
+    return min(cladding(m.clad, t) for t in walls) if m.clad else 1.0
+
+
+def member_steps(sheet: Sheet, m: Material, walls: tuple[float, ...], text: Note, name: str = "E") -> float:
+    """Modul pružnosti prutu; u plátovaného plechu zmenšený na jádro, jmenovitý zůstane jako ``E_0``."""
+    if not m.clad:
+        return sheet.given(name, m.e, "MPa", text, m.source)
+    sheet.given("E_0", m.e, "MPa", text, m.source)
+    sheet.given("lam_v", core(m, walls), "", N_("podíl jádra na tloušťce, plátování výztuhu ani prut při vybočení neztužuje"),
+                N_("Niu, obr. 11.2.6, str. 458"))
+    return sheet.calc(name, "lam_v*E_0", "MPa", N_("modul pružnosti jen s jádrem, vztažený na celou tloušťku"))
 
 
 def material_steps(sheet: Sheet, m: Material, buckling: bool = True) -> None:

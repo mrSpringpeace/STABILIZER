@@ -105,8 +105,9 @@ class Tensioned:
     def column(self, x: float) -> float:
         m = self.part.material
         fcy = m.fcy
-        elastic = math.pi ** 2 * m.e * (self.radius / self.length(x)) ** 2
-        return min(tangent_stress(elastic, m.e, fcy, m.n), fcy)
+        e = pl.core(m, self.part.section.sheets) * m.e
+        elastic = math.pi ** 2 * e * (self.radius / self.length(x)) ** 2
+        return min(tangent_stress(elastic, e, fcy, m.n), fcy)
 
     def split(self, x: float) -> float:
         """Snížení vzpěrné únosnosti oboustranných výztuh, které slabé nýty neudrží pohromadě."""
@@ -163,7 +164,7 @@ def _upright(sheet: Sheet, now: Tensioned) -> None:
     sheet.head(N_("Výztuha"))
     sheet.given("h_U", part.length, "mm", N_("délka výztuhy mezi nýty v pásnicích"))
     sheet.given("t_U", part.foot, "mm", N_("tloušťka paty výztuhy"))
-    sheet.given("E_U", m.e, "MPa", N_("modul pružnosti výztuhy"), m.source)
+    pl.member_steps(sheet, m, part.section.sheets, N_("modul pružnosti výztuhy"), "E_U")
     sheet.given("F_cy", m.fcy, "MPa", N_("mez kluzu výztuhy v tlaku"), m.source)
     sheet.given("A_s", s.area, "mm²", N_("plocha výztuhy ze střednic stěn"))
     sheet.given("e", part.arm, "mm", N_("těžiště výztuhy od střední roviny stojiny"))
@@ -232,11 +233,12 @@ def onset(sheet: Sheet, part: Girder) -> tuple[float, float, Hole | None]:
     sheet.calc("q_1", "F_s*t_e/m_n" if part.hole else "F_s*t_e", "N/mm", N_("smykový tok při vyboulení plechu mezi výztuhami"))
     sheet.head(N_("Vyboulení stojiny i s výztuhami"))
     s, web = part.section, (part.b - part.d * bool(part.hole)) * part.t
+    web *= pl.cladding(m.clad, part.t) / pl.core(part.material, s.sheets)      # jen jádra obou plechů
     if part.double:
         inertia = 2 * (s.iy + s.area * part.arm ** 2)
     else:
         inertia = s.iy + s.area * web / (s.area + web) * part.arm ** 2
-    sheet.given("E_U", part.material.e, "MPa", N_("modul pružnosti výztuhy"), part.material.source)
+    pl.member_steps(sheet, part.material, part.section.sheets, N_("modul pružnosti výztuhy"), "E_U")
     sheet.given("h_U", part.length, "mm", N_("délka výztuhy mezi nýty v pásnicích"))
     sheet.numeric("I", inertia, "mm⁴", N_("moment setrvačnosti výztuhy s plechem mezi otvory") if part.hole
                   else N_("moment setrvačnosti výztuhy s plechem šířky b"))
@@ -580,7 +582,7 @@ def _column(sheet: Sheet, part: Girder) -> float:
     sheet.given("F_cc", part.post_crush, "MPa", N_("napětí při cripplingu krajní výztuhy"), N_("zadal uživatel"))
     elastic = sheet.calc("F_e", "pi**2*E_U*I_o/(A_p*h_U**2)", "MPa", N_("pružné napětí při vybočení"), N_("Euler"))
     sheet.given("n", m.n, "", N_("exponent křivky výztuhy, typická hodnota"), m.n_source)
-    return sheet.numeric("F_c", min(tangent_stress(elastic, m.e, fcy, m.n), part.post_crush), "MPa",
+    return sheet.numeric("F_c", min(tangent_stress(elastic, sheet.values["E_U"], fcy, m.n), part.post_crush), "MPa",
                          N_("dovolené napětí, Euler s tečným modulem, nejvýš crippling"), N_("Niu, kap. 10.2"))
 
 
@@ -598,7 +600,7 @@ def _single(now: Tensioned, project: Project, sheet: Sheet) -> Check:
     allowed = _column(sheet, part)
 
     def moment(x: float) -> float:
-        return now.sideways(x) * long ** 2 * beamcolumn.moments(1.0, push(x) * long ** 2 / (part.material.e * part.post_in))[0]
+        return now.sideways(x) * long ** 2 * beamcolumn.moments(1.0, push(x) * long ** 2 / (sheet.values["E_U"] * part.post_in))[0]
 
     def used(x: float) -> float:
         return push(x) / part.post / allowed + moment(x) / part.post_w / part.post_crush

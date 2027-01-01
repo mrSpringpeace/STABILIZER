@@ -160,6 +160,7 @@ def moved_lines(s: Section, picture: object) -> list[tuple[np.ndarray, np.ndarra
     if isinstance(picture, Mode):
         return list(picture.lines)
     out = []
+    bent = s.path(*picture.nodes) if isinstance(picture, WallWave) else set()
     for i in range(len(s.walls)):
         a, b = s.ends(i)
         g = np.linspace(0, 1, 31)[:, None]
@@ -167,9 +168,12 @@ def moved_lines(s: Section, picture: object) -> list[tuple[np.ndarray, np.ndarra
         if isinstance(picture, Moved):
             y, z = line.T
             shift = np.column_stack([picture.v - (z - picture.zs) * picture.phi, picture.w + (y - picture.ys) * picture.phi])
-        elif isinstance(picture, WallWave) and picture.wall == i:
-            across = np.array([-(b - a)[1], (b - a)[0]]) / float(np.hypot(*(b - a)))
-            shift = picture.w[:, None] * across
+        elif isinstance(picture, WallWave) and i in bent:             # stěna může mít víc kusů s různou tloušťkou
+            start, end = s.points[list(picture.nodes)]
+            long = float(np.hypot(*(end - start)))
+            along = (end - start) / long
+            at = (line - start) @ along / long
+            shift = np.interp(at, np.linspace(0, 1, len(picture.w)), picture.w)[:, None] * np.array([-along[1], along[0]])
         else:
             shift = np.zeros_like(line)
         out.append((line, shift))

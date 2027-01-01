@@ -82,11 +82,26 @@ def test_clamped_edges_never_lose():
 
 
 def test_bending_is_taken_as_uniform_compression():
-    assert values(SKIN, 4, 6, 0, 0)["x_cr"] == pytest.approx(values(SKIN, 10, 0, 0, 0)["x_cr"])
+    assert values(SKIN, 9, 1, 0, 0)["x_cr"] == pytest.approx(values(SKIN, 10, 0, 0, 0)["x_cr"])
+
+
+def test_curvature_never_makes_the_plate_weaker():
+    flat = replace(SKIN, radius=0.0)
+    for load in ((4, 6, 0, 0), (0, 10, 0, 0), (0, 10, 0, 5), (5, 0, 0, 0)):
+        bent = checks(SKIN, *load)["onset"].rf
+        assert bent >= checks(flat, *load)["onset"].rf * 0.9999
+        assert bent >= checks(SKIN, load[0], load[1], 0.1, load[3])["onset"].rf * 0.999                      # příčný tlak navíc nepomůže
 
 
 def test_tension_is_not_counted_on():
     assert values(SKIN, -50, 0, -30, 10)["x_cr"] == pytest.approx(values(SKIN, 0, 0, 0, 10)["x_cr"])
+    for ny in (0.01, 1, 5):
+        assert checks(replace(SKIN, a=240, b=120, radius=1200), -25, 125, ny, 25)["onset"].rf <= checks(
+            replace(SKIN, a=240, b=120, radius=1200), -25, 125, 0, 25)["onset"].rf * 1.001
+    part = replace(SKIN, a=300, t=1, radius=1400)
+    still = [checks(part, -20, bend, 0, 30)["onset"].rf for bend in (0, 1, 15, 20)]
+    assert still == pytest.approx([still[0]] * 4)                                   # žádný okraj není tlačený
+    assert values(SKIN, 0, 10, -30, 5)["x_cr"] == pytest.approx(values(SKIN, 0, 10, 0, 5)["x_cr"])
     assert checks(SKIN, -50, 0, 0, 0)["onset"].rf > 1000
 
 

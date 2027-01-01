@@ -113,7 +113,8 @@ přínos zakřivení v tlaku snižuje podle NASA SP-8007 a ve smyku na průměr 
 výsledek pod nejnižšími zkušebními body odečtenými z grafů této zprávy.
 
 Ohyb v rovině se bere jako stejnoměrný tlak s hodnotou na více namáhaném okraji. Tah a vnitřní přetlak se jako pomoc
-nezapočítávají. U tlaku ve směru y a pro R/t nad 1500 se deska počítá jako rovná. Všechny okraje musí být podepřené.
+nezapočítávají. Vyjde-li tak deska hůř než rovná, počítá se jako rovná, protože zakřivení ji nezeslabí. Jako rovná se počítá
+i u tlaku ve směru y a pro R/t nad 1500. Všechny okraje musí být podepřené.
 
 ### Nýty v okrajích
 
@@ -341,7 +342,8 @@ neuvádí, je v knihovně n = 20 a otazník. Když na něm výsledek závisí, l
 Napětí nad mezí úměrnosti se snižuje podle Niua, rov. 11.2.7 pro tlak a 11.2.8 pro smyk. Modul pružnosti je všude
 z tahu, je asi o 2 % nižší než v tlaku.
 
-U plátovaného plechu se pro boulení bere tloušťka zmenšená podle Niua, obr. 11.2.6, a mez kluzu samotného jádra.
+U plátovaného plechu se pro boulení bere tloušťka zmenšená podle Niua, obr. 11.2.6, a mez kluzu samotného jádra. Stejně se
+zmenší i tuhost plátovaných prutů a výztuh při vzpěru: plátování se poddá dřív, než prut vybočí.
 Statická pevnost se počítá na skutečné tloušťce s hodnotami plátovaného plechu.
 
 ## Výpočtový list

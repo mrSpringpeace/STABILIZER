@@ -1,13 +1,16 @@
 """Nálezy z prověrky před verzí 1.0: každý test je zadání, které dřív vyšlo příznivěji, než mělo, nebo program shodilo."""
+import itertools
 import math
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from stabilizer.calc import panel as pn
 from stabilizer.calc import tension as dt
 from stabilizer.calc.result import BAD, BEYOND, OK, OPEN
 from stabilizer.calc.solve import solve_part
+from stabilizer.gui.drawing import moved_lines
 from stabilizer.gui.input_panel import _put_flow, _with_shape, read_rows
 from stabilizer.gui.sheet_view import rows
 from stabilizer.model.material import find
@@ -480,3 +483,135 @@ def test_clad_plate_buckles_like_its_core(loads):
     core = replace(clad, name="core", clad="", fcy=clad.core, core=0.0)
     part = replace(PLATE, a=100, b=60, t=1, material=clad)
     assert run(part, loads)[1]["onset"].rf == pytest.approx(run(replace(part, t=0.9, material=core), loads)[1]["onset"].rf)
+
+
+# páté kolo dokončené
+
+def _new(kind, **kw):
+    return replace(new_part(kind, "P", "S"), onset="ultimate", **kw)
+
+
+@pytest.mark.parametrize("value", ["(100)", "\u2212100", "\u2212100 N/mm", "1.5E\u22123", "5 %", "100 N / mm", "10 N/mm²", "10 N/mm2",
+                                   "3 daN", "2 lb/in", "4 kN·m", "0.8 bar", "0.8bar", "3 dyn"])
+def test_negative_numbers_in_any_notation_are_not_case_names(value):
+    with pytest.raises(ValueError):
+        read_rows(f"N_xy\tNx\n{value}\t5", PLATE.columns(), "S")
+    assert read_rows("Let\tNx\n2g\t5", PLATE.columns(), "S")[0].name == "2g"
+
+
+def test_thickness_step_does_not_hide_buckling_of_an_angle():
+    found = []
+    for t in (1.6, 1.5):
+        part = _new("profile", shape="own", walls=((0, 0, 0, 25, 1.6), (0, 0, 12, 0, 1.6), (12, 0, 50, 0, t)), length=250)
+        check = run(part, (3800, 0, 0))[1]["onset"]
+        assert check.state == BAD
+        found.append(check.rf)
+        lines = moved_lines(part.section, check.picture)
+        assert sum(float(np.abs(shift).max()) > 1e-6 for _, shift in lines) == (1 if t == 1.6 else 2)
+    assert found == pytest.approx([0.9636, 0.8201], rel=1e-3)
+
+
+def test_shallow_bends_do_not_depend_on_the_order_of_walls():
+    walls = ((0, 4, 20, 0, 1.6), (20, 0, 40, 0, 1.6), (40, 0, 60, 4, 1.6))
+    for order in itertools.permutations(walls):
+        assert any("15°" in str(n) for n in _new("profile", shape="own", walls=order, length=150).problems())
+    found = []
+    for order in itertools.permutations((*walls, (60, 4, 60, 30, 1.6))):
+        turned = tuple(w if n % 2 else (*w[2:4], *w[:2], w[4]) for n, w in enumerate(order))
+        checks = run(_new("profile", shape="own", walls=turned, length=150), (3200, 0, 32))[1]
+        found.append(tuple(round(checks[k].rf, 6) for k in ("onset", "crippling", "column")))
+    assert len(set(found)) == 1
+
+
+@pytest.mark.parametrize("loads", [(-15000, 100, 0), (-15000, -100, 0), (-5000, 0, 60)])
+def test_mostly_pulled_angle_is_computed(loads):
+    checks = run(_new("profile", shape="L"), loads)[1]
+    assert checks["column"].rf and checks["onset"].rf
+    if loads[1] == 100:
+        assert checks["onset"].state == OK
+        assert checks["column"].rf == pytest.approx(0.5523, rel=1e-3)
+
+
+def test_pressure_alone_needs_the_wrinkling_limit_too():
+    part = _new("panel", shape="H", b1=20, b=80, h=20, length=450, t=1.2, d=3, offset=13, cm=1, cs=1, pull=1500)
+    assert run(replace(part, pitch=42), (0, 0, 135))[1]["bending"].state == BAD
+    state, checks = run(replace(part, pitch=45), (0, 0, 135))
+    assert state == BEYOND and checks["bending"].state == BEYOND
+    assert run(replace(part, pitch=45), (0, 0, 200))[1]["bending"].state == BAD                # co nevyhoví i bez ní, nevyhovuje
+
+
+def test_stiffener_beside_flanged_holes_needs_the_area_also_below_buckling():
+    part = _new("girder", hole="flanged", d=70, h=16, b1=13, tw=1.5, seam=200, joint=5000, crush=200, modulus=1200, pull=3000, end="inner")
+    state, checks = run(part, (10, 0))
+    assert state == BEYOND and checks["stiffness"].state == BEYOND
+    assert run(replace(part, h=18, b1=16), (10, 0))[1]["stiffness"].state == OK
+
+
+def test_known_part_of_a_bending_reserve_counts_in_shear():
+    part = _new("panel", shape="H", b1=20, b=80, h=20, length=450, t=1.2, d=3, offset=13, cm=1, cs=1, pitch=60, pull=1500)
+    state, checks = run(part, (0, 80, 100))
+    assert checks["bending"].state == BEYOND and checks["shear"].rf == pytest.approx(0.9866, rel=1e-3) and state == BAD
+    checks = run(replace(part, pitch=45), (0, 55, 135))[1]                          # horní odhad vyhovění nedokazuje
+    assert checks["bending"].state == checks["shear"].state == BEYOND
+
+
+@pytest.mark.parametrize("shape", ["U", "Z", "L", "H", "O"])
+def test_clad_column_is_as_stiff_as_its_core(shape):
+    clad = find("2024-T3 Alclad", 1.2)
+    part = _new("profile", shape=shape, tw=1.2, length=1200, material=clad)
+    thin = replace(clad, clad="", core=0.0)
+    if shape == "O":                                                                # jádro trubky má střednice na stejném místě
+        core = replace(part, tw=1.08, h=part.h - 0.12, b1=part.b1 - 0.12, material=thin)
+    else:
+        core = replace(part, shape="own", walls=tuple((*w[:4], 0.9 * w[4]) for w in part.outline), material=thin)
+    for loads, name in (((300, 0, 0), "P_cr"), ((0, 50, 0), "x_M")):
+        one, two = (run(p, loads)[1]["column"].sheet.values.get(name, 0.0) for p in (part, core))
+        assert one == pytest.approx(two, rel=1e-6)
+
+
+def test_clad_stringer_is_as_stiff_as_its_core():
+    clad = find("2024-T3 Alclad", 1.2)
+    for shape, length, flow in (("Z", 400, 45), ("H", 1000, 173)):
+        part = _new("panel", shape=shape, length=length, material=clad, pull=3000)
+        thin = tuple((*w[:4], 0.9 * w[4]) for w in part.outline)
+        core = replace(part, shape="own", walls=thin, material=replace(clad, clad="", core=0.0))
+        one, two = (run(p, (flow, 0, 0))[1] for p in (part, core))
+        assert one["onset"].rf == pytest.approx(two["onset"].rf, rel=1e-3)
+        if shape == "H":                                                            # dlouhý panel, rozhoduje pružný vzpěr
+            assert one["column"].state == BAD and one["column"].rf == pytest.approx(two["column"].rf, rel=0.02)
+
+
+def test_restraint_of_the_strong_axis_does_not_help_the_weak_one():
+    part = _new("profile", shape="U", tw=1.5, length=1000, material=find("2024-T3 Alclad", 1.5))
+    for cy in (1, 2, 4):
+        assert run(replace(part, cy=cy), (6000, 0, 0))[1]["column"].rf == pytest.approx(0.9552, rel=1e-3)
+
+
+def test_distortion_is_found_also_with_mixed_end_restraints():
+    """Uložení pro ohyb k ose y se I profilu, který vybočí do strany, netýká."""
+    part = _new("profile", shape="I", h=80, b1=15, b2=15, tw=1, length=200)
+    one, two = (run(replace(part, cy=cy), (1000, 0, 0))[1]["column"] for cy in (1, 4))
+    assert two.sheet.values["F_d"] < 0.9 * two.sheet.values["P_cr"] / part.section.area
+    assert two.rf == pytest.approx(one.rf, rel=0.02)
+
+
+def test_more_restraint_never_hides_a_distortion_wave():
+    part = replace(_new("profile", shape="U", h=60, b1=25, b2=25, c1=8, c2=8, tw=1, length=400), onset="limit")
+    found = [run(replace(part, cy=cy), (16000, 0, 0))[1]["column"].rf for cy in (1, 1.5, 2, 3, 4)]
+    assert found == pytest.approx([found[0]] * 5, rel=2e-3) and found[0] < 1
+
+
+def test_thinner_half_of_a_web_does_not_stiffen_the_column():
+    part = _new("profile", shape="I", h=80, b1=15, b2=15, tw=1, length=230, cz=2)
+    found = []
+    for t in (1, 0.99999, 0.9):
+        walls = ((0, 0.5, 0, 40, 1), (0, 40, 0, 79.5, t), *part.outline[1:])
+        found.append(run(replace(part, shape="own", walls=walls), (9000, 0, 0))[1]["column"].rf)
+    assert found[1] == pytest.approx(found[0], rel=0.01) and found[2] < found[0]
+
+
+def test_free_ends_with_any_mix_of_restraints_are_computed():
+    for shape in "UZLH":
+        for cy, cz, ct in itertools.product((0.5, 1, 4), repeat=3):
+            part = _new("profile", shape=shape, h=40, b1=20, b2=20, tw=1, length=300, cy=cy, cz=cz, ct=ct)
+            assert run(part, (500, 5, 0))[1]["column"].rf > 0

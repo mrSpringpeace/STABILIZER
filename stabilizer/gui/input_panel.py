@@ -598,13 +598,19 @@ def _is_number(text: str) -> bool:
         return False
 
 
+UNIT = r"(da|[kM])?Nm{0,2}|[cdk]?m|mm|[hkMG]?Pa|m?bar|atm|kgf?|kp|lbs?f?|kips?|[kp]s[if]|in|ft"
+NUMBER = re.compile(rf"[\W_]*\d[\d\W_]*(e[+\-\u2212]?\d+)?[\W_]*(({UNIT})[\W\d_\u00b2-\u2074]*)*"
+                    r"|[\W_]*\d[\d\W_]*\s[^\W\d]+|#[^\W\d].*", re.IGNORECASE)
+
+
 def _names(head: str, cells: list[str]) -> bool:
-    """Je první sloupec s neznámým záhlavím opravdu názvem stavu? Sloupec čísel s cizím záhlavím může být překlep v zatížení."""
+    """Je první sloupec s neznámým záhlavím opravdu názvem stavu? Sloupec čísel s cizím záhlavím může být překlep v zatížení.
+
+    Číslo je i ``(100)``, ``−100 N`` nebo chyba Excelu ``#N/A``.
+    """
     known = {"", "stav", "název", "zatěžovací stav", "case", "load case", "name", "lc", "č.", "no.", "id", "#"}
     filled = [c for c in cells if c]
-    return head.casefold() in known or not re.search(r"[\[(]", head) and bool(filled) and not any(
-        re.fullmatch(r"[+-]?[\d\s.,'’]*\d[\d\s.,'’]*(e[+-]?\d+)?", c, re.IGNORECASE) or re.match(r"#[^\W\d]+", c)
-        for c in filled)                                    # číslo v jakémkoli zápisu, #N/A a jiné chyby Excelu
+    return head.casefold() in known or not re.search(r"[\[(]", head) and bool(filled) and not any(map(NUMBER.fullmatch, filled))
 
 
 def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case]:

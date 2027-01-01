@@ -114,8 +114,8 @@ NASA SP-8007 and in shear to the average of the tests in NACA TN 3783. In compre
 test points read from the charts of that report.
 
 In-plane bending is taken as uniform compression with the value at the more stressed edge. Tension and internal pressure
-are not counted as help. For compression in the y direction and for R/t above 1500 the plate is treated as flat. All
-edges must be supported.
+are not counted as help. If this gives less than a flat plate, the plate is treated as flat, because curvature does not
+weaken it. It is also treated as flat for compression in the y direction and for R/t above 1500. All edges must be supported.
 
 ### Rivets in edges
 
@@ -358,8 +358,9 @@ shows what a change of it does.
 Stress above the proportional limit is reduced per Niu, Eq. 11.2.7 for compression and 11.2.8 for shear. The modulus of
 elasticity is the tension one everywhere; it is about 2 % lower than in compression.
 
-For clad sheet, buckling uses the thickness reduced per Niu, Fig. 11.2.6, and the yield stress of the core alone. Static
-strength is computed on the actual thickness with the values of the clad sheet.
+For clad sheet, buckling uses the thickness reduced per Niu, Fig. 11.2.6, and the yield stress of the core alone. The
+stiffness of clad columns and stiffeners in column buckling is reduced in the same way, because the cladding yields before
+the column buckles. Static strength is computed on the actual thickness with the values of the clad sheet.
 
 ## Calculation sheet
 

@@ -131,10 +131,26 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     held = stiffeners(sheet, plate)
     if plate.radius and plate.radius / sheet.values["t_e"] > curved.ROUND:
         sheet.note(N_("R/t je větší než {n}, přínos zakřivení program nezapočítává.", n=curved.ROUND))
-    elif plate.radius and f.get("y", 0.0) <= 0:
-        return _curved(sheet, plate, f, held)
     elif plate.radius:
-        sheet.note(N_("U tlaku ve směru y program přínos zakřivení nezapočítává a počítá desku jako rovnou."))
+        bend = max(abs(loads[1]) + min(loads[0], 0.0), 0.0)     # tah se nezapočítává, jen zmenší tlak od ohybu
+        calm = (max(loads[0], 0.0), math.copysign(bend, loads[1]) if bend else 0.0, max(loads[2], 0.0), loads[3])
+        if calm[2]:
+            sheet.note(N_("U tlaku ve směru y program přínos zakřivení nezapočítává a počítá desku jako rovnou."))
+        else:
+            steps, known = len(sheet.steps), dict(sheet.values)
+            bent, plain = _curved(sheet, plate, f, held), onset(Sheet(), replace(plate, radius=0.0), calm)
+            if bent[2] or plain[2] or plain[0] <= bent[0] * (1 + 1e-9):
+                return bent
+            del sheet.steps[steps:]                      # zakřivení desku nezeslabí, postup pro válec je tu zbytečně přísný
+            sheet.values.clear()
+            sheet.values.update(known)
+            sheet.note(N_("Postup pro zakřivenou desku vychází přísněji než rovná deska. Zakřivení únosnost nesnižuje, proto se deska "
+                          "počítá jako rovná."))
+        if calm != loads:
+            sheet.note(N_("Tah desku stabilizuje, program ho nezapočítává."))
+        if "b" in f and calm[1] and calm[1] != loads[1]:
+            f["b"] = sheet.numeric("f_b", f["b"] * calm[1] / loads[1], "MPa", N_("ohyb zmenšený o osový tah"))
+        loads, f = calm, {k: v for k, v in f.items() if calm["cbys".index(k)]}
 
     sheet.head(N_("Pružné boulení"))
     ratio = sheet.calc("r", "a/b", "", N_("poměr stran, okraje {e}", e=edge_text(plate.edges)))

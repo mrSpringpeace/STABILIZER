@@ -1683,5 +1683,14 @@ EN: dict[str, str] = {
     "účinná tloušťka slabšího plechu, stojiny nebo paty výztuhy": "effective thickness of the weaker sheet, web or stiffener foot",
     "modul pružnosti tohoto plechu": "modulus of elasticity of this sheet",
     "moment setrvačnosti dvojice výztuh ke střední rovině stojiny": "moment of inertia of the stiffener pair about the web mid-plane",
-    "Průřez musí mít roh, ve kterém se stěny odkloní aspoň o 15°.": "The section needs a corner where the walls turn by at least 15°.",
+    "Průřez musí mít roh, ve kterém se stěny odkloní aspoň o 15°. Zaoblený roh zadejte jako ostrý.":
+        "The section needs a corner where the walls turn by at least 15°. Enter a rounded corner as a sharp one.",
+    "Postup pro zakřivenou desku vychází přísněji než rovná deska. Zakřivení únosnost nesnižuje, proto se deska počítá jako rovná.":
+        ("The method for a curved plate gives less than a flat plate. Curvature does not reduce the strength, so the plate is treated "
+         "as flat."),
+    "modul pružnosti jen s jádrem, vztažený na celou tloušťku": "modulus of elasticity of the core alone, referred to the full thickness",
+    "podíl jádra na tloušťce, plátování výztuhu ani prut při vybočení neztužuje":
+        "share of the core in the thickness, cladding does not stiffen the stiffener or the column in buckling",
+    "ohyb zmenšený o osový tah": "bending reduced by the axial tension",
+    "moment tuhosti v kroucení, jen jádro plátovaných stěn": "torsion constant, only the core of clad walls",
 }
