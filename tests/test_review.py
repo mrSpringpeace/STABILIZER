@@ -321,7 +321,7 @@ def test_shape_entered_by_walls_has_the_same_strength():
     hat = replace(part, shape="H", b1=24, b2=16, tw=1.6, c2=5)
     for p in (part, hat):
         assert run(p, (320, 0, 0))[1]["column"].rf == pytest.approx(run(_with_shape(p, "own"), (320, 0, 0))[1]["column"].rf)
-    assert [pn._tested(p) for p in (part, hat, replace(part, shape="T"), replace(part, c1=6))] == ["Z", "H", "", ""]
+    assert [p.tested for p in (part, hat, replace(part, shape="T"), replace(part, c1=6))] == ["Z", "H", "", ""]
 
 
 def test_pressure_bending_counts_in_the_skin():
@@ -1057,3 +1057,21 @@ def test_sloped_flange_or_crown_keeps_the_limit_from_tests(points, thick, option
 def test_flange_with_an_inclined_lip_is_not_the_tested_z(tip):
     part = _chain([(-22, 0), (0, 0), (0, 32), (18, 32), tip], [1.6, 1.2, 1.6, 1.6], b=90, t=2.4, length=200, pull=2000, pitch=24, offset=9)
     assert "P_g" not in run(part, (620, 0, 0))[1]["column"].sheet.values
+
+
+def test_own_stringer_section_says_what_was_found():
+    points = [(-22, 0), (0, 0), (0, 32), (20, 32)]
+    part = _chain(points, [1.6, 1.2, 1.6], b=90, t=2, length=200, offset=9)
+    found, shape = solve_part(Project((part,)), part).notes
+    assert all(x in say(found) for x in ("32.0 mm", "1.2 mm", "22.0 mm", "9.0 mm")) and "Z nebo U" in say(shape)
+    hat = _chain([(-20, 0), (0, 0), (5, 30), (25, 30), (30, 0), (50, 0)], [1.6, 1.2, 1.6, 1.2, 1.6], b=150, t=2, length=200)
+    assert len(hat.notes()) == 2 and "klobouk ze" in say(hat.notes()[1])
+    uneven = _chain([(0, 30), (0, 0), (24, 0), (24, 28)], [1.2, 1.6, .9], b=90, t=2, length=200)         # obě stojiny, každá zvlášť
+    assert ["30.0" in say(n) for n in uneven.notes()] == [True, False, False] and "nebere" in say(uneven.notes()[2])
+    assert not _new("panel", shape="Z").notes()
+
+
+def test_own_stiffener_of_a_web_says_what_was_found():
+    part = book(shape="L", h=30, b1=25)
+    own = replace(part, shape="own", walls=part.outline)
+    assert len(own.notes()) == len(part.notes()) + 1 and "porovnejte s výkresem" in say(own.notes()[-1])

@@ -293,6 +293,11 @@ aby bylo vidět, kolik to dělá.
 Stojina výztuhy jsou všechny stěny, po kterých se od paty stoupá. Mírnější stěna mezi dvěma stoupajícími je prolomení téže
 stojiny, dokud měří nejvýš třetinu jejich celkové délky. Delší se bere jako pásnice, u které stojina končí.
 
+**U vlastního průřezu si vždy přečtěte žluté pole pod výsledky.** Co je stojina a co pata, může program ze souřadnic poznat
+jen odhadem. Proto tam vypíše výšku a tloušťku stojiny, šířku paty a vzdálenost nýtů, které našel, a jestli výztuhu bere
+jako tvar ze zkoušek krátkých panelů. Porovnejte je s výkresem. Když nesedí, kontroly zvlnění potahu a vzpěru panelu
+nepoužívejte. Stejný text je v protokolech i v Excelu.
+
 Zvlnění potahu potřebuje únosnost jednoho nýtu v tahu. Dokud ji nezadáte, zůstane kontrola neposouzená a program
 napíše, kolik nýt musí unést.
 

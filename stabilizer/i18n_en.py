@@ -1716,4 +1716,14 @@ EN: dict[str, str] = {
     "Zadejte únosnost nýtu v tahu. Pro zadané zatížení bez smyku musí jeden nýt unést aspoň {p} N, se smykem může být potřeba víc.":
         ("Enter the tensile strength of the rivet. For the given load without shear one rivet must carry at least {p} N; with shear it "
          "may have to be more."),
+    ("Vlastní průřez výztuhy, porovnejte s výkresem: stojina má výšku {h:.1f} mm a tloušťku {t:g} mm, pata šířku {b:.1f} mm a nýty "
+     "jsou {y:.1f} mm od stojiny."):
+        ("Your own stringer section, compare with the drawing: the web is {h:.1f} mm high and {t:g} mm thick, the foot is {b:.1f} mm "
+         "wide and the rivets are {y:.1f} mm from the web."),
+    "Ve vzpěru se výztuha bere jako Z nebo U ze zkoušek krátkých panelů.":
+        "For the column check the stringer counts as the Z or U from tests of short panels.",
+    "Ve vzpěru se výztuha bere jako klobouk ze zkoušek krátkých panelů.":
+        "For the column check the stringer counts as the hat from tests of short panels.",
+    "Ve vzpěru se výztuha nebere jako Z, U ani klobouk ze zkoušek krátkých panelů, omezení podle nich se nepoužije.":
+        "For the column check the stringer does not count as the Z, U or hat from tests of short panels, so their limit is not used.",
 }

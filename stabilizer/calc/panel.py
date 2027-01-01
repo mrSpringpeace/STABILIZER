@@ -17,7 +17,7 @@ from scipy.optimize import brentq
 
 from ..i18n import N_, Note
 from ..model.project import RIVETS, Panel, Project, Row, Stem
-from ..model.section import STRAIGHT, Section
+from ..model.section import Section
 from . import curved, general
 from . import plasticity as pl
 from . import tension as dt
@@ -442,7 +442,7 @@ def column(part: Panel, flow: float, project: Project) -> Check:
     else:
         sheet.calc("F", "F_e", "MPa", N_("pružné vybočení, pod polovinou napětí při cripplingu"), JOHNSON)
     sheet.calc("P_c", "F*A_s + F_p*A_p", "N", N_("únosnost výztuhy s potahem"))
-    known = _tested(part)
+    known = part.tested
     if known:
         corners, table = CORNERS[known]
         thin = min(w[2] for w in s.walls)
@@ -468,36 +468,6 @@ def column(part: Panel, flow: float, project: Project) -> Check:
     sheet.calc("N_c", "min(P_c, P_g)/b" if known else "P_c/b", "N/mm", N_("únosnost na jednotku šířky"))
     rf = sheet.calc("RF", "N_c/(j_u*N_x)", "", N_("rezerva do zhroucení panelu"))
     return judged("column", COLUMN, ULTIMATE, rf, project.required, sheet, picture)
-
-
-def _tested(part: Panel) -> str:
-    """Tvar ze zkoušek krátkých panelů podle skutečných stěn, ať je výztuha z nabídky, nebo zadaná po stěnách.
-
-    Z je pata, stojina a pásnice, klobouk dvě paty, dvě stojiny a vrchol; obojí bez lemů.
-    """
-    s, rows = part.section, part.rows
-    ends = [i for i in range(len(s.points)) if s.degree(i) == 1]
-    if len(ends) != 2 or any(s.degree(i) > 2 for i in range(len(s.points))):
-        return ""
-    low = float(s.points[:, 1].min()) + 1e-3
-    if sum(s.points[i][1] <= low for i in ends) != len(rows) or any(r.stem.free for r in rows):
-        return ""
-    if len(rows) != 1:
-        return "H" if len(rows) == 2 else ""
-    at, rest = next(i for i in ends if s.points[i][1] > low), []              # pásnice od volného konce ke stojině
-    left = set(range(len(s.walls))) - rows[0].stem.walls
-    while walls := [i for i in left if at in s.walls[i][:2]]:
-        left.remove(walls[0])
-        a, b, _ = s.walls[walls[0]]
-        far = b if at == a else a
-        rest.append(s.points[far] - s.points[at])
-        at = far
-    if not rest:
-        return ""
-    size, tip = [float(np.hypot(*v)) for v in rest], rest[0] / np.hypot(*rest[0])
-    flat = sum(x for v, x in zip(rest, size, strict=True) if float(v @ tip) > math.cos(STRAIGHT) * x)
-    # jeden rovný kus, zbytek nejvýš zaoblení u stojiny; jinak má pásnice lem
-    return "Z" if flat >= 2 / 3 * sum(size) and abs(tip[1]) <= abs(tip[0]) + 1e-3 else ""
 
 
 def riveted(part: Panel, flow: float, project: Project) -> Check:

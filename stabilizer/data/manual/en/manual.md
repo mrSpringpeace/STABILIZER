@@ -298,6 +298,12 @@ holds for a stringer entered as your own section too.
 The web of a stringer is every wall that climbs from the foot. A flatter wall between two climbing ones is a joggle of the
 same web as long as it is at most a third of their total length; a longer one is taken as the flange where the web ends.
 
+**With your own section always read the yellow field under the results.** The program can only estimate from the coordinates
+what is the web and what is the foot, so it writes there the height and thickness of the web, the width of the foot and the
+distance of the rivets it found, and whether the stringer counts as a shape from tests of short panels. Compare them with
+the drawing. If they do not fit, do not use the checks of skin wrinkling and of the panel column. The reports and the Excel
+file contain the same text.
+
 A stringer with a single rivet row can trip about that row. The program does not count the help of the skin stiffness, so
 long panels with Z, U or L stringers come out on the safe side. The sheet also shows the strength without tripping, so you
 can see how much it matters.

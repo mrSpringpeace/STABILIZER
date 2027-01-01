@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.14
+
+The calculations are the same as in 0.12.13.
+
+- For your own stringer section the program writes what it found in it: the height and thickness of the web, the width of the foot, the
+  distance of the rivets and whether it counts as a shape from tests of short panels. The text is in the yellow field under the results, in
+  the reports and in Excel; compare it with the drawing
+
 ## 0.12.13
 
 An independent check of the 0.12.12 fixes. **Recalculate panels with your own stringer section.** Stringers from the menu are not affected.

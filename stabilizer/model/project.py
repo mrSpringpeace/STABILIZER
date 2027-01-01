@@ -13,7 +13,7 @@ import numpy as np
 
 from ..i18n import N_, Note
 from .material import GAP, Material
-from .section import SHAPES, Section, Wall, fault, section, shaped
+from .section import SHAPES, STRAIGHT, Section, Wall, fault, section, shaped
 
 ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl nesmí boulit; prázdné = nezvoleno
 EDGES = ("S", "C", "F", "E")                    # kloub, vetknutí, volný, výztuha tuhá v kroucení
@@ -398,6 +398,47 @@ class Stiffened(Shaped):
         return tuple(sorted(out, key=lambda r: r.y))
 
     @property
+    def tested(self) -> str:
+        """Tvar ze zkoušek krátkých panelů podle skutečných stěn, ať je výztuha z nabídky, nebo zadaná po stěnách.
+
+        Z je pata, stojina a pásnice, klobouk dvě paty, dvě stojiny a vrchol; obojí bez lemů.
+        """
+        s, rows = self.section, self.rows
+        ends = [i for i in range(len(s.points)) if s.degree(i) == 1]
+        if len(ends) != 2 or any(s.degree(i) > 2 for i in range(len(s.points))):
+            return ""
+        low = float(s.points[:, 1].min()) + 1e-3
+        if sum(s.points[i][1] <= low for i in ends) != len(rows) or any(r.stem.free for r in rows):
+            return ""
+        if len(rows) != 1:
+            return "H" if len(rows) == 2 else ""
+        at, rest = next(i for i in ends if s.points[i][1] > low), []              # pásnice od volného konce ke stojině
+        left = set(range(len(s.walls))) - rows[0].stem.walls
+        while walls := [i for i in left if at in s.walls[i][:2]]:
+            left.remove(walls[0])
+            a, b, _ = s.walls[walls[0]]
+            far = b if at == a else a
+            rest.append(s.points[far] - s.points[at])
+            at = far
+        if not rest:
+            return ""
+        size, tip = [float(np.hypot(*v)) for v in rest], rest[0] / np.hypot(*rest[0])
+        flat = sum(x for v, x in zip(rest, size, strict=True) if float(v @ tip) > math.cos(STRAIGHT) * x)
+        # jeden rovný kus, zbytek nejvýš zaoblení u stojiny; jinak má pásnice lem
+        return "Z" if flat >= 2 / 3 * sum(size) and abs(tip[1]) <= abs(tip[0]) + 1e-3 else ""
+
+    def notes(self) -> list[Note]:
+        """U vlastního průřezu i to, co v něm program našel; ze souřadnic to jde poznat jen odhadem."""
+        found = super().notes()
+        if self.shape == "own":
+            seen = [(stem.height, stem.t, row.width, abs(row.y - stem.root))
+                    for row in self.rows for stem in dict.fromkeys(w for w, _ in row.holds)]
+            found += [N_("Vlastní průřez výztuhy, porovnejte s výkresem: stojina má výšku {h:.1f} mm a tloušťku {t:g} mm, "
+                         "pata šířku {b:.1f} mm a nýty jsou {y:.1f} mm od stojiny.", h=h, t=t, b=b, y=y)
+                      for h, t, b, y in dict.fromkeys(tuple(round(x, 2) for x in v) for v in seen)]
+        return found
+
+    @property
     def feet(self) -> tuple[float, float]:
         """Krajní body pat od těžiště výztuhy."""
         found = [y for r in self.rows for y in (r.stem.root, r.tip)]
@@ -459,6 +500,15 @@ class Panel(Stiffened):
     @property
     def sheets(self) -> tuple[tuple[Material, float], ...]:
         return *super().sheets, (self.skin, self.t)
+
+    def notes(self) -> list[Note]:
+        found = super().notes()
+        if self.shape == "own":
+            found.append({"Z": N_("Ve vzpěru se výztuha bere jako Z nebo U ze zkoušek krátkých panelů."),
+                          "H": N_("Ve vzpěru se výztuha bere jako klobouk ze zkoušek krátkých panelů."),
+                          "": N_("Ve vzpěru se výztuha nebere jako Z, U ani klobouk ze zkoušek krátkých panelů, "
+                                 "omezení podle nich se nepoužije.")}[self.tested])
+        return found
 
     def problems(self) -> list[Note]:
         found = super().problems()
