@@ -59,7 +59,7 @@ class Strips:
     """Průřez s napětím v bodech; matice se sestaví jednou, délka vlny se jen dosazuje."""
 
     def __init__(self, s: Section, stress: np.ndarray, e: float, nu: float, thin: Callable[[float], float] = lambda t: t,
-                 held: tuple[tuple[int, int, float], ...] = (), ends: Callable[[float], np.ndarray] | None = None):
+                 held: tuple[tuple[int, int, float, float], ...] = (), ends: Callable[[float], np.ndarray] | None = None):
         """``ends(a)`` je přídavek tuhosti od uložení konců pro posuny v, w a natočení φ celého průřezu při půlvlně a."""
         self.section, xy, st = s, [tuple(p) for p in s.points], [float(f) for f in stress]
         self.chains: list[list[int]] = []
@@ -67,7 +67,7 @@ class Strips:
         pieces = []
         for n, (i, j, t) in enumerate(s.walls):
             inner = {q / DIV for q in range(1, DIV)}
-            for wall, start, part in held:
+            for wall, start, part, _ in held:
                 at = part if s.walls[wall][0] == start else 1 - part
                 if wall == n and min(abs(at - q / DIV) for q in range(DIV + 1)) > 1e-6:
                     inner.add(at)
@@ -94,11 +94,12 @@ class Strips:
                 whole[at] += turn.T @ piece @ turn
             self.load[at] += turn.T @ load @ turn
 
-        for wall, start, part in held:         # řada nýtů drží posun v rovině průřezu, natočení ne
+        for wall, start, part, spring in held:    # řada nýtů drží posun v rovině průřezu, natočení jen pružina [N·mm/mm]
             at = part if s.walls[wall][0] == start else 1 - part
             node = min(zip(self.parts[wall], self.chains[wall], strict=True), key=lambda p: abs(p[0] - at))[1]
             for q in (4 * node, 4 * node + 2):
                 self.k[0][q, q] += 1e6 * self.k[0].diagonal().max()
+            self.k[0][4 * node + 3, 4 * node + 3] += spring
 
         self.ends, self.whole = ends, self._whole(size) if ends else None
 

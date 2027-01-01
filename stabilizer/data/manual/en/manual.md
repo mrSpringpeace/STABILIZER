@@ -304,9 +304,17 @@ distance of the rivets it found, and whether the stringer counts as a shape from
 the drawing. If they do not fit, do not use the checks of skin wrinkling and of the panel column. The reports and the Excel
 file contain the same text.
 
-A stringer with a single rivet row can trip about that row. The program does not count the help of the skin stiffness, so
-long panels with Z, U or L stringers come out on the safe side. The sheet also shows the strength without tripping, so you
+A stringer with a single rivet row can trip about that row. The skin resists it, because it has to bend between the
+stringers. The program counts only half of the bending stiffness of the bay, because buckled skin is more flexible, and even
+less when the rivet pitch exceeds half of the stringer spacing. The sheet also shows the strength without tripping, so you
 can see how much it matters.
+
+Tests of flat panels with Z stringers (NACA TN 2435) cover rivets three diameters apart. As long as the stringer is lower
+than 0.85 of the stringer spacing, the calculation gives 0.6 to 1.13 times the measured strength: it is cautious for short
+panels, and for long ones, where column buckling governs, it mostly comes out 5 to 10 % higher. Keep a reserve of at least
+15 % for long panels. **Tall stringers close together** get a warning. A narrow panel with free side edges can twist as a whole
+and in the tests it then carried up to 30 % less than the program calculates. A panel whose side edges are held by a spar or
+by more skin does not twist like this.
 
 Skin wrinkling needs the tensile strength of one rivet. Until you enter it, the check stays not assessed and the program
 says how much the rivet must carry.
@@ -347,7 +355,7 @@ by about 4.5 % with twelve stringers.
 The tests cover a stringer spacing of at most 0.53 of the radius, that is about twelve stringers around the circumference, and
 stringers closer together than the frames. Five NACA cylinders with Z stringers in torsion, in compression and in their
 combination failed at 1.5 to 2.1 times the predicted load. The calculation is this cautious because it adds up the lowest
-allowables, the stringer bending and its tripping without help from the skin.
+allowables, the stringer bending and its tripping.
 
 Air pressure on a curved skin is not assessed. Nor does the program replace a stability analysis of the whole fuselage in
 bending: it assumes that the frames are stiff enough to stay in place.

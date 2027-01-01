@@ -286,9 +286,16 @@ Niu na str. 633 až 638 počítá tentýž panel dvěma postupy a výsledky se l
 zahrnuje crippling výztuhy; druhý uvádí v listu jen pro srovnání. U výztuh U, Z a klobouk navíc únosnost omezí
 vzorcem ze zkoušek krátkých panelů. Tvar pozná podle stěn, takže platí i pro výztuhu zadanou jako vlastní průřez.
 
-Výztuha s jednou řadou nýtů se může klopit kolem této řady. Tuhost, kterou by jí v tom pomáhal potah, program
-nezapočítává, takže dlouhé panely s výztuhou Z, U nebo L vycházejí na bezpečné straně. List uvádí i únosnost bez klopení,
-aby bylo vidět, kolik to dělá.
+Výztuha s jednou řadou nýtů se může klopit kolem této řady. Brání jí v tom potah, který se musí mezi výztuhami ohnout.
+Program počítá jen s polovinou ohybové tuhosti pole, protože vyboulený potah je poddajnější, a u nýtů s roztečí nad polovinu
+rozteče výztuh ještě s menší. List uvádí i únosnost bez klopení, aby bylo vidět, kolik to dělá.
+
+Zkoušky plochých panelů s výztuhami Z (NACA TN 2435) pokrývají nýty s roztečí tři průměry. Dokud je výztuha nižší než
+0,85 rozteče výztuh, dává výpočet 0,6 až 1,13násobek naměřené únosnosti: u krátkých panelů je opatrný, u dlouhých, kde
+rozhoduje vzpěr, vychází většinou o 5 až 10 % výš. Počítejte proto u dlouhých panelů s rezervou aspoň 15 %.
+**Vysoké výztuhy blízko sebe** program označí upozorněním. Úzký panel s volnými bočními okraji se může zkroutit jako celek a
+ve zkouškách pak nesl až o 30 % méně, než program vypočte. Panel, jehož boční okraje drží nosník nebo další potah, se takhle
+nezkroutí.
 
 Stojina výztuhy jsou všechny stěny, po kterých se od paty stoupá. Mírnější stěna mezi dvěma stoupajícími je prolomení téže
 stojiny, dokud měří nejvýš třetinu jejich celkové délky. Delší se bere jako pásnice, u které stojina končí.
@@ -332,7 +339,7 @@ výztuhách asi o 4,5 %.
 
 Zkoušky pokrývají rozteč výztuh nejvýš 0,53 poloměru, tedy asi dvanáct výztuh po obvodu, a výztuhy blíž k sobě než přepážky.
 Pět válců NACA s výztuhami Z v krutu, v tlaku a v jejich kombinaci se porušilo při 1,5 až 2,1násobku vypočteného zatížení.
-Výpočet je tak opatrný proto, že sčítá nejnižší dovolené hodnoty, ohyb výztuhy i její klopení bez pomoci potahu.
+Výpočet je tak opatrný proto, že sčítá nejnižší dovolené hodnoty, ohyb výztuhy i její klopení.
 
 Tlak vzduchu na zakřivený potah program neposuzuje. Nenahrazuje ani posouzení stability celého trupu v ohybu: předpokládá,
 že přepážky jsou dost tuhé, aby zůstaly na místě.

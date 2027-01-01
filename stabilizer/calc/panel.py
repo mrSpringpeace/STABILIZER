@@ -122,11 +122,28 @@ def working(part: Panel, f: float) -> Working:
     return Working(f, top, outer, inner, total, inertia, f * s.area + top * (outer + inner) * skin.t, down)
 
 
+def _support(sheet: Sheet, part: Panel) -> float:
+    """Odpor potahu proti natočení jedné řady nýtů. Sousední výztuhy se natáčejí proti sobě a pole je drží momentem 2·D/w na radián,
+    počítá se polovina. List už zná rozměry a materiál potahu."""
+    sheet.given("p_n", part.pitch, "mm", N_("rozteč nýtů v řadě"))
+    sheet.calc("D", "E_p*t_e**3/(12*(1 - nu**2))", "N·mm", N_("ohybová tuhost potahu"))
+    sides = "2" if len(part.rows) == 1 else "1"              # u dvou řad má každá volné pole jen z jedné strany
+    return sheet.calc("k_f", f"{sides}*D/(b - b_r)*min(1, (b - b_r)/(2*p_n))", "N",
+                      N_("odpor potahu proti natočení řady nýtů, polovina tuhosti pole, u řídkých nýtů méně"))
+
+
+def _spring(part: Panel) -> float:
+    sheet = Sheet()
+    _skin_short(sheet, part)
+    return _support(sheet, part)
+
+
 @lru_cache(maxsize=256)
 def _waves(part: Panel) -> tuple[Strips, Wave | None, Wave | None]:
-    """Boulení výztuhy při jednotkovém napětí; řady nýtů drží posun, natočení volné."""
+    """Boulení výztuhy při jednotkovém napětí; řady nýtů drží posun, natočení pružně brání potah."""
     s, m = part.section, part.material
-    held = tuple((r.wall, s.walls[r.wall][0], r.at) for r in part.rows)
+    spring = _spring(part)
+    held = tuple((r.wall, s.walls[r.wall][0], r.at, spring) for r in part.rows)
     strips = Strips(s, np.ones(len(s.points)), m.e, m.nu, lambda t: t * (pl.cladding(m.clad, t) if m.clad else 1.0), held)
     return strips, *lowest(strips, part.length, lambda _a: math.inf)
 
@@ -335,7 +352,8 @@ def onset_stringer(part: Panel, loads: tuple[float, ...], project: Project) -> C
     strips, wave, _ = _waves(part)
     if wave is not None and (flow > 0 or air):
         sheet.head(N_("Boulení výztuhy na potahu"))
-        sheet.note(N_("Řady nýtů drží patu výztuhy proti posunu. Natočení nebrání nic, tuhost potahu se nezapočítává."))
+        sheet.note(N_("Řady nýtů drží patu výztuhy proti posunu, natočení jí brání ohyb potahu mezi výztuhami."))
+        _support(sheet, part)
         text = N_("pružné kritické napětí, půlvlna {a:.0f} mm", a=wave.length)
         if m.clad:                                           # plasticita se řídí napětím v jádru, zatížení jmenovitou tloušťkou
             sheet.numeric("F_n", wave.factor, "MPa", text, STRIPS)
@@ -363,8 +381,10 @@ def _core(part: Panel) -> float:
 
 def _skin_short(sheet: Sheet, part: Panel) -> None:
     sheet.given("b", part.b, "mm", N_("rozteč výztuh"))
+    sheet.given("b_r", part.spread, "mm", N_("vzdálenost krajních řad nýtů jedné výztuhy"))
     sheet.given("t_e", skin_of(part).t, "mm", N_("účinná tloušťka potahu"))
     sheet.given("E_p", part.skin.e, "MPa", N_("modul pružnosti potahu"), part.skin.source)
+    sheet.given("nu", part.skin.nu, "", N_("Poissonovo číslo potahu"), part.skin.source)
 
 
 def tangent(part: Panel) -> Working:
@@ -408,6 +428,7 @@ def column(part: Panel, flow: float, project: Project) -> Check:
     sheet.given("c", part.c, "", N_("uložení konců"), N_("L' = L/√c"))
     strips, _, trip = _waves(part)
     if trip is not None:
+        _support(sheet, part)
         sheet.numeric("F_d", trip.factor, "MPa", N_("pružné napětí při klopení výztuhy kolem nýtů, půlvlna {a:.0f} mm", a=trip.length),
                       STRIPS)
     limit = trip.factor if trip is not None else math.inf

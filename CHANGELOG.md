@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.15
+
+Comparison with more solved examples and tests. **Recalculate panels with Z, U, L or J stringers, flat and curved.**
+
+- Stringer tripping about the rivet row counts the resistance of the skin, which has to bend between the stringers; half of the bay stiffness
+  is taken. Before, the rotation was free and long panels came out at as little as one sixth of the strength measured in NACA TN 2435.
+  RF in compression mostly rises; RF in bending by pressure can also fall a little, because less skin acts with the stringer at a higher stress
+- Single-row stringers taller than 0.85 of their spacing get a warning: a narrow panel with free side edges can twist as a whole, which the
+  program does not assess
+- Verification: 53 points and a solved example from NACA TN 2435, crippling examples of Bruhn, lateral buckling of an I-beam from Niu
+
 ## 0.12.14
 
 The calculations are the same as in 0.12.13.

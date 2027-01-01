@@ -19,6 +19,7 @@ ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl 
 EDGES = ("S", "C", "F", "E")                    # kloub, vetknutí, volný, výztuha tuhá v kroucení
 EPS = 1e-6
 SHORT = 0.25                                   # mírné kusy kratší než tento díl stojiny jsou zaoblení
+TALL = 0.85                                    # výztuhy vyšší než tento díl rozteče: zkoušky NACA TN 2435 pod výpočtem
 RIVETS = {"universal": 4.0, "brazier": 3.0, "countersunk": 1.0}    # vetknutí plechu pod hlavou, Niu, str. 613–614
 HOLES = ("flanged", "beaded", "round", "slot", "rect")
 
@@ -508,6 +509,9 @@ class Panel(Stiffened):
                           "H": N_("Ve vzpěru se výztuha bere jako klobouk ze zkoušek krátkých panelů."),
                           "": N_("Ve vzpěru se výztuha nebere jako Z, U ani klobouk ze zkoušek krátkých panelů, "
                                  "omezení podle nich se nepoužije.")}[self.tested])
+        if len(self.rows) == 1 and float(np.ptp(self.section.points[:, 1])) > TALL * self.b:
+            found.append(N_("Výztuhy jsou vysoké proti své rozteči. Úzký panel s volnými bočními okraji se může zkroutit celý, "
+                            "ve zkouškách pak nesl až o 30 % méně. Program to neposuzuje."))
         return found
 
     def problems(self) -> list[Note]:

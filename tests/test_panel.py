@@ -128,6 +128,59 @@ def test_tripping_of_a_single_row_stringer_is_reported():
     assert v.picture is not None and v.sheet.values["N_o"] > v.sheet.values["N_c"]
 
 
+TESTED = {0.4: (12.8, 1.68, 4.9), 0.79: (8.2, 1.97, 6.36), 1.0: (6.7, 1.9, 5.99)}    # tw/ts: bA/tw, d/ts, p/ts, NACA TN 2435, tab. 4, 7, 8
+
+
+def langley(ratio: float, high: float, wide: float, length: float) -> Panel:
+    """Panel 75S-T6 s lisovanými výztuhami Z podle NACA TN 2435: tw/ts, H/tw, bs/ts a L/√c v palcích, potah 0,064 in, c = 3,75."""
+    t, foot, d, pitch = 0.064 * INCH, *TESTED[ratio]
+    tw, e = ratio * t, 10.5e3 * KSI
+    bar, sheet = (replace(find("7075-T6", 1.6), low=0.0, e=e, fcy=f * KSI, core=f * KSI) for f in (79.0, 74.4))
+    return replace(ZED, material=bar, skin=sheet,
+                   h=high * tw, b1=(0.4 * (high - 1) + 0.5) * tw, b2=(foot + 0.5) * tw, tw=tw, t=t, b=wide * t,
+                   length=length * math.sqrt(3.75) * INCH, c=3.75, d=d * t, pitch=pitch * t, pull=1e6, offset=0.0)
+
+
+def mean(part: Panel, flow: float) -> float:
+    """Průměrné napětí v ksi z toku na jednotku šířky."""
+    return flow / (part.section.area / part.b + part.t) / KSI
+
+
+@pytest.mark.parametrize("high, wide, buckled", [(21, 39, 28.5), (26, 49, 17.2), (31, 59, 12.3), (28.5, 53.5, 14.5)])
+def test_solved_panel_of_naca_tn_2435(high, wide, buckled):
+    """Str. 6 až 9 a obr. 20: 3 kips/in, L/√c = 20 in, průměrné napětí při zhroucení 29 až 30 ksi."""
+    part = langley(0.79, high, wide, 20.0)
+    found = checks(part)
+    assert 0.81 * 30 < mean(part, found["column"].sheet.values["N_c"]) < 1.11 * 29.2
+    assert 0.88 * buckled < mean(part, found["onset"].sheet.values["x_cr"] * 100) < buckled
+
+
+@pytest.mark.parametrize("ratio, high, wide, length, tested", [
+    (0.4, 21, 25, 11.8, 14.7), (0.4, 31, 23, 12.8, 29.0), (0.4, 31, 23, 10.5, 35.3), (0.4, 41, 24, 21.1, 22.7), (0.4, 41, 20, 11.9, 36.0),
+    (0.79, 16, 28, 16.2, 30.5), (0.79, 26, 48, 25.3, 25.2), (0.79, 26, 27, 22.9, 36.0), (0.79, 26, 25, 18.6, 42.0),
+    (1.0, 16, 32, 17.1, 42.7), (1.0, 26, 49, 32.0, 27.0), (1.0, 26, 37, 25.6, 37.5), (1.0, 36, 53, 36.5, 27.7)])
+def test_panels_in_compression_against_naca_tn_2435(ratio, high, wide, length, tested):
+    """Body odečtené z obr. 13, 16 a 17. Bez opory potahu vycházela dlouhým panelům až pětina."""
+    part = langley(ratio, high, wide, length)
+    assert 0.78 < mean(part, checks(part)["column"].sheet.values["N_c"]) / tested < 1.15 and not part.notes()
+
+
+def test_tall_stringers_close_together_get_a_warning():
+    """Zkušební panel se šesti výztuhami a volnými okraji se zkroutil celý: 27,3 ksi proti 38."""
+    part = langley(0.79, 26, 15, 25.0)
+    assert mean(part, checks(part)["column"].sheet.values["N_c"]) > 1.3 * 27.3
+    assert any("zkroutit" in text[0] for text in part.notes())
+
+
+def test_skin_holds_the_stringer_only_as_much_as_it_can():
+    thick = {t: checks(replace(ZED, length=500.0, t=t))["column"].sheet.values for t in (0.8, 1.6, 3.2)}
+    assert thick[0.8]["F_d"] < thick[1.6]["F_d"] < thick[3.2]["F_d"]
+    sparse = checks(replace(ZED, length=500.0, pitch=2 * ZED.b))["column"].sheet.values
+    assert sparse["k_f"] == pytest.approx(thick[1.6]["k_f"] / 4) and sparse["F_d"] < thick[1.6]["F_d"]
+    v = thick[1.6]
+    assert v["k_f"] == pytest.approx(2 * ZED.skin.e * 1.6 ** 3 / 12 / (1 - ZED.skin.nu ** 2) / ZED.b)
+
+
 def test_feet_and_rivet_rows():
     count = {shape: len(replace(ZED, shape=shape, b1=30.0).rows) for shape in ("Z", "U", "L", "T", "I", "H")}
     assert count == {"Z": 1, "U": 1, "L": 1, "T": 2, "I": 2, "H": 2}

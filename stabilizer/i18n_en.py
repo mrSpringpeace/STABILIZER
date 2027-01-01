@@ -841,9 +841,6 @@ EN: dict[str, str] = {
     "účinné odsazení nýtů": "effective rivet offset",
     "Řada nýtů leží mimo patu výztuhy.": "The rivet row lies outside the stiffener foot.",
     "Řada nýtů od stojiny [mm]": "Rivet row from web [mm]",
-    "Řady nýtů drží patu výztuhy proti posunu. Natočení nebrání nic, tuhost potahu se nezapočítává.":
-        "The rivet rows hold the stringer foot against displacement. Nothing prevents rotation; the stiffness of the skin is "
-        "not counted.",
     "řada nýtů od střednice stojiny": "rivet row from the web centreline",
     "šířka potahu mezi řadami nýtů pod výztuhou": "skin width between rivet rows under the stringer",
     "šířka potahu mezi řadami nýtů sousedních výztuh": "skin width between rivet rows of neighbouring stringers",
@@ -1726,4 +1723,15 @@ EN: dict[str, str] = {
         "For the column check the stringer counts as the hat from tests of short panels.",
     "Ve vzpěru se výztuha nebere jako Z, U ani klobouk ze zkoušek krátkých panelů, omezení podle nich se nepoužije.":
         "For the column check the stringer does not count as the Z, U or hat from tests of short panels, so their limit is not used.",
+    "Řady nýtů drží patu výztuhy proti posunu, natočení jí brání ohyb potahu mezi výztuhami.":
+        "The rivet rows hold the stringer foot against displacement; bending of the skin between the stringers resists its rotation.",
+    "Poissonovo číslo potahu": "Poisson's ratio of the skin",
+    "rozteč nýtů v řadě": "rivet pitch in the row",
+    "ohybová tuhost potahu": "bending stiffness of the skin",
+    "odpor potahu proti natočení řady nýtů, polovina tuhosti pole, u řídkých nýtů méně":
+        "resistance of the skin to rotation of the rivet row, half of the bay stiffness, less with widely spaced rivets",
+    ("Výztuhy jsou vysoké proti své rozteči. Úzký panel s volnými bočními okraji se může zkroutit celý, ve zkouškách pak nesl až o "
+     "30 % méně. Program to neposuzuje."):
+        ("The stringers are tall compared with their spacing. A narrow panel with free side edges can twist as a whole; in tests it "
+         "then carried up to 30 % less. The program does not assess this."),
 }

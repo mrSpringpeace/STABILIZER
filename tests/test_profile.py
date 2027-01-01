@@ -163,6 +163,25 @@ def test_formed_zed_from_the_book():
     assert part.section.held(1) == (True, True) and 14.5 < v["F_cc"] / KSI < 18.5
 
 
+@pytest.mark.parametrize(("fcy", "e", "t", "shape", "needham"), [
+    (40, 10.7, 0.05, dict(shape="L", h=1, b1=1), 21.6), (67, 10.5, 0.05, dict(shape="L", h=1, b1=1), 28.0),
+    (40, 10.7, 0.05, dict(shape="U", h=1.5, b1=0.75, b2=0.75), 29.4), (67, 10.5, 0.05, dict(shape="U", h=1.5, b1=0.75, b2=0.75), 38.2),
+    (40, 10.7, 0.05, dict(shape="O", h=2, b1=2), 25.6), (40, 10.7, 0.04, dict(shape="H", h=1.5, b1=1.25, b2=1, c1=0.375), 32.8),
+    (67, 10.5, 0.04, dict(shape="Z", h=1.5, b1=0.75, b2=0.75), 30.6)])
+def test_crippling_problems_of_bruhn(fcy, e, t, shape, needham):
+    """Bruhn, str. C7.7 až C7.9 a C7.25: úhelník, U, trubka, klobouk s lemy a Z; u Z kniha počítá podle Gerarda."""
+    size = {k: v if k == "shape" else v * INCH for k, v in shape.items()} | {k: t * INCH for k in ("tw", "t1", "t2")}
+    v = run(profile(m=metal(e, fcy), length=100.0, **size))["crippling"].sheet.values
+    assert 0.90 < v["F_cc"] / KSI / needham < 1.07
+
+
+def test_lateral_buckling_of_the_i_beam_from_the_book():
+    """Niu, str. 413: síla uprostřed dá 29,8 ksi. Program bere moment stálý po délce, ten je 1,35krát nebezpečnější."""
+    part = profile((0.0, 100.0, 0.0), shape="I", h=2 * INCH, b1=2 * INCH, b2=2 * INCH, **dict.fromkeys(("tw", "t1", "t2"), 0.125 * INCH),
+                   length=50 * INCH, m=metal(10.7, 1000))
+    assert 1.35 * run(part)["column"].sheet.values["F_eM"] / KSI == pytest.approx(29.78, rel=0.04)
+
+
 TESTS = [  # NACA TN 3784, tab. 10–12, plátovaný 2024-T3, Fcy 42 ksi: šířky střednic [in], t [in], naměřené napětí [ksi]
     ("E1", (0.653, 1.991, 0.961), 0.0252, 15.8), ("E2", (0.492, 1.032, 0.844), 0.0253, 22.6), ("E3", (0.418, 2.141, 1.028), 0.0504, 24.7),
     ("E4", (0.408, 1.213, 0.935), 0.0255, 21.0), ("A1", (0.434, 1.0, 1.0, 0.434), 0.025, 26.2),

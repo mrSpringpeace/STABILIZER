@@ -76,6 +76,7 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Square plate in shear, clamped, *k* | Timoshenko, Gere | 14.71 | 14.64 |
 | Long plate in compression, edges elastically restrained, ε = 1 / 5 / 20 | NACA TN 3781, Fig. 15 | 4.36 / 5.13 / 6.04 | 4.34 / 5.12 / 6.06 |
 | Plate between stiffeners stiff in torsion, 12 cases | exact solution | – | within 0.1 % |
+| Plate 8 × 6 × 0.04 in, one edge free / shear / bending | Niu, p. 462–463 | 400 / 3 111 / 9 600 psi | 391 / 3 070 / 9 800 psi |
 | Clad plate 9 × 3 × 0.125 in, compression | Niu, p. 463 | 35.0 ksi | 35.4 ksi |
 | The same plate, shear | Niu, p. 464 | 22.7 ksi | 22.6 ksi |
 | Compression with shear, RF | Niu, p. 471 | 1.15 | 1.14 |
@@ -89,7 +90,11 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | The same panel, pull on one rivet | Niu, p. 638 | 433 lb | 418 lb |
 | The same panel with lateral load 50 lb/in | Niu, p. 640 | 9 434 lb/in | 9 274 lb/in |
 | Wide orthotropic plate in shear, *k*, 8 stiffness ratios | Timoshenko, Gere | 13.17 to 8.125 | within 0.4 % |
-| Short panels with Z stringers, 148 shapes | formula from tests, NACA TN 3785 | ±10 % scatter | 0.68 to 1.11 of the formula, then limited by it |
+| Short panels with Z stringers, 174 shapes | formula from tests, NACA TN 3785 | ±10 % scatter | 0.68 to 1.15 of the formula, then limited by it |
+| Solved panel with Z stringers, average stress at failure | NACA TN 2435, p. 6 | 30.0 ksi | 26.3 ksi |
+| The same panel, skin buckling | NACA TN 2435, p. 7 | 14.5 ksi | 13.5 ksi |
+| Flat panels with Z stringers lower than 0.85 of their spacing, 30 chart points | tests, NACA TN 2435, Figs. 13, 16, 17 | read from chart | 0.61 to 1.13 of the test, 0.96 on average |
+| The same with taller stringers, narrow specimens, 23 chart points | tests, NACA TN 2435, Figs. 13, 16, 17 | read from chart | 0.61 to 1.42 of the test, the program warns |
 | Beam I-40-4Da, stiffener stress / column allowable | NACA TN 2661, example 1 | 16.9 / 16.5 ksi | 17.2 / 16.4 ksi |
 | The same beam at its failing load, RF | test, column failure of the stiffener | 1 | 0.89, the same failure |
 | Beam V-12-10S at its failing load, RF | NACA TN 2661, example 2, web ruptured | 1 | 0.89 stiffener crippling, 0.91 web |
@@ -104,10 +109,13 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Cylinder in torsion, stringer stress at failure | NACA TN 2661, example 1 | 20.6 ksi, measured 20.2 | 20.7 ksi |
 | The same cylinder with compression, stringer stress from the axial load | NACA TN 2661, example 2 | 10.55 ksi | 10.54 ksi |
 | Skin buckling of 7 stiffened cylinders in torsion | NACA TN 2662, Table 8 | calculated by NACA | within 10 % before the reduction of the curvature gain |
-| Five cylinders with Z stringers, torsion and compression | test, NACA TN 2662 | failing load | predicted 48 to 66 % of the failing load |
+| Five cylinders with Z stringers, torsion and compression | test, NACA TN 2662 | failing load | predicted 49 to 68 % of the failing load |
 | Three cylinders that failed in the skin, skin strength alone | test, NACA TN 2662 | failing load | predicted 75 to 88 % of the failing load |
 | Extruded zed, crippling | Niu, p. 445 | 66.4 ksi | 66.3 ksi |
 | Johnson-Euler column, L'/ρ = 42 | Niu, p. 450 | 33.0 ksi | 32.8 ksi |
+| Crippling of an angle, a channel, a square tube and a lipped hat, 2024-T3 | Bruhn, p. C7.7 to C7.9 | 21.6 / 29.4 / 25.6 / 32.8 ksi | 21.4 / 28.5 / 23.8 / 30.1 ksi |
+| Crippling of the angle and the channel, 7075-T6, and of a zed | Bruhn, p. C7.7, C7.25 | 28.0 / 38.2 / 30.6 ksi | 29.1 / 38.7 / 32.3 ksi |
+| I-beam, lateral buckling under a force at midspan | Niu, p. 414 | 29.8 ksi | 22.7 ksi, the program assumes a constant moment |
 | Formed sections, crippling, 14 tests | NACA TN 3784 | measured | 7 % lower on average, at most 12 % |
 | Channel in bending, 16 points | Niu, Fig. 10.7.13 | tests | 7 to 30 % lower |
 | Square plate with a hole, d/b = 0.2 / 0.4 / 0.6, buckling | NASA CR-132548 | 3940 / 3014 / 2482 lb | 3737 / 2890 / 2448 lb |

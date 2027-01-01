@@ -118,7 +118,7 @@ def test_compression_with_shear_follows_naca():
 
 
 def test_tiny_shear_with_compression_does_not_crash():
-    assert run(replace(SIDE, radius=0, onset="percent", percent=10), (70, 0.01, 0))[1]["shear"].rf == pytest.approx(1.69, rel=0.01)
+    assert run(replace(SIDE, radius=0, onset="percent", percent=10), (70, 0.01, 0))[1]["shear"].rf == pytest.approx(1.952, rel=0.01)
 
 
 def test_tempers_and_mixed_alloys_in_diagonal_tension():
@@ -215,9 +215,9 @@ def test_slot_does_not_depend_on_the_naming_of_axes():
 
 
 def test_rivet_row_is_held_where_it_was_entered():
-    """S 16 a 32 pásy na stěnu vychází vzpěr 0,966."""
+    """S 16 pásy na stěnu vychází vzpěr 1,2724 a boulení výztuhy 1,5875."""
     found = run(replace(ZED, h=50, offset=8.55, length=400, onset="ultimate", b=55, t=2), (555, 0, 0))[1]
-    assert found["column"].rf == pytest.approx(0.966, rel=0.01) and found["stringer"].state == BAD
+    assert found["column"].rf == pytest.approx(1.2724, rel=0.003) and found["stringer"].rf == pytest.approx(1.5875, rel=0.003)
 
 
 def test_lower_required_margin_does_not_hide_buckling():
@@ -885,8 +885,8 @@ def test_asked_rivet_strength_warns_about_shear():
     part = _new("panel", b=80, t=1.6, length=400, tw=1.6, rib=200)
     for key, loads in (("bending", (100, 120, -30)), ("shear", (100, 120, -30)), ("bending", (100, 0, -30))):
         text = say(run(part, loads, required=1.1)[1][key].reason)
-        assert "367" in text and ("se smykem může být potřeba víc" in text) == bool(loads[1])
-    assert run(replace(part, pull=367), (100, 0, -30), required=1.1)[0] == OK
+        assert "416" in text and ("se smykem může být potřeba víc" in text) == bool(loads[1])
+    assert run(replace(part, pull=416), (100, 0, -30), required=1.1)[0] == OK
 
 
 @pytest.mark.parametrize(("walls", "options", "flow", "want"), [
