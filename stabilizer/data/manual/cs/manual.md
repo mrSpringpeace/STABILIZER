@@ -126,6 +126,7 @@ nevyboulí mezi dvěma nýty. Zapuštěná hlava plech drží mnohem hůř než 
 Tenkostěnný prut délky L: U, Z, L, T, I, klobouk, obdélníková trubka nebo vlastní průřez. Zadávají se vnější rozměry
 z výkresu, výpočet pracuje se střednicemi stěn a zaoblení rohů zanedbává. Vlastní průřez je tabulka stěn se
 souřadnicemi konců ve střednicích; jde ji vložit z Excelu. Průřez z nabídky přepnutím na *vlastní* převezme stěny.
+Rohy kreslete ostré: zaoblení zadané krátkými stěnami zúží rovné stěny a RF může vyjít asi o desetinu vyšší.
 
 | Zatížení | Význam |
 |---|---|
@@ -288,6 +289,9 @@ vzorcem ze zkoušek krátkých panelů. Tvar pozná podle stěn, takže platí i
 Výztuha s jednou řadou nýtů se může klopit kolem této řady. Tuhost, kterou by jí v tom pomáhal potah, program
 nezapočítává, takže dlouhé panely s výztuhou Z, U nebo L vycházejí na bezpečné straně. List uvádí i únosnost bez klopení,
 aby bylo vidět, kolik to dělá.
+
+Stojina výztuhy jsou všechny stěny, po kterých se od paty stoupá. Mírnější stěna mezi dvěma stoupajícími je prolomení téže
+stojiny, dokud měří nejvýš třetinu jejich celkové délky. Delší se bere jako pásnice, u které stojina končí.
 
 Zvlnění potahu potřebuje únosnost jednoho nýtu v tahu. Dokud ji nezadáte, zůstane kontrola neposouzená a program
 napíše, kolik nýt musí unést.

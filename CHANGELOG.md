@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.12
+
+An independent check of the 0.12.11 fixes. **Recalculate panels with your own stringer section.** Stringers from the menu are not affected.
+
+- Skin wrinkling: a web that continues above a joggle by only a short piece is measured whole; RF came out too high (for inclined webs
+  new in 0.12.11)
+- Panel column: a hat with sides flatter than 45° and a Z whose web joggles out and back keep the limit from tests of short panels; the
+  shape now follows from the same web as skin wrinkling
+- The foot reaches to a rounded lip; an empty rivet distance put the rivets too close to the web
+- Manual: draw the corners of your own section sharp, and what still counts as a joggle
+
 ## 0.12.11
 
 An independent check of the 0.12.10 fixes. **Recalculate panels with your own stringer section.** Stringers from the menu are not affected.

@@ -128,7 +128,8 @@ needs half the pitch.
 A thin-walled member of length L: U, Z, L, T, I, hat, rectangular tube or your own section. Enter the outer dimensions
 from the drawing; the calculation works with the centre lines of the walls and neglects the corner radii. Your own
 section is a table of walls with the coordinates of their ends on the centre lines; it can be pasted from Excel.
-Switching a section from the list to *own* takes over its walls.
+Switching a section from the list to *own* takes over its walls. Draw the corners sharp: a corner radius entered as short
+walls makes the flat walls narrower and RF can come out about a tenth higher.
 
 | Load | Meaning |
 |---|---|
@@ -293,6 +294,9 @@ On p. 633 to 638 Niu calculates the same panel by two procedures and the results
 lower one, which includes stringer crippling; the sheet shows the other only for comparison. For U, Z and hat stringers
 the strength is also limited by a formula from tests of short panels. The program recognises the shape by its walls, so this
 holds for a stringer entered as your own section too.
+
+The web of a stringer is every wall that climbs from the foot. A flatter wall between two climbing ones is a joggle of the
+same web as long as it is at most a third of their total length; a longer one is taken as the flange where the web ends.
 
 A stringer with a single rivet row can trip about that row. The program does not count the help of the skin stiffness, so
 long panels with Z, U or L stringers come out on the safe side. The sheet also shows the strength without tripping, so you

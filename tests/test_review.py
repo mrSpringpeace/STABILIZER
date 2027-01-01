@@ -971,3 +971,49 @@ def test_bend_of_exactly_fifteen_degrees_does_not_depend_on_position():
     found = {round(run(_new("panel", shape="own", walls=tuple((y + d, z, y2 + d, z2, t) for y, z, y2, z2, t in walls), b=160, t=1.6,
                             length=250, pull=2000), (250, 0, 0))[1]["column"].rf, 6) for d in (0, 1.37, -29.351, 11.637, 62.84)}
     assert len(found) == 1
+
+
+def _chain(points, thick, **options):
+    walls = tuple((*a, *b, t) for a, b, t in zip(points[:-1], points[1:], thick, strict=True))
+    return _new("panel", shape="own", walls=walls, **options)
+
+
+_SLOPED = [(-22, 0), (0, 0), (22, 10), (31, 11.2), (37.6, 14.2)]
+
+
+@pytest.mark.parametrize(("points", "thick", "options", "flow", "want"), [
+    (_SLOPED + [(95.2 - y, z) for y, z in _SLOPED[::-1]], [1.6, 1.2, .9, .9, .9, .9, .9, 1.2, 1.6], {"b": 155, "t": 2.4, "offset": 12}, 360,
+     (14.2 * math.hypot(22, 10) / 10, .9)),
+    ([(-24, 0), (0, 0), (0, 24), (7, 26), (7, 32), (25, 32)], [1.6, 1.2, 1.2, .9, 1.6], {"b": 80, "t": 2}, 420, (32, .9))])
+def test_short_web_above_a_joggle_still_belongs_to_the_web(points, thick, options, flow, want):
+    state, checks = run(_chain(points, thick, length=200, pull=2500, **options), (flow, 0, 0))
+    v = checks["wrinkling"].sheet.values
+    assert state == BAD and (v["b_w"], v["t_w"]) == pytest.approx(want)
+
+
+@pytest.mark.parametrize(("points", "thick", "options", "flow", "rf"), [
+    ([(-18, 0), (0, 0), (24, 20), (44, 20), (68, 0), (86, 0)], [1] * 5, {"b": 180, "t": 2.5, "length": 250, "offset": 8}, 510, .9495),
+    ([(-22, 0), (0, 0), (0, 10), (5, 13), (5, 19), (0, 22), (0, 32), (20, 32)], [1.6, *[1.2] * 5, 1.6],
+     {"b": 90, "t": 2.4, "length": 200, "offset": 9}, 640, .9459)])
+def test_hat_with_flat_sides_and_z_joggled_twice_keep_the_limit_from_tests(points, thick, options, flow, rf):
+    part = _chain(points, thick, pull=2000, pitch=24, **options)
+    for p in (part, replace(part, walls=part.walls[::-1])):
+        state, checks = run(p, (flow, 0, 0))
+        assert state == BAD and "P_g" in checks["column"].sheet.values and checks["column"].rf == pytest.approx(rf, abs=1e-4)
+
+
+@pytest.mark.parametrize(("points", "limited"), [
+    ([(-22, 0), (0, 0), (0, 30), (20, 30)], True), ([(22, 0), (0, 0), (0, 30), (20, 30)], True), ([(-22, 0), (0, 0), (0, 30)], False),
+    ([(-22, 0), (0, 0), (0, 30), (20, 30), (20, 23)], False), ([(-22, 7), (-22, 0), (0, 0), (0, 30), (20, 30)], False),
+    ([(0, 30), (0, 0), (24, 0), (24, 30)], False), ([(-20, 0), (0, 0), (5, 30), (25, 30), (30, 0), (50, 0)], True),
+    ([(-20, 6), (-20, 0), (0, 0), (5, 30), (25, 30), (30, 0), (50, 0), (50, 6)], False)])
+def test_limit_from_short_panel_tests_is_only_for_plain_z_u_and_hat(points, limited):
+    part = _chain(points, [1.6] * (len(points) - 1), b=150, t=1.6, length=250, pull=2500)
+    assert ("P_g" in run(part, (200, 0, 0))[1]["column"].sheet.values) == limited
+
+
+def test_foot_reaches_to_a_rounded_lip():
+    """Poloměr u krátkého lemu patu nezkrátí, prázdná vzdálenost nýtů je dál střed mezi stojinou a lemem."""
+    points = [(24, 7), (24, 4), (22.83, 1.17), (20, 0), (0, 0), (0, 30), (-18, 30)]
+    row, = _chain(points, [1.6, 1.6, 1.6, 1.6, 1.2, 1.6], b=150, t=1.6, length=250, pull=2500).rows
+    assert (row.width, abs(row.y - row.stem.root)) == pytest.approx((24, 12))

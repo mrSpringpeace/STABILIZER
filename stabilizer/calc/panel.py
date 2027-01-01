@@ -471,29 +471,23 @@ def column(part: Panel, flow: float, project: Project) -> Check:
 
 
 def _tested(part: Panel) -> str:
-    """Tvar ze zkoušek krátkých panelů podle skutečných stěn, ať je výztuha z nabídky, nebo zadaná po stěnách."""
-    s, rows = part.section, len(part.rows)
+    """Tvar ze zkoušek krátkých panelů podle skutečných stěn, ať je výztuha z nabídky, nebo zadaná po stěnách.
+
+    Z je pata, stojina a pásnice, klobouk dvě paty, dvě stojiny a vrchol; obojí bez lemů.
+    """
+    s, rows = part.section, part.rows
     ends = [i for i in range(len(s.points)) if s.degree(i) == 1]
     if len(ends) != 2 or any(s.degree(i) > 2 for i in range(len(s.points))):
         return ""
-    at, left, runs = ends[0], set(range(len(s.walls))), []                    # vodorovně, nahoru, dolů; délka
-    while walls := [i for i in left if at in s.walls[i][:2]]:
-        left.remove(walls[0])
-        a, b, _ = s.walls[walls[0]]
-        far = b if at == a else a
-        y, z = s.points[far] - s.points[at]
-        turn, size = "-" if abs(z) < abs(y) - 0.01 else "/" if z > 0 else "\\", s.width(walls[0])
-        if runs and runs[-1][0] == turn:
-            size += runs.pop()[1]
-        runs.append((turn, size))
-        at = far
-    turns = runs[0][0].replace("/", "|").replace("\\", "|")
-    for k in range(1, len(runs)):
-        (one, before), (turn, size), (two, after) = runs[k - 1], runs[k], runs[k + 1] if k + 1 < len(runs) else ("", 0.0)
-        if turn == "-" and one == two and size <= (before + after) / 3 + 0.01:                     # prolomená stojina je pořád jedna
-            continue
-        turns += "" if turn != "-" and turns[-1] == "|" else "-" if turn == "-" else "|"
-    return {("-|-", 1): "Z", ("-|-|-", 2): "H"}.get((turns, rows), "")
+    low = float(s.points[:, 1].min()) + 1e-3
+    if sum(s.points[i][1] <= low for i in ends) != len(rows) or any(r.stem.free for r in rows):
+        return ""
+    webs = frozenset().union(*(r.stem.walls for r in rows))
+    rest = [np.abs(s.points[a] - s.points[b]) for i, (a, b, _) in enumerate(s.walls)
+            if i not in webs and max(s.points[a][1], s.points[b][1]) > low]
+    if not rest or any(z > y + 0.01 for y, z in rest):                        # nahoře nic, nebo lem
+        return ""
+    return {1: "Z", 2: "H"}.get(len(rows), "")
 
 
 def riveted(part: Panel, flow: float, project: Project) -> Check:
