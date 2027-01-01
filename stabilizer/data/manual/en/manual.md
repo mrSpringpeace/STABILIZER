@@ -111,7 +111,8 @@ The radius R turns the plate into a part of a cylinder: the x direction is strai
 arc. Curvature raises the buckling stress, but real sheet is not a perfect cylinder and in compression it buckles
 suddenly and much earlier than theory says. The program therefore reduces the benefit of curvature in compression per
 NASA SP-8007 and in shear to the average of the tests in NACA TN 3783. In compression the result is below the lowest
-test points read from the charts of that report.
+test points read from the charts of that report, and so it is also far below the usual design curves: about one half in
+the example of Bruhn, p. C9.7.
 
 In-plane bending is taken as uniform compression with the value at the more stressed edge. Tension and internal pressure
 are not counted as help. If this gives less than a flat plate, the plate is treated as flat, because curvature does not

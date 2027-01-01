@@ -159,3 +159,16 @@ def test_outside_the_tests_is_not_judged():
     assert checks(replace(SIDE, rib=0.0), 0.0, 60.0)["shear"].state == OPEN
     assert replace(SIDE, radius=60.0).problems() and replace(SIDE, hoop=-1.0).problems()
     assert 7.87 / 15.03 < pn.DENSE
+
+
+def test_fuselage_of_bruhn():
+    """Str. C11.38 až C11.40: k 0,75, přídavek ve výztuze 6,09 a v přepážce 7,61 ksi, ohyb výztuhy 299 lb·in, dovolené při vlnách 24,9 ksi.
+    Kniha udává jen plochu a moment setrvačnosti výztuhy, rozměry Z jsou zvolené tak, aby vyšly stejně."""
+    metals = {k: replace(find("2024-T3", t), e=10600 * KSI, nu=0.3) for k, t in (("material", 1.2), ("skin", 0.8))}
+    part = replace(SIDE, **metals, h=0.955 * INCH, b1=1.375 * INCH, tw=0.05 * INCH, t=0.032 * INCH, length=15 * INCH, b=7.25 * INCH, c=4.0,
+                   radius=30 * INCH, rib=0.2 * INCH ** 2)
+    assert part.section.area == pytest.approx(0.18 * INCH ** 2, rel=0.005)
+    v = checks(part, 20.4e3 * 0.18 / 7.25 * LB / INCH, 192 * LB / INCH)["shear"].sheet.values
+    assert v["k"] == pytest.approx(0.75, rel=0.05) and v["F_s"] / KSI == pytest.approx(3.14, rel=0.09)
+    assert v["s_t"] / KSI == pytest.approx(6.09, rel=0.02) and v["s_z"] / KSI == pytest.approx(7.61, rel=0.13)
+    assert v["M_t"] * 1e3 / (LB * INCH) == pytest.approx(299, rel=0.1) and v["F_0"] / KSI == pytest.approx(24.9, rel=0.04)

@@ -180,3 +180,23 @@ def test_edge_stiffener_needs_its_data():
     assert len(held(ix=0.0).problems()) == 1                                               # tlačená výztuha bez Ip
     assert held(ix=0.0, cases=(Case("s", (0, 0, 0, 5.0)),)).problems() == []
     assert len(held(edges="EESS").problems()) == 1                                         # výztuha je v druhém směru
+
+
+def test_wing_panel_of_bruhn():
+    """Str. C5.10 a C5.11: potah křídla v tlaku a v tlaku se smykem, kniha M.S. 1,32 a 0,69, ve třetím stavu využití tlakem 0,906."""
+    t, m = 0.035, replace(metal(10.7, 39, 11.5), nu=0.3)
+    cases = run(plate(15, 5, t, (0.819 * t, 0, 0, 0), (0.819 * t, 0, 0, 0.854 * t), (1.722 * t, 0, 0, 0), m=m)).cases
+    first, second, third = (c.checks[0] for c in cases)
+    assert second.sheet.values["F_c"] / KSI == pytest.approx(1.9, rel=0.01)
+    assert second.sheet.values["F_s"] / KSI == pytest.approx(2.76, rel=0.01)
+    assert (first.rf, second.rf, third.rf) == pytest.approx((2.32, 1.69, 1 / 0.906), rel=0.015)
+
+
+def test_fuselage_panel_of_bruhn():
+    """Str. C9.6 a C9.7. Smyk: graf C9.4 pro kloubové okraje dává k asi 12, příklad bere vetknuté (20).
+    Tlak: kniha má návrhovou křivku NACA TN 1928 (7,85 ksi), program je pod nejnižšími zkouškami."""
+    t, m = 0.04, replace(metal(10.7, 39, 11.5), nu=0.3)
+    part = replace(plate(15.75, 5.25, t, (t, 0, 0, t), m=m), radius=20 * INCH)
+    v = values(part)
+    assert v["Z"] == pytest.approx(32.9, rel=0.005) and v["k_s"] == pytest.approx(12, rel=0.12)
+    assert 0.5 < v["F_c"] / KSI / 7.85 < 0.56

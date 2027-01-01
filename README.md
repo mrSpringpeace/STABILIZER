@@ -77,10 +77,12 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Long plate in compression, edges elastically restrained, ε = 1 / 5 / 20 | NACA TN 3781, Fig. 15 | 4.36 / 5.13 / 6.04 | 4.34 / 5.12 / 6.06 |
 | Plate between stiffeners stiff in torsion, 12 cases | exact solution | – | within 0.1 % |
 | Plate 8 × 6 × 0.04 in, one edge free / shear / bending | Niu, p. 462–463 | 400 / 3 111 / 9 600 psi | 391 / 3 070 / 9 800 psi |
+| Wing skin panel, compression and with shear, margin of safety | Bruhn, p. C5.11 | 1.32 / 0.69 | 1.31 / 0.71 |
 | Clad plate 9 × 3 × 0.125 in, compression | Niu, p. 463 | 35.0 ksi | 35.4 ksi |
 | The same plate, shear | Niu, p. 464 | 22.7 ksi | 22.6 ksi |
 | Compression with shear, RF | Niu, p. 471 | 1.15 | 1.14 |
 | Curved plate R = 50 in, compression / shear | Niu, p. 468 | 35.5 / 23.0 ksi | 35.4 / 22.6 ksi |
+| Curved plate R = 20 in, compression | Bruhn, p. C9.7, design curve of NACA TN 1928 | 7.85 ksi | 4.18 ksi, stays below the lowest tests |
 | Curved plates in shear, 9 chart points | NACA TN 3783, Fig. 49 | chart | within 6 % |
 | Curved plates in compression, 8 lowest test points | NACA TN 3783, Fig. 38 | read from chart | lower, 40–100 % of the test |
 | Rivet pitch, universal / countersunk head, 32 ksi | Niu, p. 615 | 1.68 / 0.84 in | 1.72 / 0.86 in |
@@ -106,6 +108,8 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Ring around a hole, sum of thicknesses / force on rivets | Niu, p. 548 | 0.31 in / 19 070 lb | 0.32 in / 19 070 lb |
 | Buckling of a plate with a ring around the hole, 2 tests, to a plate without a hole | NASA CR-132548 | 1.69 / 0.93 | 0.83 / 0.71 |
 | Panel stringer in diagonal tension, peak to average stress | Niu, p. 518 | 1.22 | 1.22 |
+| Beam web in diagonal tension: k / average / maximum stiffener stress / peak web shear | Bruhn, p. C11.20 to C11.21 | 0.69 / 16.9 / 19.8 / 19.6 ksi | 0.67 / 18.1 / 21.5 / 19.3 ksi |
+| Fuselage bay in bending and shear: k / stress added to the stringer / to the frame | Bruhn, p. C11.39 | 0.75 / 6.09 / 7.61 ksi | 0.72 / 6.08 / 6.74 ksi |
 | Cylinder in torsion, stringer stress at failure | NACA TN 2661, example 1 | 20.6 ksi, measured 20.2 | 20.7 ksi |
 | The same cylinder with compression, stringer stress from the axial load | NACA TN 2661, example 2 | 10.55 ksi | 10.54 ksi |
 | Skin buckling of 7 stiffened cylinders in torsion | NACA TN 2662, Table 8 | calculated by NACA | within 10 % before the reduction of the curvature gain |

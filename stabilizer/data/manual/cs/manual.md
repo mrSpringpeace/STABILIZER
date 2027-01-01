@@ -110,7 +110,8 @@ výztuh podklady neobsahují.
 Poloměr R udělá z desky část válce: směr x je rovný, šířka b se měří po oblouku. Zakřivení zvyšuje napětí při
 vyboulení, ale skutečný plech není přesný válec a v tlaku se vyboulí náhle a mnohem dřív, než říká teorie. Program proto
 přínos zakřivení v tlaku snižuje podle NASA SP-8007 a ve smyku na průměr zkoušek z NACA TN 3783. V tlaku vychází
-výsledek pod nejnižšími zkušebními body odečtenými z grafů této zprávy.
+výsledek pod nejnižšími zkušebními body odečtenými z grafů této zprávy, a proto i hluboko pod běžnými návrhovými křivkami:
+v příkladu z Bruhna, str. C9.7, asi na polovině.
 
 Ohyb v rovině se bere jako stejnoměrný tlak s hodnotou na více namáhaném okraji. Tah a vnitřní přetlak se jako pomoc
 nezapočítávají. Vyjde-li tak deska hůř než rovná, počítá se jako rovná, protože zakřivení ji nezeslabí. Jako rovná se počítá

@@ -293,3 +293,19 @@ def test_reserve_does_not_jump_at_buckling():
     assert all(c.state == OK for k, c in below.items() if k != "onset")
     found, least = run(replace(part, joint=0.0), 0.99 * x)
     assert least == pytest.approx(x, rel=1e-3) and found["web"].state == OK
+
+
+def test_beam_of_bruhn():
+    """Str. C11.19 až C11.21, metoda NACA: k 0,69, výztuha 16,9 a 19,8 ksi, stojina 19,6 ksi proti dovoleným 21,0, nýty 610 lb/in."""
+    part = beam(q=13.5 / 29.45, h=1.0, b1=1.0, tw=0.125, t=0.025, b=10.0, depth=29.45, length=28.5, clear=27.94, cap=0.378, stiff=0.1366,
+                tf=0.094, twin=False)
+    part = replace(part, skin=replace(part.skin, e=10500 * KSI, nu=0.3, ftu=62 * KSI), chord=find("7075-T6", 2.4))
+    now, _ = state(part)
+    k = now.k(1)
+    assert k == pytest.approx(0.69, rel=0.04)
+    assert (now.upright(1) / KSI, now.top(1) / KSI) == pytest.approx((16.9, 19.8), rel=0.09)
+    assert now.shear(1) / KSI == pytest.approx(19.6, rel=0.02) and now.forced(1) / KSI == pytest.approx(34.6, rel=0.07)
+    assert dt.allowed(part.skin, k) / KSI == pytest.approx(21.0, rel=0.05)
+    checks = {c.key: c for c in girder.check(part, part.cases[0].loads, RULES)}
+    assert checks["rivets"].sheet.values["q_R"] / (KIP / INCH) == pytest.approx(0.610, rel=0.05)
+    assert checks["web"].rf == pytest.approx(1.07, rel=0.07)
