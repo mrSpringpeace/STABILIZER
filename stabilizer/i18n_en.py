@@ -1626,4 +1626,6 @@ EN: dict[str, str] = {
     "štíhlost pole": "slenderness of the bay",
     "šířka prstence": "ring width",
     "Žebro s prstenci kolem otvorů": "Rib with rings around holes",
+    "Při početním zatížení se potah nevyboulí. Rezerva počítá s diagonálním tahem, který vznikne při vyšším.":
+        "The skin does not buckle at ultimate load. The reserve counts on the diagonal tension that develops at a higher load.",
 }

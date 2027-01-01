@@ -197,7 +197,8 @@ nese tah; 0 je čistý smyk a 1 čistý tah. Výpočet jde podle NACA TN 2661, z
 | Vyboulení stojiny i s výztuhami | místo diagonálního tahu, když jsou výztuhy příliš poddajné | vlastní číslo |
 
 Napětí po vyboulení roste jinak než zatížení. RF je proto násobek zatížení, při kterém se napětí rovná dovolenému, a program
-ho hledá opakovaným výpočtem.
+ho hledá opakovaným výpočtem. Nevyboulí-li se stojina do početního zatížení, sahá rezerva za vyboulení, jen když je zadané
+a posouzené všechno, co po něm rozhoduje. Jinak končí na zatížení při vyboulení. Stejně se počítá smyk vyztuženého panelu.
 
 Bez únosností nýtů zůstane kontrola nýtů neposouzená a program napíše, kolik musí nýty unést. U výztuh z obou stran nýty
 drží dvojici pohromadě; slabé nýty snižují i únosnost ve vzpěru, ale jen když zadáte jejich únosnost ve střihu.

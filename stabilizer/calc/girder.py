@@ -16,7 +16,7 @@ from . import plasticity as pl
 from . import tension as dt
 from .cutout import Hole
 from .plate import buckling, onset_check
-from .result import BEYOND, OPEN, ULTIMATE, Check, judged, unjudged
+from .result import BAD, BEYOND, OK, OPEN, ULTIMATE, Check, judged, unjudged
 from .sheet import Sheet
 
 WEB, FORCED, COLUMN = N_("Pevnost stojiny"), N_("Zborcení výztuhy vlnami stojiny"), N_("Vzpěr výztuhy")
@@ -274,7 +274,7 @@ def _yield(sheet: Sheet, part: Girder, project: Project) -> float:
 
 
 def unbuckled(part: Girder, q: float, project: Project, x: float) -> Check:
-    """Stojina, která se do početního zatížení nevyboulí a pro diagonální tah nemá podklady."""
+    """Stojina, která se do početního zatížení nevyboulí a pro diagonální tah nemá podklady nebo úplné zadání."""
     sheet = _start(part, q)
     sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
     sheet.given("F_su", part.skin.fsu, "MPa", N_("pevnost ve smyku"), part.skin.source)
@@ -633,15 +633,14 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
     trouble = outside(part) or (lightened.outside(part) if flanged else None)
     if buckled and trouble:
         return [first, unjudged("post", POST, ULTIMATE, trouble, BEYOND)]
-    if trouble or whole < between:
-        return [first, unbuckled(part, q, project, x), *around, rivets(now, project, False),
-                chord(now, moment, project, False, x / project.to_ultimate)]
-    if flanged:
-        out = [first, lightened.collapse(part, q, project), *around, lightened.upright(part, q, project)]
-    else:
-        out = [first, web(now, project), *around]
-    if buckled or flanged:
-        out += [forced(now, project), column(now, project)]
-    out += [rivets(now, project, buckled or flanged), chord(now, moment, project, buckled)]
-    last = end(now, project) if buckled else None
-    return [*out, last] if last else out
+    if not trouble and whole >= between:
+        out = [lightened.collapse(part, q, project), lightened.upright(part, q, project)] if flanged else [web(now, project)]
+        out += around
+        out += [forced(now, project), column(now, project), rivets(now, project, True), chord(now, moment, project, True)]
+        last = end(now, project)
+        out += [last] if last else []
+        # pod vyboulením platí rezerva za jeho hranicí, jen když je posouzené všechno, co po něm rozhoduje
+        if buckled or flanged or all(c.state == OK or (c.state == BAD and c.key != "rivets") for c in out):
+            return [first, *out]
+    return [first, unbuckled(part, q, project, x), *around, rivets(now, project, False),
+            chord(now, moment, project, False, x / project.to_ultimate)]

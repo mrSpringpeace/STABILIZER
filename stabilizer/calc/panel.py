@@ -5,6 +5,7 @@ Potah po vyboulení nese jen u řad nýtů. Všechny únosnosti se počítají n
 """
 from __future__ import annotations
 
+import copy
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -23,7 +24,7 @@ from . import tension as dt
 from .beamcolumn import moments
 from .plate import onset_check
 from .profile import segments
-from .result import BEYOND, ONSET, OPEN, ULTIMATE, Check, judged, unjudged
+from .result import BAD, BEYOND, OK, ONSET, OPEN, ULTIMATE, Check, judged, unjudged
 from .sheet import Sheet
 from .strips import Strips, Wave, lowest
 
@@ -926,9 +927,16 @@ def sheared(part: Panel, loads: tuple[float, ...], project: Project, skin_onset:
         sheet.numeric("k_g", flat, "", N_("součinitel široké ortotropní desky kloubově podepřené na žebrech"),
                       N_("vlastní číslo, shoda s Timošenkem a Gerem"))
     sheet.calc("N_g", "1000*k_g*(D_1**3*D_2)**(1/4)/L**2", "N/mm", N_("smykový tok při vyboulení celého panelu"))
-    if x < project.to_ultimate * project.required and sheet.values["N_g"] >= sheet.values["F_s"] * sheet.values["t_e"]:
+    stiff, buckled = sheet.values["N_g"] >= sheet.values["F_s"] * sheet.values["t_e"], x < project.to_ultimate * project.required
+    if stiff and buckled:
         sheet.note(N_("Potah se vyboulí dřív než při početním zatížení, výztuhy zůstanou rovné a vznikne diagonální tah."))
         return tensioned(part, loads, project, sheet, column_check, pressed)
+    if stiff:                                            # s úplným zadáním jde rezerva spočítat i za vyboulení potahu
+        further = copy.deepcopy(sheet)
+        further.note(N_("Při početním zatížení se potah nevyboulí. Rezerva počítá s diagonálním tahem, který vznikne při vyšším."))
+        found = tensioned(part, loads, project, further, column_check, pressed)
+        if all(c.state == OK or (c.state == BAD and c.key != "ties") for c in found):
+            return found
     sheet.head(N_("Posouzení"))
     worst = min((c for c in pressed if c.rf is not None), key=lambda c: c.rf, default=None)  # type: ignore[arg-type, return-value]
     sheet.given("RF_c", worst.rf if worst else math.inf, "", N_("nejmenší rezerva z kontrol tlaku a ohybu bez smyku"),

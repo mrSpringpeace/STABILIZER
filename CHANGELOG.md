@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.1
+
+- Webs with stiffeners: when the web does not buckle up to ultimate load, RF above 1 left out the checks that govern after
+  buckling and could come out too high. RF now includes them, or ends at the buckling load when the input for them is
+  incomplete
+- Stiffened panels in shear: when the skin does not buckle up to ultimate load, RF no longer stops at skin buckling if the
+  input for diagonal tension is complete, so it can come out higher
+- Drawing: long notes wrap in a narrow window and the label of a curved skin no longer covers the stringer
+
 ## 0.11.0
 
 - Webs with stiffeners: a round hole in every bay, with a 45° flange or a riveted ring. Buckling with the hole by finite

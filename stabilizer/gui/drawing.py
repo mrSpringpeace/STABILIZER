@@ -403,8 +403,10 @@ def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
     c.dimension((rows[0], skin), (rows[0] + part.b, skin), 44, f"b = {part.b:g}")
     c.dimension((-reach, float(low[1])), (-reach, float(high[1])), -26, f"{high[1] - low[1]:.4g}")
     p.setFont(font(text))
-    thick = f"t = {part.t:g}" + (f", R = {part.radius:g}" if part.radius else "")
-    c.label(c.at(part.b + reach, skin) + QPointF(-6, 40 if air else 14), thick, back=False)
+    if part.radius:                                           # nad střed pole, po stranách se potah zvedá k popisu
+        c.label(c.at(part.b / 2, skin) + QPointF(0, -14), f"t = {part.t:g}, R = {part.radius:g}", back=False)
+    else:
+        c.label(c.at(part.b + reach, skin) + QPointF(-6, 40 if air else 14), f"t = {part.t:g}", back=False)
     _paint_member(c, QRectF(room.right(), area.top(), side, area.height()), part, picture, part.cases[session.case].loads)
 
 
@@ -559,12 +561,13 @@ def paint_drawing(p: QPainter, area: QRectF, session, colors: dict, text: int = 
         return
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setFont(font(text))
-    lines = captions(session)
-    foot = len(lines) * (text + 7) + 8
+    lines = "\n".join(captions(session))
+    wrap = Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap
+    foot = p.boundingRect(QRectF(0, 0, area.width() - 20, area.height()), wrap, lines).height() + 10 if lines else 8
     PAINTERS[session.part.KIND](p, area.adjusted(0, 0, 0, -foot), session, colors, text)
     p.setPen(QColor(colors["dim"]))
     p.setFont(font(text))
-    p.drawText(QRectF(area.left() + 10, area.bottom() - foot, area.width() - 20, foot), Qt.AlignmentFlag.AlignLeft, "\n".join(lines))
+    p.drawText(QRectF(area.left() + 10, area.bottom() - foot, area.width() - 20, foot), wrap, lines)
 
 
 class DrawingView(QWidget):

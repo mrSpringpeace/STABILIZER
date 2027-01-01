@@ -276,3 +276,20 @@ def test_outside_the_tests_nothing_is_green(changes, state_):
     part = replace(SECOND, **changes)
     found = girder.check(part, part.cases[0].loads, RULES)
     assert any(c.state == state_ for c in found) and all(c.state != OK for c in found if c.key in ("web", "crippling", "column"))
+
+
+def test_reserve_does_not_jump_at_buckling():
+    """Těsně pod vyboulením rozhoduje totéž co těsně nad ním; bez úplného zadání rezerva končí na vyboulení."""
+    part = replace(NIU, crush=430.0, modulus=10000.0, pull=7000.0, joint=9000.0, seam=520.0, end="bay", bay=76.2, bay_t=2.159, bay_h=144.8,
+                   post=151.2, post_out=8931.0, post_crush=300.0)
+
+    def run(part: Girder, scale: float) -> tuple[dict, float]:
+        q = scale * NIU.cases[0].loads[0]
+        found = {c.key: c for c in girder.check(part, (q, 0.0), RULES)}
+        return found, min(c.rf for k, c in found.items() if c.rf and k != "onset") * scale
+    x = run(part, 1.0)[0]["onset"].sheet.values["x_cr"]
+    (below, low), (above, high) = run(part, 0.99 * x), run(part, 1.01 * x)
+    assert below.keys() == above.keys() and low == pytest.approx(high, rel=1e-3)
+    assert all(c.state == OK for k, c in below.items() if k != "onset")
+    found, least = run(replace(part, joint=0.0), 0.99 * x)
+    assert least == pytest.approx(x, rel=1e-3) and found["web"].state == OK

@@ -269,3 +269,12 @@ def test_shear_after_skin_buckling_needs_the_rib():
     found = checks(part, 60.0, 10.0)["shear"]
     assert found.state == OPEN and found.rf is None
     assert checks(replace(part, rib=300.0, rivets="universal"), 60.0, 10.0)["shear"].rf > 0
+
+
+def test_shear_reserve_does_not_jump_at_skin_buckling():
+    part = replace(ZED, rib=300.0, rivets="universal")
+    x = checks(part, 20.0, 40.0)["onset"].sheet.values["x_cr"]
+    low, high = (checks(part, 20.0 * s, 40.0 * s) for s in (0.99 * x, 1.01 * x))
+    assert low["shear"].rf * 0.99 == pytest.approx(high["shear"].rf * 1.01, rel=1e-3) and low["skin"].state == "ok"
+    bare = checks(replace(part, rib=0.0), 20.0 * 0.99 * x, 40.0 * 0.99 * x)["shear"]
+    assert 1 < bare.rf < 1.02                                   # bez plochy žebra rezerva končí na vyboulení

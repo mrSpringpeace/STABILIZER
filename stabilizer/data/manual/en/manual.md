@@ -201,7 +201,9 @@ follows NACA TN 2661, which is also the basis of Niu, Ch. 12.4.
 | Buckling of the web with its stiffeners | replaces diagonal tension when the stiffeners are too flexible | eigenvalue |
 
 After buckling the stresses do not grow in proportion to the load. RF is therefore the multiple of the load at which the
-stress equals the allowable, and the program finds it by repeated calculation.
+stress equals the allowable, and the program finds it by repeated calculation. If the web does not buckle up to ultimate load,
+the reserve reaches beyond buckling only when everything that governs there is entered and assessed. Otherwise it ends at the
+buckling load. Shear of a stiffened panel is treated the same way.
 
 Without rivet strengths the rivet check stays not assessed and the program says how much the rivets must carry. With
 stiffeners on both sides the rivets hold the pair together; weak rivets also lower the column strength, but only once you
