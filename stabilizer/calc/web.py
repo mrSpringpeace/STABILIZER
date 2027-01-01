@@ -192,7 +192,7 @@ def _weakest(part: Web) -> tuple[tuple[float, float], tuple[float, float]]:
 
 
 def strength(part: Web, q: float, project: Project) -> Check:
-    """Sloupek mezi otvory a pás nad otvorem jako krátké nosníky: smyk a ohyb s plným zplastizováním průřezu."""
+    """Sloupek mezi otvory a pás nad otvorem jako krátké nosníky: do provozního zatížení bez kluzu, při početním plasticky."""
     sheet, m = _start(part, q), part.material
     for name, value, text in (("F_y", min(m.fcy, m.fty), N_("menší z mezí kluzu v tahu a v tlaku")), ("F_tu", m.ftu, N_("pevnost v tahu")),
                               ("F_su", m.fsu, N_("pevnost ve smyku"))):
@@ -216,7 +216,9 @@ def strength(part: Web, q: float, project: Project) -> Check:
         sheet.numeric(f"v_{i}", where[1], "mm", N_("šířka v tomto řezu"))
         sheet.calc(f"s_{i}", f"sqrt((4*V_{i}*a_{i}/(t*v_{i}**2))**2 + 3*(V_{i}/(t*v_{i}))**2)", "MPa",
                    N_("srovnávací napětí z ohybu a smyku, zplastizovaný průřez"), N_("von Mises"))
-        rf.append(sheet.calc(f"RF_{i}y", f"F_y/(j_l*s_{i})", "", N_("kluz při provozním zatížení")))
+        sheet.calc(f"e_{i}", f"sqrt((6*V_{i}*a_{i}/(t*v_{i}**2))**2 + 3*(V_{i}/(t*v_{i}))**2)", "MPa",
+                   N_("srovnávací napětí z ohybu a smyku, pružný průřez"), N_("von Mises"))
+        rf.append(sheet.calc(f"RF_{i}y", f"F_y/(j_l*e_{i})", "", N_("kluz při provozním zatížení")))
         rf.append(sheet.calc(f"RF_{i}u", f"F_tu/(j_u*s_{i})", "", N_("pevnost při početním zatížení")))
     return judged("strength", STRENGTH, ULTIMATE, min(rf), project.required, sheet)
 

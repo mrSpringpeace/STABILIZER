@@ -59,14 +59,17 @@ def worst(states) -> str:
     return next((s for s in (BAD, BEYOND, OPEN) if s in found), OK if found else OPEN)
 
 
+def _weight(check: Check) -> tuple[int, float]:
+    return (BAD, BEYOND, OPEN, OK).index(check.state), -1.0 if check.rf is None else check.rf
+
+
 def worst_cases(result: PartResult) -> list[tuple[int, Check]]:
     """Každý druh kontroly jednou, ve stavu, kde je na tom nejhůř."""
     found: dict[str, tuple[int, Check]] = {}
     for i, case in enumerate(result.cases):
         for check in case.checks:
             now = found.get(check.key)
-            size = -1.0 if check.rf is None else check.rf
-            if now is None or size < (-1.0 if now[1].rf is None else now[1].rf):
+            if now is None or _weight(check) < _weight(now[1]):
                 found[check.key] = i, check
     return list(found.values())
 

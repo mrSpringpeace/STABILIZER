@@ -9,9 +9,11 @@ import pytest
 
 from stabilizer.calc.solve import solve_part
 from stabilizer.gui.main_window import EXAMPLE_DIR
+from stabilizer.i18n import say
 from stabilizer.io import xlsx
 from stabilizer.io.stabfile import load
-from stabilizer.model.project import Case
+from stabilizer.model.material import find
+from stabilizer.model.project import Case, Project
 
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 CALLS = {"SQRT": math.sqrt, "MIN": min, "MAX": max, "ABS": abs, "EXP": math.exp, "TANH": math.tanh, "LOG10": math.log10,
@@ -110,3 +112,10 @@ def test_failed_write_keeps_the_old_workbook(tmp_path, plate, monkeypatch):
     with pytest.raises(OSError):
         xlsx.write(plate, [], "a", path)
     assert path.read_text() == "old" and len(list(tmp_path.glob("a*"))) == 1
+
+
+def test_summary_lists_warnings_and_reasons(tmp_path, plate):
+    part = replace(plate.parts[0], t=0.8, material=find("7075-T6", 2), cases=(Case("T", (-50, 0, 0, 0)),))
+    found, results = saved(tmp_path / "a.xlsx", Project((part,)))
+    texts = [value for _, value in next(iter(found.values())).values()]
+    assert results[0].notes and all(f"{part.name}: {say(n)}" in texts for n in results[0].notes)

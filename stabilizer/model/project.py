@@ -277,13 +277,13 @@ class Stiffened(Shaped):
     @property
     def rows(self) -> tuple[Row, ...]:
         s, out = self.section, []
-        low = float(s.points[:, 1].min())
+        low, whole = float(s.points[:, 1].min()), s.plain()                   # stojina se změnou tloušťky je jedna stěna
         for i, (a, b, _) in enumerate(s.walls):
             if max(s.points[a][1], s.points[b][1]) > low + 1e-3:
                 continue
 
             def rise(node: int) -> float:
-                return max((s.width(j) for j, w in enumerate(s.walls) if node in w[:2]
+                return max((whole.width(j) for j, w in enumerate(whole.walls) if node in w[:2]
                             and max(s.points[w[0]][1], s.points[w[1]][1]) > low + 1e-3), default=0.0)
             web, tip = (a, b) if rise(a) >= rise(b) else (b, a)
             if rise(web):

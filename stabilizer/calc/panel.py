@@ -528,11 +528,13 @@ def _wrinkled(part: Panel, flow: float, project: Project, air: float, row: Row) 
         sheet.note(N_("Tažený panel se nezvlní."))
         return judged("wrinkling", WRINKLING, ULTIMATE, math.inf, project.required, sheet)
     fcc, trouble = crippled(sheet, part, flow)
-    web = max((j for j, w in enumerate(s.walls) if row.web in w[:2] and j not in {r.wall for r in part.rows}), key=s.width)
+    whole, low = s.plain(), float(s.points[:, 1].min()) + 1e-3                # změna tloušťky stojinu nedělí
+    web = max((j for j, w in enumerate(whole.walls) if row.web in w[:2] and max(s.points[w[0]][1], s.points[w[1]][1]) > low),
+              key=whole.width)
     sheet.head(N_("Zvlnění potahu"))
-    sheet.given("t_w", s.walls[web][2], "mm", N_("tloušťka stojiny"))
+    sheet.given("t_w", whole.walls[web][2], "mm", N_("tloušťka stojiny"))
     sheet.given("t_a", s.walls[row.wall][2], "mm", N_("tloušťka paty"))
-    sheet.given("b_w", s.width(web), "mm", N_("výška stojiny mezi střednicemi"))
+    sheet.given("b_w", whole.width(web), "mm", N_("výška stojiny mezi střednicemi"))
     sheet.given("b_o", abs(row.y - float(s.points[row.web][0])), "mm", N_("řada nýtů od střednice stojiny"))
     sheet.given("s", part.pitch, "mm", N_("rozteč nýtů"))
     sheet.given("d", part.d, "mm", N_("průměr nýtu"))
@@ -635,6 +637,10 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
     if not unknown:
         sheet.given("F_3", v["wrinkling"]["F_w"], "MPa", N_("potah při zvlnění"), N_("list Zvlnění potahu"))
         names += ", F_3"
+        need, hold = v["wrinkling"]["P_n"], part.pull                        # nýty drží potah u výztuhy, aby se nezvlnil
+        if hold:
+            sheet.given("P_n", need, "N", N_("tah v jednom nýtu při zvlnění"), N_("list Zvlnění potahu"))
+            sheet.given("P_t", hold, "N", N_("únosnost nýtu v tahu"), N_("zadal uživatel"))
     sheet.calc("F_p", f"min({names})", "MPa", N_("dovolené tlakové napětí potahu"))
     sheet.given("F_4", _free_wall(part, v["column"]), "MPa", N_("crippling stěny na volném konci výztuhy"), N_("list Vzpěr panelu"))
     trip = _waves(part)[2]
@@ -692,6 +698,13 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
             sheet.calc(f"s_{tag}", f"(f_{tag} + 1000*M_{tag}*{arm}/I){scale}", "MPa",
                        N_("tlakové napětí, rovná se dovolenému {limit:.4g} MPa", limit=sheet.values[limit]))
             found.append(f"x_{tag}")
+            if skin_pressed and not unknown and hold:
+                sucked = max(-air, 0.0) * project.to_ultimate / 1000 * part.b * part.pitch / len(part.rows)
+                share = sheet.values["F_3"] / need
+                z = b.reach(hold * share, lambda x, pressed=pressed, more=sucked * share: pressed(x) + x * more)
+                if z < x:
+                    sheet.numeric(f"n_{tag}", z, "", N_("násobek početního zatížení, při kterém zvlnění a sání utrhnou nýt"))
+                    found.append(f"n_{tag}")
             squeezed = squeezed or skin_pressed
         if math.isfinite(y):
             sheet.numeric(f"y_{tag}", y, "", N_("násobek početního zatížení, při kterém tah na opačné straně dosáhne {f:.4g} MPa",
@@ -705,6 +718,9 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
     rf = sheet.calc("RF", f"min({', '.join(found)})" if len(found) > 1 else found[0], "", N_("rezerva do porušení ohybem s osovou silou"))
     if unknown and squeezed and rf >= project.required:      # potah je tlačený a mez při zvlnění chybí
         return unjudged("bending", BENDING, ULTIMATE, unknown, BEYOND, sheet)
+    if squeezed and not unknown and not hold and rf >= project.required:
+        reason = N_("Zadejte únosnost nýtu v tahu. Při zvlnění musí jeden nýt unést {p:.0f} N.", p=need)
+        return unjudged("bending", BENDING, ULTIMATE, reason, OPEN, sheet)
     return judged("bending", BENDING, ULTIMATE, rf, project.required, sheet)
 
 
@@ -809,6 +825,9 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
         sheet.numeric("c_N", more, "", N_("o kolik smyk zmenší osovou únosnost, protože potah nese na menší šířce"),
                       N_("NACA TN 2661, rov. 60"))
         sheet.calc("U_N", "max(R_c, min(c_N*R_c, f_N/F))", "", N_("využití osovým tlakem, nižší z obou odhadů vlivu smyku"))
+        if sheet.values["f_N"] > sheet.values["F"] and sheet.values["U_N"] < 1:
+            sheet.note(N_("Napětí f_N počítá s užší nosnou šířkou potahu podle NACA, než má list Vzpěr panelu podle Niua, proto může "
+                          "být vyšší než F. Využití se řídí listem Vzpěr panelu."))
         load = "U_N"
     if inward:
         sheet.calc("U_1", "m*s_t/F_0 + max(s_1, s_2)/F_cc" if forced > 0 else "max(s_1, s_2)/F_cc", "",

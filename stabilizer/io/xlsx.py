@@ -195,7 +195,12 @@ def _write(project: Project, results: list[PartResult], name: str, path: Path) -
         for (i, key), target in shown.items():
             case = result.cases[i]
             _check(book, target, part, case.name, next(c for c in case.checks if c.key == key))
-    front.write_string(row + 1, 0, tr("Každá kontrola má výpočtový list pro stav, kde má nejnižší RF."), plain)
+    remarks = [f"{part.name}: {text}" for part, result in zip(project.parts, results, strict=True) for text in dict.fromkeys(
+        [say(c.reason) for case in result.cases for c in case.checks if c.reason] + [say(n) for n in result.notes])]
+    for text in remarks:
+        row += 1
+        front.write_string(row, 0, text, plain)
+    front.write_string(row + 1, 0, tr("Každá kontrola má výpočtový list pro stav, kde vychází nejhůř."), plain)
     front.write_string(row + 2, 0, tr("Barvy v listech"), bold)
     front.write_string(row + 3, 0, tr("zadáno: jde přepsat"), book.style(font_color="#1F4FBF"))
     front.write_string(row + 4, 0, tr("vzorec: přepočítá se"), bold)

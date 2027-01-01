@@ -179,7 +179,8 @@ buckling comes later: it was higher in all 18 tests of NACA WR L-323. For a web 
 ultimate load there is no data and its strength stays unassessed.
 
 The strength of net sections treats the post between the holes and the strip above a hole as short beams in shear and
-bending. The strip above a hole is computed without help from the flange of the beam.
+bending. They must not yield at limit load; at ultimate load the section may be fully plastic. The strip above a hole is
+computed without help from the flange of the beam.
 
 The calculation is valid for a web in which the beam flanges carry the bending. Large holes in a beam with high bending
 reduce the strength more; such a case needs a test. The sheet also gives the peak stress at the edge of the hole for

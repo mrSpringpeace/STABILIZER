@@ -175,8 +175,9 @@ Boulení počítá metoda konečných prvků na stojině s holým otvorem. Lem a
 přijde později: ve všech 18 zkouškách NACA WR L-323 bylo výš. Pro stojinu bez lemu, která se vyboulí dřív než při
 početním zatížení, nejsou podklady a únosnost zůstane neposouzená.
 
-Pevnost oslabených průřezů bere sloupek mezi otvory a pás nad otvorem jako krátké nosníky se smykem a ohybem. Pás nad
-otvorem se počítá bez pomoci pásnice.
+Pevnost oslabených průřezů bere sloupek mezi otvory a pás nad otvorem jako krátké nosníky se smykem a ohybem. Při
+provozním zatížení nesmí dojít ke kluzu, při početním se průřez může celý zplastizovat. Pás nad otvorem se počítá bez
+pomoci pásnice.
 
 Výpočet platí pro stojinu, kde ohyb nosníku nesou pásnice. Velké otvory v silně ohýbaném nosníku snižují únosnost víc,
 takový případ je potřeba ověřit zkouškou. List uvádí i špičku napětí u okraje otvoru pro posouzení únavy; u rohů

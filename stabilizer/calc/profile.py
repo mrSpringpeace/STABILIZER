@@ -326,7 +326,18 @@ def _ends(part: Profile) -> np.ndarray:
 
 
 def stability(part: Profile, n: float, my: float, mz: float) -> tuple[float, Moved | None]:
-    """Nejmenší kladný násobek síly [N] a stálých momentů [N·mm], při kterém pružný prut vybočí ohybem, zkrutem nebo obojím."""
+    """Nejmenší kladný násobek síly [N] a stálých momentů [N·mm], při kterém pružný prut vybočí ohybem, zkrutem nebo obojím.
+
+    U šikmých hlavních os s různým uložením leží výsledek mezi prutem, který má na obou osách volnější, a prutem, který má tužší.
+    """
+    found = _stability(part, n, my, mz)
+    if part.cy == part.cz or abs(part.section.iyz) <= 1e-6 * part.section.iy:
+        return found
+    low, high = (_stability(replace(part, cy=c, cz=c), n, my, mz) for c in sorted((part.cy, part.cz)))
+    return sorted((low, found, high), key=lambda x: x[0])[1]
+
+
+def _stability(part: Profile, n: float, my: float, mz: float) -> tuple[float, Moved | None]:
     s, stiff = part.section, _stiffness(part)
     stress = s.stress(n, my, mz)
     load = np.zeros((3, 3))
@@ -473,8 +484,9 @@ def column(part: Profile, loads: tuple[float, ...], project: Project) -> Check:
 def _euler(part: Profile) -> float:
     """Nejnižší Eulerova síla bez zkrutu, i pro šikmé hlavní osy."""
     s, q = part.section, math.pi ** 2 * pl.core(part.material, part.thinnest) * part.material.e / part.length ** 2
-    mix = s.iyz * math.sqrt(part.cy * part.cz)
-    return q * float(np.linalg.eigvalsh([[s.iz * part.cz, mix], [mix, s.iy * part.cy]])[0])
+    low, high = sorted((part.cy, part.cz))
+    return q * sorted(float(np.linalg.eigvalsh([[s.iz * z, s.iyz * math.sqrt(y * z)], [s.iyz * math.sqrt(y * z), s.iy * y]])[0])
+                      for y, z in ((low, low), (part.cy, part.cz), (high, high)))[1]
 
 
 def strength(part: Profile, loads: tuple[float, ...], project: Project) -> Check:

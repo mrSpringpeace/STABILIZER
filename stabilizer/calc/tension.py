@@ -83,7 +83,7 @@ class Field:
         high = 20.0
         while miss(high) <= 0:                                 # velký tlak s malým smykem: vlny skoro kolmo k výztuze
             high *= 4
-        return float(brentq(miss, 1e-4 if self.bow or push else 0.05, high, xtol=1e-10))
+        return float(brentq(miss, 1e-4, high, xtol=1e-10))
 
 
 def peak(ratio: float, k: float) -> float:

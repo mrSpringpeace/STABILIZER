@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.12.6
+
+The sixth round of the review. **Recalculate webs with holes, panels with pressure and panels with your own stringer section.**
+
+- Webs with holes: the yield check at limit load allowed a fully plastic section; now the net section must not yield. RF of the strength
+  check is lower by up to a third
+- Panels: a stringer whose web changes thickness was taken as having a shorter web in skin wrinkling, so a thinner web raised RF
+- Panels with pressure: the pull on the rivets in skin wrinkling is checked also in bending and together with suction. Without the
+  tensile strength of a rivet the bending check is not assessed; before, a panel with pressure alone passed
+- Webs with flanged holes and weak stiffener rivets: entering the strength of the stiffener end joint turned a failing check into one
+  outside the method
+- Columns of Z and other skew sections with different end restraints of the two axes: RF could be lower than with the looser restraint
+  on both axes, or with a cantilever higher than with the stiffer one
+- Report and Excel show the calculation sheet of the case that fails, not of one that is not assessed
+- A crash on a panel in tension with a trace of shear and no area of the rib flange
+- Excel summary lists the same warnings and reasons as the report, for example a thickness outside the stock
+
 ## 0.12.5
 
 The fifth round of the review found 10 more cases. **Recalculate parts from older versions.**

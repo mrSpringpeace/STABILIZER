@@ -1425,8 +1425,8 @@ EN: dict[str, str] = {
     "Souhrn": "Summary",
     "RF v tomto souhrnu jsou výsledky programu a v Excelu se nepřepočítávají.":
         "The RF values in this summary are results of the program and Excel does not recalculate them.",
-    "Každá kontrola má výpočtový list pro stav, kde má nejnižší RF.":
-        "Every check has a calculation sheet for the case with its lowest RF.",
+    "Každá kontrola má výpočtový list pro stav, kde vychází nejhůř.":
+        "Every check has a calculation sheet for its worst case.",
     "Barvy v listech": "Colours in the sheets",
     "zadáno: jde přepsat": "input: can be overwritten",
     "vzorec: přepočítá se": "formula: recalculated",
@@ -1693,4 +1693,11 @@ EN: dict[str, str] = {
         "share of the core in the thickness, cladding does not stiffen the stiffener or the column in buckling",
     "ohyb zmenšený o osový tah": "bending reduced by the axial tension",
     "moment tuhosti v kroucení, jen jádro plátovaných stěn": "torsion constant, only the core of clad walls",
+    "srovnávací napětí z ohybu a smyku, pružný průřez": "equivalent stress from bending and shear, elastic section",
+    "násobek početního zatížení, při kterém zvlnění a sání utrhnou nýt":
+        "multiple of ultimate load at which wrinkling and suction pull a rivet off",
+    ("Napětí f_N počítá s užší nosnou šířkou potahu podle NACA, než má list Vzpěr panelu podle Niua, proto může být vyšší než F. "
+     "Využití se řídí listem Vzpěr panelu."):
+        ("The stress f_N uses a narrower effective width of the skin per NACA than the sheet Panel column strength per Niu, so it may "
+         "exceed F. The utilisation follows the sheet Panel column strength."),
 }

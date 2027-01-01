@@ -490,7 +490,7 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
                         "{b:.0f} N, jeden nýt výztuhy v tahu {c:.0f} N a ve střihu {d:.0f} N.",
                         **needs, d=sheet.values["P_R"] * part.pitch / part.length)
         return unjudged("rivets", JOINTS, ULTIMATE, reason, OPEN, sheet)
-    if flanged and part.pull < pull and x >= project.required:
+    if flanged and weak and known >= project.required:
         return unjudged("rivets", JOINTS, ULTIMATE, N_("Postup pro lemované otvory vyžaduje, aby jeden nýt výztuhy unesl v tahu aspoň "
                                                        "{c:.0f} N.", c=pull), BEYOND, sheet)
     sheet.head(N_("Posouzení"))

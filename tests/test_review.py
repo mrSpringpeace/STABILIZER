@@ -8,7 +8,7 @@ import pytest
 
 from stabilizer.calc import panel as pn
 from stabilizer.calc import tension as dt
-from stabilizer.calc.result import BAD, BEYOND, OK, OPEN
+from stabilizer.calc.result import BAD, BEYOND, OK, OPEN, worst_cases
 from stabilizer.calc.solve import solve_part
 from stabilizer.gui.drawing import moved_lines
 from stabilizer.gui.input_panel import _put_flow, _with_shape, read_rows
@@ -615,3 +615,57 @@ def test_free_ends_with_any_mix_of_restraints_are_computed():
         for cy, cz, ct in itertools.product((0.5, 1, 4), repeat=3):
             part = _new("profile", shape=shape, h=40, b1=20, b2=20, tw=1, length=300, cy=cy, cz=cz, ct=ct)
             assert run(part, (500, 5, 0))[1]["column"].rf > 0
+
+
+# ── šesté kolo ──────────────────────────────────────────────────────────────
+
+def test_thinner_part_of_a_stringer_web_does_not_help_against_wrinkling():
+    found = []
+    for t in (1.6, 1.5):
+        walls = ((0, 0, 24, 0, 1.6), (0, 0, 0, 10, 1.6), (0, 10, 0, 30, t), (0, 30, 18, 30, 1.6))
+        part = _new("panel", pull=2500, shape="own", walls=walls, b=70, t=2, offset=17, length=200)
+        found.append(run(part, (715, 0, 0))[1]["wrinkling"])
+    assert found[1].sheet.values["b_w"] == 30 and found[1].rf == pytest.approx(0.8953, rel=1e-3)
+    assert found[1].rf < found[0].rf
+
+
+@pytest.mark.parametrize("air", [50, -50])
+def test_pressure_alone_needs_rivets_that_hold_the_skin(air):
+    part, loads = _new("panel", pull=0), (0, 0, air)
+    assert run(part, loads)[1]["bending"].state == OPEN
+    found = [run(replace(part, pull=pull), loads)[1]["bending"].rf for pull in (20, 60, 200, 600, 2000)]
+    assert found == sorted(found) and found[0] < 0.5 and found[-1] > 1.5
+
+
+def test_net_section_at_a_hole_does_not_yield_at_limit_load():
+    part = _new("web", hole="rect", t=2.5, d=65, height=50, radius=5, row=False)
+    v = run(part, (92,))[1]["strength"].sheet.values
+    edge = 6 * v["V_1"] * v["a_1"] / (part.t * v["v_1"] ** 2) * v["j_l"]
+    assert v["RF_1y"] <= v["F_y"] / edge < 1 and v["RF_1u"] > 1
+
+
+def test_weak_stiffener_rivets_fail_whatever_the_joint():
+    part = replace(_new("girder", hole="flanged", d=65, seam=200, crush=200, modulus=1200, pull=1500, end="inner"), onset="limit")
+    found = [run(replace(part, joint=joint), (22, 0))[1]["rivets"] for joint in (0, 500, 5000)]
+    assert {c.state for c in found} == {BAD} and len({round(c.rf, 6) for c in found}) == 1
+
+
+@pytest.mark.parametrize("shape", ["Z", "L", "U"])
+@pytest.mark.parametrize("loads", [(0, 20, -20), (0, 20, 20), (1500, 0, 0), (1000, 10, -5)])
+def test_mixed_restraint_lies_between_the_looser_and_the_stiffer(shape, loads):
+    part = _new("profile", shape=shape, length=1500, h=30, b1=15, tw=1.2)
+    for low, high in ((0.25, 1), (0.25, 1.5), (1, 2), (1, 4)):
+        found = [run(replace(part, cy=y, cz=z), loads)[1]["column"].rf for y, z in ((low, low), (low, high), (high, low), (high, high))]
+        assert found[0] * 0.999 <= min(found[1:3]) and max(found[1:3]) <= found[3] * 1.001, (low, high, found)
+
+
+def test_detailed_sheet_shows_the_failing_case():
+    part = _new("girder", crush=200, cases=(Case("A", (0, 1000)), Case("B", (0, 12000))))
+    result = solve_part(Project((part,)), part)
+    assert [(i, c.state) for i, c in worst_cases(result) if c.key == "chord"] == [(1, BAD)]
+
+
+def test_trace_of_shear_in_a_tensioned_panel_does_not_crash():
+    part = _new("panel", b=105.191, c=1.3449, cs=2.9208, d=2.7208, pitch=20, rib=0)
+    state, checks = run(part, (-31.892, 0.00031892, 0))
+    assert state == OK and checks["shear"].rf > 1000
