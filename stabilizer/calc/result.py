@@ -59,7 +59,7 @@ def worst(states) -> str:
     return next((s for s in (BAD, BEYOND, OPEN) if s in found), OK if found else OPEN)
 
 
-def _weight(check: Check) -> tuple[int, float]:
+def weight(check: Check) -> tuple[int, float]:
     return (BAD, BEYOND, OPEN, OK).index(check.state), -1.0 if check.rf is None else check.rf
 
 
@@ -69,7 +69,7 @@ def worst_cases(result: PartResult) -> list[tuple[int, Check]]:
     for i, case in enumerate(result.cases):
         for check in case.checks:
             now = found.get(check.key)
-            if now is None or _weight(check) < _weight(now[1]):
+            if now is None or weight(check) < weight(now[1]):
                 found[check.key] = i, check
     return list(found.values())
 

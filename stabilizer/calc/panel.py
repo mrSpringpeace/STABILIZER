@@ -24,7 +24,7 @@ from . import tension as dt
 from .beamcolumn import moments
 from .plate import onset_check
 from .profile import segments
-from .result import BAD, BEYOND, OK, ONSET, OPEN, ULTIMATE, Check, judged, unjudged
+from .result import BAD, BEYOND, OK, ONSET, OPEN, ULTIMATE, Check, judged, unjudged, weight
 from .sheet import Sheet
 from .strips import Strips, Wave, lowest
 
@@ -126,7 +126,7 @@ def working(part: Panel, f: float) -> Working:
 def _waves(part: Panel) -> tuple[Strips, Wave | None, Wave | None]:
     """Boulení výztuhy při jednotkovém napětí; řady nýtů drží posun, natočení volné."""
     s, m = part.section, part.material
-    held = tuple((r.wall, r.web, (part.offset or s.width(r.wall) / 2) / s.width(r.wall)) for r in part.rows)
+    held = tuple((r.wall, s.walls[r.wall][0], abs(r.y - float(s.ends(r.wall)[0][0])) / s.width(r.wall)) for r in part.rows)
     strips = Strips(s, np.ones(len(s.points)), m.e, m.nu, lambda t: t * (pl.cladding(m.clad, t) if m.clad else 1.0), held)
     return strips, *lowest(strips, part.length, lambda _a: math.inf)
 
@@ -515,8 +515,7 @@ def riveted(part: Panel, flow: float, project: Project) -> Check:
 
 def wrinkling(part: Panel, flow: float, project: Project, air: float = 0.0) -> Check:
     """Potah se zvlní i s patou výztuhy; vlna je delší než rozteč nýtů a nýty táhne. Rozhoduje horší z řad nýtů."""
-    found = [_wrinkled(part, flow, project, air, row) for row in part.rows]
-    return min(found, key=lambda c: ({BAD: 0, OK: 2}.get(c.state, 1), c.rf if c.rf is not None else 0.0))
+    return min((_wrinkled(part, flow, project, air, row) for row in part.rows), key=weight)
 
 
 def _wrinkled(part: Panel, flow: float, project: Project, air: float, row: Row) -> Check:
@@ -533,12 +532,12 @@ def _wrinkled(part: Panel, flow: float, project: Project, air: float, row: Row) 
               key=whole.width)
     sheet.head(N_("Zvlnění potahu"))
     sheet.given("t_w", whole.walls[web][2], "mm", N_("tloušťka stojiny"))
-    sheet.given("t_a", s.walls[row.wall][2], "mm", N_("tloušťka paty"))
+    sheet.given("t_a", row.t, "mm", N_("tloušťka paty"))
     sheet.given("b_w", whole.width(web), "mm", N_("výška stojiny mezi střednicemi"))
     sheet.given("b_o", abs(row.y - float(s.points[row.web][0])), "mm", N_("řada nýtů od střednice stojiny"))
     sheet.given("s", part.pitch, "mm", N_("rozteč nýtů"))
     sheet.given("d", part.d, "mm", N_("průměr nýtu"))
-    far, step = sheet.values["b_o"] / s.walls[row.wall][2], part.pitch / part.d
+    far, step = sheet.values["b_o"] / row.t, part.pitch / part.d
     if not 65000 < part.skin.e < 80000:
         trouble = trouble or N_("Zvlnění potahu je odvozené ze zkoušek hliníkových panelů, pro jiný materiál neplatí.")
     elif far > 11 or step > 14:
@@ -811,7 +810,11 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
     limit = sheet.given("F", column_check.sheet.values["F"], "MPa", N_("dovolené napětí výztuhy při vzpěru"), N_("list Vzpěr panelu"))
     sheet.given("t_a", part.foot, "mm", N_("tloušťka paty"))
     ratio = part.b / part.length
-    sheet.numeric("m", dt.peak(ratio, k(1.0)), "", N_("největší k průměrnému napětí po délce výztuhy"), N_("NACA TN 2661, obr. 15"))
+
+    def uneven(level: float) -> float:
+        return 1.0 if loose else dt.peak(ratio, level)
+    sheet.numeric("m", uneven(k(1.0)), "", N_("největší k průměrnému napětí po délce výztuhy"),
+                  N_("NACA TN 2661, kap. 10.8, plovoucí přepážky") if loose else N_("NACA TN 2661, obr. 15"))
     dt.constant_steps(sheet, m, part.skin, False)
     sheet.calc("F_0_el", "C*k**(2/3)*(t_a/t)**(1/3)", "MPa", N_("dovolené napětí před opravou na plasticitu"),
                N_("NACA TN 2661, rov. 36 a 37"))
@@ -843,7 +846,7 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
         if k(x) < 1e-9:
             return x / rf_c
         alone = max(x / rf_c, min(x * more / rf_c, axial(x) / limit))
-        s, foot = stress(x), dt.peak(ratio, k(x)) / dt.forced(m, k(x), part.foot / part.t, False, part.skin)
+        s, foot = stress(x), uneven(k(x)) / dt.forced(m, k(x), part.foot / part.t, False, part.skin)
         if not inward:
             return alone + s * max(1 / limit, foot)
         near, far = inward.at(k(x) * x * tau * tan(x), axial(x) + s)
@@ -1192,21 +1195,25 @@ def check(part: Panel, loads: tuple[float, ...], project: Project) -> list[Check
     out = [onset_skin(part, loads, project)]
     if flow > 0 or air:
         out.append(onset_stringer(part, loads, project))
-    pressed, basis = [], ()
+    pressed, basis, bent = [], (), []
     if flow > 0 or air:
         push = flow if flow > 0 else 1.0                 # bez tlaku jen kvůli dovoleným napětím pro ohyb
         basis = (column(part, push, project), riveted(part, push, project), wrinkling(part, push, project, air))
         if flow > 0:
             pressed += basis
-        if air:
-            pressed.append(bending(part, loads, project, basis))
+        if air:                                          # v ohybu může rozhodnout jiná řada nýtů než v tlaku
+            bent = [bending(part, loads, project, (*basis[:2], _wrinkled(part, push, project, air, row))) for row in part.rows]
+            pressed.append(min(bent, key=weight))
+            if pressed[-1].sheet.values.get("F_3") != basis[2].sheet.values.get("F_w"):
+                pressed[-1].sheet.note(N_("V ohybu rozhoduje jiná řada nýtů, než kterou ukazuje list Zvlnění potahu."))
     out += pressed
     if air < 0:
         out.append(suction(part, air, project))
     if shear:
         first = basis[0] if basis else column(part, 1.0, project)       # bez tlaku jen kvůli dovolenému napětí
         # ohyb bez meze při zvlnění zná aspoň horní odhad rezervy; co s ním ve smyku nevyhoví, nevyhoví určitě
-        known = [replace(c, rf=c.sheet.values.get("RF")) if c.key == "bending" and c.rf is None else c for c in pressed]
+        known = [c for c in pressed if c.key != "bending"]
+        known += [replace(c, rf=c.sheet.values.get("RF")) if c.rf is None else c for c in bent]
         sure = {c.key: c for c in pressed}.get("bending")
         for c in sheared(part, loads, project, out[0], first, known):
             if c.key == "shear" and c.state == OK and sure and sure.rf is None and sure.reason:

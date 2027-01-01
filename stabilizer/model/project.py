@@ -248,11 +248,13 @@ class Profile(Shaped):
 
 @dataclass(frozen=True)
 class Row:
-    """Řada nýtů v patě výztuhy."""
-    wall: int                                  # stěna průřezu, která leží na potahu
+    """Řada nýtů v patě výztuhy. Pata může být z několika stěn za sebou, třeba se změnou tloušťky."""
+    wall: int                                  # stěna průřezu, kterou nýty procházejí
     web: int                                   # bod, kde na patu navazuje stojina
-    tip: int
+    tip: int                                   # druhý konec celé paty
     y: float                                   # poloha řady od těžiště výztuhy
+    t: float                                   # nejmenší tloušťka paty
+    width: float                               # šířka celé paty
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -277,19 +279,36 @@ class Stiffened(Shaped):
     @property
     def rows(self) -> tuple[Row, ...]:
         s, out = self.section, []
-        low, whole = float(s.points[:, 1].min()), s.plain()                   # stojina se změnou tloušťky je jedna stěna
-        for i, (a, b, _) in enumerate(s.walls):
-            if max(s.points[a][1], s.points[b][1]) > low + 1e-3:
-                continue
+        low, whole = float(s.points[:, 1].min()) + 1e-3, s.plain()            # stojina se změnou tloušťky je jedna stěna
 
-            def rise(node: int) -> float:
-                return max((whole.width(j) for j, w in enumerate(whole.walls) if node in w[:2]
-                            and max(s.points[w[0]][1], s.points[w[1]][1]) > low + 1e-3), default=0.0)
-            web, tip = (a, b) if rise(a) >= rise(b) else (b, a)
+        def flat(w: tuple) -> bool:
+            return max(s.points[w[0]][1], s.points[w[1]][1]) <= low
+
+        def rise(node: int) -> float:
+            return max((whole.width(j) for j, w in enumerate(whole.walls) if node in w[:2] and not flat(w)), default=0.0)
+        left = [i for i, w in enumerate(s.walls) if flat(w)]
+        while left:                                                           # pata vede od stojiny až na volný konec
+            chain = [left.pop(0)]
+            ends = list(s.walls[chain[0]][:2])
+            for side in (0, 1):
+                while not rise(ends[side]) and (near := [i for i in left if ends[side] in s.walls[i][:2]]):
+                    a, b, _ = s.walls[near[0]]
+                    ends[side] = b if ends[side] == a else a
+                    chain.append(near[0])
+                    left.remove(near[0])
+            web, tip = ends if rise(ends[0]) >= rise(ends[1]) else ends[::-1]
             if rise(web):
-                part = (self.offset or s.width(i) / 2) / s.width(i)
-                out.append(Row(i, web, tip, float(s.points[web][0] + (s.points[tip][0] - s.points[web][0]) * part)))
+                start, run = float(s.points[web][0]), float(s.points[tip][0] - s.points[web][0])
+                y = start + math.copysign(self.offset or abs(run) / 2, run)
+                under = min(chain, key=lambda i: abs(y - float(s.points[list(s.walls[i][:2]), 0].mean())) - s.width(i) / 2)
+                out.append(Row(under, web, tip, y, min(s.walls[i][2] for i in chain), abs(run)))
         return tuple(sorted(out, key=lambda r: r.y))
+
+    @property
+    def feet(self) -> tuple[float, float]:
+        """Krajní body pat od těžiště výztuhy."""
+        found = [float(self.section.points[n][0]) for r in self.rows for n in (r.web, r.tip)]
+        return min(found), max(found)
 
     @property
     def spread(self) -> float:
@@ -299,7 +318,7 @@ class Stiffened(Shaped):
     @property
     def foot(self) -> float:
         """Tloušťka paty, u nestejných ta menší."""
-        return min(self.section.walls[r.wall][2] for r in self.rows)
+        return min(r.t for r in self.rows)
 
     @property
     def arm(self) -> float:
@@ -319,7 +338,7 @@ class Stiffened(Shaped):
         s, rows = self.section, self.rows
         if not rows:
             found.append(N_("Výztuha musí mít dole vodorovnou patu, která leží na plechu a navazuje na stojinu."))
-        elif self.offset and self.offset >= min(s.width(r.wall) for r in rows):
+        elif self.offset and self.offset >= min(r.width for r in rows):
             found.append(N_("Řada nýtů leží mimo patu výztuhy."))
         elif self.b <= max(float(np.ptp(s.points[:, 0])), 1.2 * self.spread):
             found.append(N_("Rozteč výztuh musí být větší než jejich šířka."))
@@ -411,7 +430,8 @@ class Girder(Stiffened):
 
     @property
     def sheets(self) -> tuple[tuple[Material, float], ...]:
-        return *super().sheets, (self.skin, self.t), *(((self.chord, self.tf),) if self.crush else ())
+        return (*super().sheets, (self.skin, self.t), *(((self.chord, self.tf),) if self.crush else ()),
+                *(((self.skin, self.ring_t),) if self.hole == "ring" else ()))
 
     def is_sound(self) -> bool:
         return super().is_sound() and self.hole in OPENINGS
@@ -423,9 +443,8 @@ class Girder(Stiffened):
     @property
     def between(self) -> float:
         """Šířka pole stojiny v boulení: u oboustranných výztuh světlá, u jednostranných mezi řadami nýtů."""
-        s = self.section
-        feet = [s.points[n][0] for r in self.rows for n in s.walls[r.wall][:2]]
-        return self.b - float(np.ptp(feet)) if self.double else self.b
+        left, right = self.feet
+        return self.b - (right - left) if self.double else self.b
 
     def problems(self) -> list[Note]:
         found = super().problems()

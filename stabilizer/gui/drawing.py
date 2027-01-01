@@ -358,7 +358,7 @@ def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
     side = min(150.0, area.width() * 0.26)
     room = area.adjusted(0, 0, -side, 0)
     low, high = s.points.min(0), s.points.max(0)
-    skin = float(low[1]) - (s.walls[part.rows[0].wall][2] + part.t) / 2
+    skin = float(low[1]) - (part.rows[0].t + part.t) / 2
     reach = float(max(high[0], -low[0])) + 0.12 * part.b
     height = float(high[1]) - skin
     rise = part.radius * (1 - math.cos(min((part.b / 2 + reach) / part.radius, math.pi / 2))) if part.radius else 0.0
@@ -395,7 +395,7 @@ def paint_panel(p: QPainter, area: QRectF, session, colors: dict, text: int) -> 
         _paint_walls(near, s, picture)
         near.pen("edge", max(min(part.d * k * 0.5, 5.0), 1.6))
         for row in part.rows:
-            foot = float(low[1]) + s.walls[row.wall][2] / 2
+            foot = float(low[1]) + row.t / 2
             near.line(row.y, skin - part.t / 2 - 1.5 / k, row.y, foot + 3 / k)
     air = part.cases[session.case].loads[2]
     if air:                                                   # tlak na vnější stranu potahu, ta je ve výkresu dole
@@ -461,8 +461,8 @@ def paint_girder(p: QPainter, area: QRectF, session, colors: dict, text: int) ->
             p.drawEllipse(at, part.d * k / 2, part.d * k / 2)
         p.setBrush(Qt.BrushStyle.NoBrush)
         c.label(c.at((bays // 2 + 0.5) * part.b, part.depth / 2), f"⌀{part.d:g}", back=False)
-    foot = [s.points[n][0] for r in part.rows for n in s.walls[r.wall][:2]]
-    middle = (min(foot) + max(foot)) / 2
+    foot = part.feet
+    middle = sum(foot) / 2
     end = (part.depth - part.length) / 2
     c.pen("line", 1)
     p.setBrush(QColor(colors["canvas"]))

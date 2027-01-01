@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.12.7
+
+The rest of the sixth round of the review. **Recalculate webs with holes, panels with pressure on your own stringer section, and curved
+panels with floating frames.**
+
+- Webs with holes: yield is checked in the section where the elastic stress is highest. Before, it was checked in the section that
+  governs the ultimate strength, so RF of the strength check could be a few percent too high
+- Panels with pressure: when the stringer has two different feet, the worse of both rivet rows governs bending. Before, only the row
+  that governs in compression was checked
+- A stringer foot made of several walls, for example with a change of thickness, is one foot: an empty rivet distance means the middle
+  of the whole foot, and the thickness is the smallest one. The same applies to stiffeners of webs
+- Curved panels with floating frames: the stress in the stringer is even along its length (NACA TN 2661, sec. 10.8); RF in shear was
+  too low
+- Ring around a hole thicker than the stock of the web: the strength of the matching stock is used, the lower of the two. When the
+  library has none, the ring is not assessed
+- Sheets of all parts show what a change of an estimated exponent n does to RF, not only the buckling sheet of a plate
+
 ## 0.12.6
 
 The sixth round of the review. **Recalculate webs with holes, panels with pressure and panels with your own stringer section.**

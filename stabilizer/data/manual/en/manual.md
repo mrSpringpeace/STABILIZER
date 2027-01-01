@@ -328,7 +328,7 @@ The area of the whole frame is entered instead of the rib flange. Compared with 
   radius of gyration of the frame with skin of width L. Until you enter it, the program says how large it must be.
 
 A frame riveted to the skin also supports the skin edge. A *floating* frame rests on the stringers only: the skin buckles
-earlier and the stringer forces bend the frame. The frame section is not assessed; the sheet *Panel shear* gives its
+earlier and the stringer forces bend the frame. The stringer stress is then even along its length. The frame section is not assessed; the sheet *Panel shear* gives its
 compression and bending moment.
 
 Calculate the shear flow from fuselage torsion on the polygon between stringers. Its area is smaller than that of the circle,
@@ -354,7 +354,7 @@ valid data for certification. The *Edit copy* button creates your own material.
 
 The exponent n describes the shape of the compressive stress-strain curve. It is a typical, not a guaranteed value.
 Where the handbook does not give it, the library has n = 20 and a question mark. If the result depends on it, the sheet
-shows what a change of it does.
+shows how RF changes with an exponent 1.5 times smaller and larger.
 
 Stress above the proportional limit is reduced per Niu, Eq. 11.2.7 for compression and 11.2.8 for shear. The modulus of
 elasticity is the tension one everywhere; it is about 2 % lower than in compression.

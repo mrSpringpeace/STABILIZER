@@ -1700,4 +1700,15 @@ EN: dict[str, str] = {
      "Využití se řídí listem Vzpěr panelu."):
         ("The stress f_N uses a narrower effective width of the skin per NACA than the sheet Panel column strength per Niu, so it may "
          "exceed F. The utilisation follows the sheet Panel column strength."),
+    "NACA TN 2661, kap. 10.8, plovoucí přepážky": "NACA TN 2661, sec. 10.8, floating rings",
+    "V ohybu rozhoduje jiná řada nýtů, než kterou ukazuje list Zvlnění potahu.":
+        "In bending another row of rivets governs than the one shown on the sheet Skin wrinkling.",
+    "Prstenec má tloušťku {t:g} mm, hodnoty materiálu {m} platí nejvýš do {s:g} mm.":
+        "The ring is {t:g} mm thick, the values of the material {m} apply up to {s:g} mm only.",
+    "Prstenec je tlustší než polotovar stojiny, patří mu hodnoty {a}. Počítá se s nižší z obou pevností.":
+        "The ring is thicker than the stock of the web, the values of {a} apply to it. The lower of the two strengths is used.",
+    "Exponent n je odhad. Při jeho změně {s:g}krát vyjde kontrola mimo rozsah postupu.":
+        "The exponent n is an estimate. When it changes by a factor of {s:g}, the check falls outside the range of the method.",
+    "Exponent n je odhad. S {s:g}krát menším vychází RF {x:.3f}, s {s:g}krát větším {y:.3f}.":
+        "The exponent n is an estimate. With n {s:g} times smaller RF is {x:.3f}, with n {s:g} times larger {y:.3f}.",
 }

@@ -5,6 +5,7 @@ import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 
 from ..i18n import N_, Note
+from ..model.material import stock
 from ..model.project import Girder, Project, Web
 from . import plasticity as pl
 from . import web as plain
@@ -53,8 +54,8 @@ def _start(part: Girder, q: float) -> Sheet:
 def legs(part: Girder) -> tuple[float, float]:
     """Šířka paty a výška výztuhy přes vnější líce."""
     s = part.section
-    foot = [s.points[n][0] for r in part.rows for n in s.walls[r.wall][:2]]
-    return float(np.ptp(foot)) + part.foot / 2, float(np.ptp(s.points[:, 1])) + part.foot / 2
+    left, right = part.feet
+    return right - left + part.foot / 2, float(np.ptp(s.points[:, 1])) + part.foot / 2
 
 
 def outside(part: Girder) -> Note | None:
@@ -164,6 +165,10 @@ def ring(part: Girder, q: float, project: Project) -> Check:
         trouble = N_("Prstenec je moc úzký, šířka W musí být aspoň 0,35 průměru otvoru.")
     if name not in DONUT:
         trouble = N_("Graf pro prstence kolem otvoru je jen pro plechy 2024-T3 a 7075-T6.")
+    thick = stock(part.skin, part.ring_t)
+    if not thick:
+        trouble = trouble or N_("Prstenec má tloušťku {t:g} mm, hodnoty materiálu {m} platí nejvýš do {s:g} mm.",
+                                t=part.ring_t, m=part.skin.name, s=part.skin.high)
     if trouble:
         return unjudged("ring", RING, ULTIMATE, trouble, BEYOND, sheet)
     sheet.head(N_("Prstenec"))
@@ -173,7 +178,10 @@ def ring(part: Girder, q: float, project: Project) -> Check:
     sheet.calc("q_r", "F_r*(t_r + t)", "N/mm", N_("smykový tok, který prstenec převede kolem otvoru"))
     sheet.calc("RF_r", "q_r/(j_u*q)", "", N_("rezerva prstence podle grafu"))
     sheet.head(N_("Smyk v oslabeném průřezu"))
-    sheet.given("F_su", part.skin.fsu, "MPa", N_("pevnost ve smyku"), part.skin.source)
+    weak = min(part.skin, thick, key=lambda m: m.fsu)
+    sheet.given("F_su", weak.fsu, "MPa", N_("pevnost ve smyku"), weak.source)
+    if thick != part.skin:
+        sheet.note(N_("Prstenec je tlustší než polotovar stojiny, patří mu hodnoty {a}. Počítá se s nižší z obou pevností.", a=thick.title))
     sheet.calc("tau_1", "j_u*q*d_c/((d_c - D)*t + 2*W*t_r)", "MPa", N_("smyk mezi otvorem a výztuhami"))
     sheet.calc("tau_2", "j_u*q*h_c/((h_c - D)*t + 2*W*t_r)", "MPa", N_("smyk mezi otvorem a pásnicemi"))
     sheet.calc("RF_s", "F_su/max(tau_1, tau_2)", "", N_("rezerva ve smyku"))

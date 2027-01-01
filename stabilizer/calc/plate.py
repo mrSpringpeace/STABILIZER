@@ -350,6 +350,8 @@ def rivets(plate: Plate, loads: tuple[float, ...], project: Project) -> list[Che
     sheet.numeric("f", push, "MPa", N_("největší tlak v nýtovaném okraji při zadaném zatížení"))
     sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
     rf = sheet.calc("RF", "lam*min(F_r, F_cy)/(j_u*f)", "", N_("rezerva do vyboulení mezi nýty"))
+    v = sheet.values
+    _sensitivity(sheet, rf, m.n, lambda n: v["lam"] * min(pl.reduced(v["F_r_el"], v["E"], v["F_cy"], n), v["F_cy"]) / (v["j_u"] * v["f"]))
     return [judged("rivets", N_("Boulení mezi nýty"), ULTIMATE, rf, project.required, sheet)]
 
 

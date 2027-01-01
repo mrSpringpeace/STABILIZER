@@ -13,6 +13,7 @@ from stabilizer.calc.solve import solve_part
 from stabilizer.gui.drawing import moved_lines
 from stabilizer.gui.input_panel import _put_flow, _with_shape, read_rows
 from stabilizer.gui.sheet_view import rows
+from stabilizer.i18n import say
 from stabilizer.model.material import find
 from stabilizer.model.new import new_part
 from stabilizer.model.project import Case, Plate, Profile, Project, Web
@@ -640,7 +641,7 @@ def test_pressure_alone_needs_rivets_that_hold_the_skin(air):
 def test_net_section_at_a_hole_does_not_yield_at_limit_load():
     part = _new("web", hole="rect", t=2.5, d=65, height=50, radius=5, row=False)
     v = run(part, (92,))[1]["strength"].sheet.values
-    edge = 6 * v["V_1"] * v["a_1"] / (part.t * v["v_1"] ** 2) * v["j_l"]
+    edge = 6 * v["V_1"] * v["a_1y"] / (part.t * v["v_1y"] ** 2) * v["j_l"]
     assert v["RF_1y"] <= v["F_y"] / edge < 1 and v["RF_1u"] > 1
 
 
@@ -669,3 +670,77 @@ def test_trace_of_shear_in_a_tensioned_panel_does_not_crash():
     part = _new("panel", b=105.191, c=1.3449, cs=2.9208, d=2.7208, pitch=20, rib=0)
     state, checks = run(part, (-31.892, 0.00031892, 0))
     assert state == OK and checks["shear"].rf > 1000
+
+
+def test_worse_rivet_row_governs_bending():
+    """V tlaku rozhodují nýty levé paty, v ohybu zvlnění u širší pravé."""
+    walls = ((-14, 0, 0, 0, 1.6), (0, 0, 0, 25, .9), (0, 25, 22, 25, 1.6), (22, 25, 22, 0, .9), (22, 0, 54, 0, 1.6))
+    part = _new("panel", shape="own", walls=walls, b=120, t=1.6, length=600, pull=2000)
+    state, checks = run(part, (0, 0, -100))
+    mirrored = replace(part, walls=tuple((-y1, z1, -y2, z2, t) for y1, z1, y2, z2, t in walls))
+    assert state == BAD and checks["bending"].rf == pytest.approx(0.9166, rel=1e-3)
+    assert run(mirrored, (0, 0, -100))[1]["bending"].rf == pytest.approx(checks["bending"].rf, rel=1e-6)
+
+
+def _foot(*cuts, last=1.6, **changed):
+    """Výztuha Z s patou 32 mm rozdělenou v bodech ``cuts``; poslední kus může být tenčí."""
+    ends = [0, *cuts, 32]
+    foot = [(a, 0, b, 0, last if b == 32 else 1.6) for a, b in itertools.pairwise(ends)]
+    return _new("panel", shape="own", walls=(*foot, (0, 0, 0, 30, 1.4), (0, 30, 18, 30, 1.6)), b=70, t=2, length=200, pull=2500, **changed)
+
+
+@pytest.mark.parametrize("offset", [0, 8, 25])
+def test_dividing_the_foot_does_not_move_the_rivets(offset):
+    whole = _foot(offset=offset)
+    for cuts in ((20,), (10, 16), (5, 24)):
+        part = _foot(*cuts, offset=offset)
+        assert (part.rows[0].y, part.rows[0].width, *part.feet) == pytest.approx((whole.rows[0].y, 32, *whole.feet))
+        found = run(part, (400, 10, 5))[1]
+        for key, check in run(whole, (400, 10, 5))[1].items():
+            assert found[key].state == check.state and (found[key].rf or 0) == pytest.approx(check.rf or 0, rel=5e-3), (cuts, key)
+
+
+def test_thinner_tip_of_the_foot_does_not_help():
+    assert run(_foot(20, last=1.5), (660, 0, 0))[1]["wrinkling"].rf <= run(_foot(), (660, 0, 0))[1]["wrinkling"].rf
+
+
+def test_yield_at_a_hole_is_checked_in_its_own_section():
+    part = _new("web", hole="round", d=22, t=3, b=70, h=60, edge="C")
+    state, checks = run(part, (331,))
+    v, a = checks["strength"].sheet.values, np.linspace(0, 11, 2001)
+    wide = 30 - np.sqrt(121 - a ** 2)
+    worst = (v["V_2"] * v["j_l"] / 3 * np.hypot(6 * a / wide ** 2, math.sqrt(3) / wide)).max()
+    assert state == BAD and v["RF_2y"] == pytest.approx(v["F_y"] / worst, rel=1e-4)
+
+
+def test_stringer_stress_is_even_with_floating_frames():
+    """NACA TN 2661, kap. 10.8."""
+    part = replace(SIDE, onset="percent", percent=40, reason="test")
+    fixed, floating = (run(replace(part, floating=f), (0, 90, 0))[1]["shear"].sheet.values["m"] for f in (False, True))
+    assert fixed > 1 and floating == 1
+
+
+def test_ring_thicker_than_the_stock_of_the_web():
+    part = _new("girder", hole="ring", d=60, ring=24, ring_t=4, hold=18000, seam=200, crush=200, modulus=1200, pull=3000, joint=5000,
+                end="inner")
+    ring = run(part, (15, 0))[1]["ring"]
+    assert ring.state == OK and ring.sheet.values["F_su"] == part.skin.fsu
+    weaker = replace(part, skin=find("2024-T351", 6.35), ring_t=14)      # 262 proti 255,1 MPa; graf takový prstenec nezná
+    assert run(weaker, (15, 0))[1]["ring"].state == BEYOND
+    own = replace(part, skin=replace(part.skin, name="2024-T3 kopie"))
+    state, checks = run(own, (15, 0))
+    assert state != OK and checks["ring"].state == BEYOND and "3.25" in say(checks["ring"].reason).replace(",", ".")
+
+
+@pytest.mark.parametrize("part, loads, key", [
+    (_new("plate", a=120, b=35, t=1.6, rivets="universal", pitch=40, material=find("7075-T6", 1.6)), (610, 0, 0, 0), "rivets"),
+    (_new("panel", skin=find("7075-T6", 3.2), t=3.2, b=70, pull=3000), (400, 0, 0), "onset"),
+    (_new("web", hole="round", d=22, t=3, b=70, h=60, edge="C", material=find("7075-T6", 3)), (331,), "onset")])
+def test_sheet_shows_what_an_estimated_exponent_does(part, loads, key):
+    """List ukáže přesně to, co vyjde po zadání jiného exponentu."""
+    check = run(part, loads)[1][key]
+    text = next(say(s.text) for s in check.sheet.steps if s.kind == "note" and say(s.text).startswith(("Exponent n", "Citlivost")))
+    for by in (1 / 1.5, 1.5):
+        guessed = {k: m for k in ("material", "skin") if (m := getattr(part, k, None)) and not m.n_source}
+        changed = {k: replace(m, n=m.n * by, n_source="test") for k, m in guessed.items()}
+        assert f"{run(replace(part, **changed), loads)[1][key].rf:.3f}" in text

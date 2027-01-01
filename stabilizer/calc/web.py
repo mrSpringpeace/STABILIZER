@@ -177,15 +177,18 @@ def cut(size: float, other: float, radius: float, at: np.ndarray) -> np.ndarray:
     return size - 2 * (radius - np.sqrt(radius ** 2 - deep ** 2))
 
 
-def _weakest(part: Web) -> tuple[tuple[float, float], tuple[float, float]]:
-    """Nejslabší řez sloupkem mezi otvory a pásem nad otvorem: vzdálenost od středu otvoru a šířka řezu."""
+def _weakest(part: Web, factor: float) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Nejslabší řez sloupkem mezi otvory a pásem nad otvorem: vzdálenost od středu otvoru a šířka řezu.
+
+    ``factor`` je 6 pro pružný a 4 pro zplastizovaný průřez; každý má nejslabší řez jinde.
+    """
     width, height, radius = part.opening
     share = 1 if part.row or part.formed else 2                      # u jednoho otvoru nesou smyk dva krajní sloupky
     out = []
     for size, along, whole, parts in ((width, height, part.b, share), (height, width, part.h, 2)):
         at = np.linspace(0, along / 2, 401)
         left = (whole - cut(size, along, radius, at)) / parts
-        used = np.hypot(4 * at / left ** 2, math.sqrt(3) / left)
+        used = np.hypot(factor * at / left ** 2, math.sqrt(3) / left)
         i = int(np.argmax(used))
         out.append((float(at[i]), float(left[i])))
     return out[0], out[1]
@@ -201,25 +204,25 @@ def strength(part: Web, q: float, project: Project) -> Check:
     sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
     single = not (part.row or part.formed)
     d, e = ("D_x", "D_y") if part.hole in ("slot", "rect") else ("D", "D")
-    post, chord = _weakest(part)
+    elastic, plastic = _weakest(part, 6), _weakest(part, 4)
     rf = []
-    for i, title, where, force, least in (
-            (1, N_("Sloupek mezi otvory") if not single else N_("Sloupky vedle otvoru"), post, "q*b/2" if single else "q*b",
+    for i, title, force, least in (
+            (1, N_("Sloupek mezi otvory") if not single else N_("Sloupky vedle otvoru"), "q*b/2" if single else "q*b",
              f"(b - {d})/2" if single else f"b - {d}"),
-            (2, N_("Pás nad otvorem a pod ním"), chord, "q*h/2", f"(h - {e})/2")):
+            (2, N_("Pás nad otvorem a pod ním"), "q*h/2", f"(h - {e})/2")):
         sheet.head(title)
         sheet.calc(f"V_{i}", force, "N", N_("posouvající síla"))
         sheet.calc(f"w_{i}", least, "mm", N_("nejmenší šířka"))
         sheet.calc(f"tau_{i}", f"V_{i}/(w_{i}*t)", "MPa", N_("smyk v nejužším místě"), N_("Niu, rov. 13.2.3 a 13.2.4, str. 536"))
         rf.append(sheet.calc(f"RF_{i}s", f"F_su/(j_u*tau_{i})", "", N_("smyk při početním zatížení")))
-        sheet.numeric(f"a_{i}", where[0], "mm", N_("nejvíc namáhaný řez, vzdálenost od středu otvoru"))
-        sheet.numeric(f"v_{i}", where[1], "mm", N_("šířka v tomto řezu"))
-        sheet.calc(f"s_{i}", f"sqrt((4*V_{i}*a_{i}/(t*v_{i}**2))**2 + 3*(V_{i}/(t*v_{i}))**2)", "MPa",
-                   N_("srovnávací napětí z ohybu a smyku, zplastizovaný průřez"), N_("von Mises"))
-        sheet.calc(f"e_{i}", f"sqrt((6*V_{i}*a_{i}/(t*v_{i}**2))**2 + 3*(V_{i}/(t*v_{i}))**2)", "MPa",
-                   N_("srovnávací napětí z ohybu a smyku, pružný průřez"), N_("von Mises"))
-        rf.append(sheet.calc(f"RF_{i}y", f"F_y/(j_l*e_{i})", "", N_("kluz při provozním zatížení")))
-        rf.append(sheet.calc(f"RF_{i}u", f"F_tu/(j_u*s_{i})", "", N_("pevnost při početním zatížení")))
+        for tag, factor, where, text in (("y", 6, elastic, N_("srovnávací napětí z ohybu a smyku, pružný průřez")),
+                                         ("u", 4, plastic, N_("srovnávací napětí z ohybu a smyku, zplastizovaný průřez"))):
+            a, v, s = f"a_{i}{tag}", f"v_{i}{tag}", f"s_{i}{tag}"
+            sheet.numeric(a, where[i - 1][0], "mm", N_("nejvíc namáhaný řez, vzdálenost od středu otvoru"))
+            sheet.numeric(v, where[i - 1][1], "mm", N_("šířka v tomto řezu"))
+            sheet.calc(s, f"sqrt(({factor}*V_{i}*{a}/(t*{v}**2))**2 + 3*(V_{i}/(t*{v}))**2)", "MPa", text, N_("von Mises"))
+            rf.append(sheet.calc(f"RF_{i}{tag}", f"F_y/(j_l*{s})" if tag == "y" else f"F_tu/(j_u*{s})", "",
+                                 N_("kluz při provozním zatížení") if tag == "y" else N_("pevnost při početním zatížení")))
     return judged("strength", STRENGTH, ULTIMATE, min(rf), project.required, sheet)
 
 

@@ -135,7 +135,7 @@ def test_floating_frames_support_less():
     tied, loose = (checks(replace(SIDE, floating=f), 0.0, 60.0) for f in (False, True))
     a, b = tied["shear"].sheet.values, loose["shear"].sheet.values
     assert b["F_s"] < a["F_s"] and b["s_z"] > a["s_z"] and b["M_z"] > 0 and "M_z" not in a
-    assert loose["shear"].rf < tied["shear"].rf
+    assert b["s_t"] > a["s_t"] and loose["onset"].rf < tied["onset"].rf      # špička napětí ve výztuze ale u plovoucích není
 
 
 def test_reserve_is_a_load_factor():

@@ -70,6 +70,14 @@ def library() -> tuple[Material, ...]:
 GAP = 0.013                                    # mezera mezi rozsahy: tabulky mají palce na tři místa, t se k nim zaokrouhlí
 
 
+def stock(material: Material, thickness: float) -> Material | None:
+    """Týž materiál pro tloušťku nad mezí jeho polotovaru; None, když ho knihovna nemá."""
+    if not material.high or thickness <= material.high + GAP:
+        return material
+    same = (m for m in library() if (m.name, m.form, m.clad) == (material.name, material.form, material.clad))
+    return next((m for m in same if m.low - GAP <= thickness and (not m.high or thickness <= m.high + GAP)), None)
+
+
 def find(name: str, thickness: float) -> Material:
     """Materiál knihovny, jehož polotovar má danou tloušťku."""
     return next(m for m in library() if m.name == name and m.low - 0.05 <= thickness and (not m.high or thickness <= m.high + GAP))

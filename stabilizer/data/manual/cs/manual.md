@@ -316,7 +316,7 @@ plocha celé přepážky. Oproti rovnému potahu se změní toto:
   přepážky s potahem šířky L. Dokud ho nezadáte, program napíše, kolik musí být.
 
 Přepážka přinýtovaná k potahu drží i jeho okraj. *Plovoucí* přepážka leží jen na výztuhách: potah se vyboulí dřív a přepážku
-ohýbají síly od výztuh. Průřez přepážky program neposuzuje, tlak a ohybový moment v ní uvádí list *Smyk panelu*.
+ohýbají síly od výztuh. Tlak ve výztuze je pak po délce rovnoměrný. Průřez přepážky program neposuzuje, tlak a ohybový moment v ní uvádí list *Smyk panelu*.
 
 Smykový tok z krutu trupu počítejte na mnohoúhelníku mezi výztuhami. Jeho plocha je menší než plocha kruhu, při dvanácti
 výztuhách asi o 4,5 %.
@@ -338,7 +338,8 @@ Knihovna má hodnoty z MIL-HDBK-5J s číslem tabulky. Příručka je zrušená 
 hodnoty. Vlastní materiál vznikne tlačítkem *Upravit kopii*.
 
 Exponent n popisuje tvar křivky napětí a přetvoření v tlaku. Je to typická, ne zaručená hodnota. Kde ho příručka
-neuvádí, je v knihovně n = 20 a otazník. Když na něm výsledek závisí, list ukáže, co udělá jeho změna.
+neuvádí, je v knihovně n = 20 a otazník. Když na něm výsledek závisí, list ukáže, jak se RF změní s exponentem 1,5krát
+menším a větším.
 
 Napětí nad mezí úměrnosti se snižuje podle Niua, rov. 11.2.7 pro tlak a 11.2.8 pro smyk. Modul pružnosti je všude
 z tahu, je asi o 2 % nižší než v tlaku.
