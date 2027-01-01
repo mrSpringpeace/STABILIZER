@@ -476,14 +476,23 @@ def _tested(part: Panel) -> str:
     ends = [i for i in range(len(s.points)) if s.degree(i) == 1]
     if len(ends) != 2 or any(s.degree(i) > 2 for i in range(len(s.points))):
         return ""
-    at, left, turns = ends[0], set(range(len(s.walls))), ""
+    at, left, runs = ends[0], set(range(len(s.walls))), []                    # vodorovně, nahoru, dolů; délka
     while walls := [i for i in left if at in s.walls[i][:2]]:
         left.remove(walls[0])
         a, b, _ = s.walls[walls[0]]
-        flat = abs(s.points[a][1] - s.points[b][1]) < abs(s.points[a][0] - s.points[b][0])
-        turn = "-" if flat else "|"
-        turns += "" if turns.endswith(turn) else turn
-        at = b if at == a else a
+        far = b if at == a else a
+        y, z = s.points[far] - s.points[at]
+        turn, size = "-" if abs(z) < abs(y) - 0.01 else "/" if z > 0 else "\\", s.width(walls[0])
+        if runs and runs[-1][0] == turn:
+            size += runs.pop()[1]
+        runs.append((turn, size))
+        at = far
+    turns = runs[0][0].replace("/", "|").replace("\\", "|")
+    for k in range(1, len(runs)):
+        (one, before), (turn, size), (two, after) = runs[k - 1], runs[k], runs[k + 1] if k + 1 < len(runs) else ("", 0.0)
+        if turn == "-" and one == two and size <= (before + after) / 3 + 0.01:                     # prolomená stojina je pořád jedna
+            continue
+        turns += "" if turn != "-" and turns[-1] == "|" else "-" if turn == "-" else "|"
     return {("-|-", 1): "Z", ("-|-|-", 2): "H"}.get((turns, rows), "")
 
 

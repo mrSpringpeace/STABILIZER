@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.11
+
+An independent check of the 0.12.10 fixes. **Recalculate panels with your own stringer section.** Stringers from the menu are not affected.
+
+- Skin wrinkling: the web no longer depends on how a straight wall is divided into pieces, on the position of the section or on rounding at
+  the limits of the rules; slopes near 1 : 2, a joggle as long as the web above it, a transition of two pieces and a rounded foot of a
+  shallow hat could give too high RF
+- Panel column: a Z stringer whose web has a joggle flatter than 45° keeps the limit from tests of short panels; without it RF came out
+  too high
+- A bend of exactly 15° does not support a wall, whatever the position of the section
+
 ## 0.12.10
 
 An independent check of the 0.12.9 fixes. **Recalculate panels with your own stringer section or with long lips, and webs with flanged

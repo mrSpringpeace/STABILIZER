@@ -925,3 +925,49 @@ def test_shear_stays_open_when_wrinkling_lacks_the_rivet_strength():
     part = _new("panel", b=80, t=1.6, length=400, tw=1.6, rib=200)
     assert run(part, (100, 120, 0), required=1.1)[1]["shear"].state == OPEN
     assert [run(replace(part, pull=p), (100, 120, 0), required=1.1)[1]["shear"].state for p in (239, 250)] == [BAD, OK]
+
+
+_HAT = ((28, 0, 52, 0, 1.6), (52, 0, 64.7, 6.35, 1.6), (64.7, 6.35, 90.1, 19.05, .9), (90.1, 19.05, 110.1, 19.05, 1.6),
+        (110.1, 19.05, 135.5, 6.35, .9), (135.5, 6.35, 148.2, 0, 1.6), (148.2, 0, 172.2, 0, 1.6))
+_SIDE = ((0, 0, 1, .09, 1.2), (1, .09, 2, .36, 1.2), (2, .36, 32, 14, 1.2))
+
+
+@pytest.mark.parametrize(("walls", "options", "flow", "want"), [
+    # sklon přesně 1 : 2 ze dvou tlouštěk; rozhodovalo zaokrouhlení souřadnic
+    *((tuple((a - d, b, c - d, e, t) for a, b, c, e, t in _HAT), {"b": 160, "t": 2.4}, 360, (math.hypot(38.1, 19.05), .9, 12))
+      for d in (0, .1, 28, 100)),
+    # prolomení stejně dlouhé jako zbytek stojiny nad ním
+    (((-24, 0, 0, 0, 1.6), (0, 0, 0, 25, 1.2), (0, 25, 6.4, 25, 1.2), (6.4, 25, 6.4, 31.4, .9), (6.4, 31.4, 24.4, 31.4, 1.6)), {}, 420,
+     (31.4, .9, 12)),
+    # šikmý přechod ze dvou kusů, z nichž každý sám je krátký
+    (((-24, 0, 0, 0, 1.6), (0, 0, -5, 5, 1.2), (-5, 5, -10, 10, .9), (-10, 10, -10, 32, .9), (-10, 32, -28, 32, 1.6)), {}, 430,
+     (22 + math.hypot(10, 10), .9, 12)),
+    # plochý klobouk se zaoblenou patou
+    (((-20, 0, 0, 0, 1.6), *_SIDE, (32, 14, 54, 14, 1.6), *((86 - a, b, 86 - c, d, t) for a, b, c, d, t in _SIDE), (86, 0, 106, 0, 1.6)),
+     {"b": 140, "t": 2.4, "pitch": 40, "offset": 12}, 460, (14 * math.hypot(30, 13.64) / 13.64, 1.2, 12))])
+def test_web_does_not_depend_on_rounding_or_pieces(walls, options, flow, want):
+    part = _new("panel", shape="own", walls=walls, **{"b": 80, "t": 2, "length": 200, "pull": 2500, **options})
+    state, checks = run(part, (flow, 0, 0))
+    v = checks["wrinkling"].sheet.values
+    assert state == BAD and (v["b_w"], v["t_w"], v["b_o"]) == pytest.approx(want)
+
+
+@pytest.mark.parametrize("web", [
+    ((0, 0, 0, 32),), ((0, 0, 0, 14), (0, 14, 3, 17), (3, 17, 3, 32)), ((0, 0, 0, 14), (0, 14, 4, 16), (4, 16, 4, 32)),
+    ((0, 0, 0, 14), (0, 14, 4, 14), (4, 14, 4, 32))])
+def test_joggled_z_keeps_the_limit_from_short_panel_tests(web):
+    """Prolomení mírnější než 45° ubralo omezení podle zkoušek krátkých panelů a RF vzpěru vyskočilo o desetinu."""
+    end = web[-1][2]
+    part = _new("panel", shape="own", walls=((0, 0, -22, 0, 1.6), *((*w, 1.2) for w in web), (end, 32, end + 20, 32, 1.6)), b=160, t=1.6,
+                length=250, pull=2000)
+    for p in (part, replace(part, walls=part.walls[::-1])):
+        check = run(p, (250, 0, 0))[1]["column"]
+        assert "P_g" in check.sheet.values and check.rf == pytest.approx(.979, abs=.003)
+
+
+def test_bend_of_exactly_fifteen_degrees_does_not_depend_on_position():
+    a, b = math.cos(math.radians(75)) * 20, math.sin(math.radians(75)) * 20
+    walls = ((0, 0, -22, 0, 1.6), (0, 0, 0, 12, 1.2), (0, 12, a, 12 + b, 1.2), (a, 12 + b, a + 18, 12 + b, 1.6))
+    found = {round(run(_new("panel", shape="own", walls=tuple((y + d, z, y2 + d, z2, t) for y, z, y2, z2, t in walls), b=160, t=1.6,
+                            length=250, pull=2000), (250, 0, 0))[1]["column"].rf, 6) for d in (0, 1.37, -29.351, 11.637, 62.84)}
+    assert len(found) == 1

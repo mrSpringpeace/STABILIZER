@@ -12,7 +12,7 @@ import numpy as np
 
 SHAPES = ("U", "Z", "L", "T", "I", "H", "O", "own")
 NEAR = 1e-3                                    # body blíž než tohle jsou jeden [mm]
-STRAIGHT = math.radians(15)                   # menší zlom stěnu nepodepře
+STRAIGHT = math.radians(15) + 1e-3            # menší zlom stěnu nepodepře, mez i s tolerancí kót
 LIP_X = (12.7, 16.7, 19.8, 23.4, 27.8, 32.5, 40.0, 50.0, 60.3, 70.0, 78.6, 90.0)
 LIP_Y = (0.325, 0.304, 0.277, 0.239, 0.205, 0.187, 0.157, 0.133, 0.118, 0.108, 0.102, 0.100)
 

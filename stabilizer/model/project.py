@@ -261,46 +261,51 @@ def stem(s: Section, node: int) -> Stem | None:
     """Nejvyšší stojina, která z bodu paty vede nahoru; None, když tam žádná není.
 
     Stojina jsou všechny stěny, po kterých se od paty stoupá. Mírná stěna v ní smí být jen jako zaoblení, prolomení,
-    nebo jako přechod od paty; jinak je to už pásnice. Poloha a výška se berou, jako by rohy byly ostré.
+    nebo jako přechod od paty; jinak je to už pásnice. Poloha a výška se berou, jako by rohy byly ostré. Na tom, na kolik
+    kusů je rovná stěna rozdělená, nezáleží.
     """
     low = float(s.points[:, 1].min())
 
     def follow(wall: int) -> Stem:
-        at, seen, path = node, set(), []                                      # stěna, délka, stoupání, jestli je strmá (nad 27°)
+        at, seen, path = node, set(), []                                      # rovné kusy: od, do, délka, tloušťka
         while wall not in seen:
             seen.add(wall)
             far = next(n for n in s.walls[wall][:2] if n != at)
-            dy, dz = s.points[far] - s.points[at]
-            if dz < -1e-3:
+            a, b, t = s.points[at], s.points[far], s.walls[wall][2]
+            if b[1] - a[1] < -1e-3:
                 break
-            path.append((wall, s.width(wall), float(dz), dz > 0.5 * abs(dy)))
+            (y, z), (y2, z2) = (path[-1][1] - path[-1][0], b - a) if path else ((1, 0), (0, 1))
+            if path and abs(y * z2 - z * y2) < 0.02 * path[-1][2] * s.width(wall):                # pokračuje rovně
+                a, t = path[-1][0], min(t, path[-1][3])
+                path.pop()
+            path.append((a, b, math.dist(a, b), t))
+            at = far
             more = [i for i, w in enumerate(s.walls) if far in w[:2] and i != wall]
             if len(more) != 1:
                 break
-            at, wall = far, more[0]
-        runs = [(steep, list(group)) for steep, group in itertools.groupby(path, key=lambda p: p[3])]
-        long = [sum(p[1] for p in group) for _, group in runs]
-        short = SHORT * sum(size for (steep, _), size in zip(runs, long, strict=True) if steep)
+            wall = more[0]
+        most = max((b[1] - a[1]) / size for a, b, size, _ in path)            # mírná je proti nejstrmější, u svislé do 27°
+        runs = [(steep, list(group)) for steep, group in
+                itertools.groupby(path, key=lambda p: bool((p[1][1] - p[0][1]) / p[2] > 0.447 * most + 1e-6))]
+        long = [sum(p[2] for p in group) for _, group in runs]
+        short = SHORT * sum(size for (steep, _), size in zip(runs, long, strict=True) if steep) + 0.01       # mez i s tolerancí kót
         web, main = [], []                                                    # main: bez zaoblení a prolomení
         for k, (steep, group) in enumerate(runs):
             if not steep and web:
                 after = long[k + 1] if k + 1 < len(runs) else 0.0
-                if after < long[k] or long[k] > (long[k - 1] + after) / 3:    # dál už nestoupá dost, je to pásnice
-                    web += itertools.takewhile(lambda p: p[2] > 0 and p[1] <= short, group)
+                if after < long[k] - 0.01 or long[k] > (long[k - 1] + after) / 3 + 0.01:      # dál už nestoupá dost, je to pásnice
+                    web += itertools.takewhile(lambda p: p[1][1] > p[0][1] + 1e-9 and p[2] <= short, group)
                     break
             web += group
-            main += [p for p in group if steep and p[1] > short]
-        root = float(s.points[node][0])
-        if not any(p[3] for p in web):                                        # velmi šikmá stojina
-            web = list(itertools.takewhile(lambda p: p[2] > 0.1 * p[1], path)) or path[:1]
-        free = s.degree(at if dz < -1e-3 else far) == 1 and len(web) == len(path) and dz >= -1e-3
-        gentle = not web[0][3] and sum(p[1] for p in itertools.takewhile(lambda p: not p[3], web)) > short
-        if gentle:                                                            # šikmá stěna u paty se ohýbá se stojinou
-            return Stem(root, sum(p[1] for p in web), min(s.walls[p[0]][2] for p in web), free)
-        main = main or [p for p in web if p[3]]
-        (y, z), (y2, z2) = s.ends(main[0][0])
-        rise, slant = sum(p[2] for p in web), sum(p[1] for p in main) / sum(p[2] for p in main)
-        return Stem(float(y + (low - z) * (y2 - y) / (z2 - z)), rise * slant, min(s.walls[p[0]][2] for p in web), free)
+            main += [p for p in group if steep and p[2] > short]
+        free = s.degree(at) == 1 and len(web) == len(path)
+        thin = min(p[3] for p in web)
+        if not runs[0][0] and long[0] > short:                                # šikmá stěna u paty se ohýbá se stojinou
+            return Stem(float(s.points[node][0]), sum(p[2] for p in web), thin, free)
+        main = main or [p for (steep, group) in runs if steep for p in group]
+        (y, z), (y2, z2) = main[0][:2]
+        slant = sum(p[2] for p in main) / sum(float(p[1][1] - p[0][1]) for p in main)
+        return Stem(float(y + (low - z) * (y2 - y) / (z2 - z)), float(web[-1][1][1] - web[0][0][1]) * slant, thin, free)
     rising = (i for i, w in enumerate(s.walls) if node in w[:2] and max(s.points[n][1] for n in w[:2]) > low + 1e-3)
     return max((follow(i) for i in rising), key=lambda v: v.height, default=None)
 
