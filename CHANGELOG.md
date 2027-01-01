@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.12.1
+
+A second round of the review found 15 more cases. All are fixed and covered by tests. **Recalculate parts from older versions.**
+
+- Plates: transverse compression with shear follows the same interaction equation as axial compression with shear; where the
+  combined solution and the equation disagree, the stricter one governs instead of leaving the plate unassessed; inter-rivet
+  buckling of clad sheet counts the cladding reduction in the stress as well; curved plates keep the sense of shear
+- Webs with holes: plasticity uses the narrower of the two sections through the hole
+- Webs with stiffeners: the end bay is checked also when the web does not buckle; missing rivet strengths do not hide rivets too
+  weak in tension
+- Stiffened panels: the rivet row is held exactly where it was entered; a panel without compression can be printed and exported
+- Profiles L and T: plasticity may change which wall buckles first
+- A required RF below 1 no longer hides buckling below the ultimate load
+- Materials: a sheet thickness between two ranges belongs to the range it rounds to in thousandths of an inch, so 1 mm of 7075-T6
+  has the values of the thinner range
+- Pasting: a column with an Excel error or an empty last column is refused when it is not clear what the case name is
+- Changing between flow and stress waits until the thickness is valid; saving confirms an open cell of the wall table
+
 ## 0.12.0
 
 An independent review before 1.0 found cases where a part came out better than it should. All are fixed and covered by tests.

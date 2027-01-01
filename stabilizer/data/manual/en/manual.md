@@ -60,6 +60,7 @@ The table accepts data from Excel by `Ctrl+V`: the case name and the load column
 With a header the columns may come in another order and some may be missing. Pasted cases replace the present ones.
 Numbers must not contain a thousands separator; if any row cannot be read, nothing is pasted. A column of numbers under an
 unknown heading is refused, so that a misspelled load symbol is not taken for the case name.
+Rows with an empty last column are refused too when it is not clear which cell is the name and which a load.
 
 ## Plate
 

@@ -38,9 +38,8 @@ EN: dict[str, str] = {
         "multiplier of the entered load at buckling, solution of x = η · x_el",
     "Niu, rov. 11.2.7 a 11.2.8": "Niu, Eqs. 11.2.7 and 11.2.8",
     "plastická redukce při tomto násobku": "plasticity reduction at this multiplier",
-    "Společná úloha dává o víc než {p} % vyšší únosnost než interakční rovnice. Prověřte okraje a podíl plasticity.":
-        "The combined solution gives more than {p} % higher strength than the interaction equation. Check the edges and the "
-        "amount of plasticity.",
+    "Společná úloha dává o víc než {p} % vyšší únosnost než interakční rovnice, proto rozhoduje přísnější z nich.":
+        "The combined solution gives more than {p} % higher strength than the interaction equation, so the stricter of them governs.",
     "největší normálové napětí ve směru x, tlak kladně": "largest normal stress in x, compression positive",
     "normálové napětí ve směru y, tlak kladně": "normal stress in y, compression positive",
     "smykové napětí": "shear stress",
@@ -644,7 +643,7 @@ EN: dict[str, str] = {
     "výška stojiny mezi řadami nýtů nebo těžišti pásnic": "web depth between rivet lines or flange centroids",
     "zaoblení": "corner radius",
     "zaoblení rohů otvoru": "corner radius of the hole",
-    "zvýšení napětí mezi otvory": "stress increase between holes",
+    "zvýšení napětí v užším z obou řezů otvorem": "stress increase in the narrower of the two sections through the hole",
     "{name} = {v:.3g} je mimo rozsah metody {a:g} až {b:g}.": "{name} = {v:.3g} is outside the range of the method {a:g} to {b:g}.",
     "Únosnost": "Strength",
     "Únosnost stojiny": "Web collapse",
@@ -955,6 +954,7 @@ EN: dict[str, str] = {
     "uložení uprostřed": "fixity at midspan",
     "vlastní číslo, shoda s Timošenkem a Gerem": "eigenvalue, agrees with Timoshenko and Gere",
     "využití v tlaku": "utilisation in compression",
+    "využití v tlaku, zatížení panel netlačí": "utilisation in compression, the load does not compress the panel",
     "využití ve smyku": "utilisation in shear",
     "využití ve smyku při zadaném zatížení": "utilisation in shear at the given load",
     "zadaný smykový tok": "given shear flow",

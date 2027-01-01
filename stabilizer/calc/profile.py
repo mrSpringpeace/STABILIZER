@@ -143,12 +143,13 @@ def onset(sheet: Sheet, part: Profile, loads: tuple[float, ...]) -> tuple[float,
             wave = strip(w.low, w.high, w.edges, part.length / w.b, m.nu)
             lam = _thin(part, w.t)
             elastic = wave.k * math.pi ** 2 * m.e / (12 * (1 - m.nu ** 2)) * (lam * w.t / w.b) ** 2
-            found.append((elastic * lam / w.peak, w, wave, lam))
+            held = pl.reduced(elastic, m.e, m.core if m.clad else m.fcy, m.n) * lam / w.peak if math.isfinite(elastic) else math.inf
+            found.append((elastic * lam / w.peak, w, wave, lam, held))
     weakest = min(found, key=lambda f: f[0], default=None)
     if any(all(i in w[:2] for w in s.walls) for i in range(len(s.points))):
         if weakest is None:
             return math.inf, None
-        _, w, wave, lam = weakest
+        _, w, wave, lam, _ = min(found, key=lambda f: f[4])      # plasticita může pořadí stěn otočit
         sheet.head(N_("Rozhoduje stěna {i}", i=w.index + 1))
         sheet.note(N_("Stěny vycházejí z jednoho bodu, který zůstává přímý. Každá je dlouhá deska s kloubem v tomto bodě."))
         sheet.given("b", w.b, "mm", N_("šířka stěny mezi střednicemi"))

@@ -11,7 +11,7 @@ from typing import ClassVar
 import numpy as np
 
 from ..i18n import N_, Note
-from .material import Material
+from .material import GAP, Material
 from .section import SHAPES, Section, Wall, fault, section, shaped
 
 ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl nesmí boulit; prázdné = nezvoleno
@@ -40,7 +40,7 @@ def ill_fitting(material: Material, t: float) -> list[Note]:
     """Proč se pro tloušťku ``t`` nedají použít hodnoty materiálu."""
     if t <= 0:
         return [N_("Tloušťka musí být větší než nula.")]
-    if material.high and t > material.high + EPS:
+    if material.high and t > material.high + GAP:
         return [N_("Tloušťka {t:g} mm: hodnoty materiálu {m} platí nejvýš do {s:g} mm. Vyberte jiný materiál.",
                    t=t, m=material.name, s=material.high)]
     return []
@@ -87,7 +87,7 @@ class Part:
 
     def notes(self) -> list[Note]:
         t = min(self.thinnest, default=0)
-        if self.material.low and t < self.material.low - 0.05:
+        if self.material.low and t < self.material.low - GAP:
             return [N_("Tloušťka {t:g} mm je menší než polotovar {s}. Hodnoty platí jen pro díl obrobený z tohoto polotovaru.",
                        t=t, s=self.material.span)]
         return []
@@ -520,6 +520,11 @@ class Project:
     @property
     def to_ultimate(self) -> float:
         return 1.0 if self.ultimate else self.safety
+
+    @property
+    def stays_flat(self) -> float:
+        """Násobek zadaného zatížení, do kterého se díl nevyboulí, aby nepotřeboval posouzení po vyboulení."""
+        return self.to_ultimate * max(1.0, self.required)
 
 
 def problems(project: Project) -> list[Note]:

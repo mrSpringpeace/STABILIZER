@@ -72,6 +72,8 @@ def number(value: float, digits: int = 4) -> str:
     """Číslo do vzorce na platné číslice, bez exponentu v běžném rozsahu."""
     if value == 0:
         return "0"
+    if math.isinf(value):
+        return "∞" if value > 0 else "−∞"
     size = math.floor(math.log10(abs(value)))
     if -4 <= size < 7:
         text = f"{value:.{max(digits - 1 - size, 0)}f}"

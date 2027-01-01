@@ -743,7 +743,7 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
     sheet.head(N_("Výztuha"))
     worst = min((c for c in pressed if c.rf is not None), key=lambda c: c.rf, default=None)  # type: ignore[arg-type, return-value]
     rf_c = worst.rf if worst else math.inf
-    sheet.given("RF_c", rf_c, "", N_("nejmenší rezerva z kontrol tlaku a ohybu bez smyku"), worst.title if worst else "")
+    _pressed(sheet, worst)
     limit = sheet.given("F", column_check.sheet.values["F"], "MPa", N_("dovolené napětí výztuhy při vzpěru"), N_("list Vzpěr panelu"))
     sheet.given("t_a", part.foot, "mm", N_("tloušťka paty"))
     ratio = part.b / part.length
@@ -761,9 +761,9 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
                    N_("využití diagonálním tahem: zborcení paty s ohybem"), N_("Niu, rov. 12.5.19"))
         sheet.calc("U_2", "(s_t + s_1)/F", "", N_("využití diagonálním tahem: vzpěr mezi přepážkami s ohybem"), N_("Niu, rov. 12.5.20"))
         sheet.calc("U_3", "(s_t + s_2)/F_4", "", N_("využití diagonálním tahem: volný konec výztuhy u přepážky"), N_("Niu, rov. 12.5.20"))
-        sheet.calc("U", "1/RF_c + max(U_1, U_2, U_3)", "", N_("využití při početním zatížení, součet tlaku a diagonálního tahu"), niu)
+        sheet.calc("U", "R_c + max(U_1, U_2, U_3)", "", N_("využití při početním zatížení, součet tlaku a diagonálního tahu"), niu)
     else:
-        sheet.calc("U", "1/RF_c + max(s_t/F, m*s_t/F_0)" if forced > 0 else "1/RF_c", "",
+        sheet.calc("U", "R_c + max(s_t/F, m*s_t/F_0)" if forced > 0 else "R_c", "",
                    N_("využití při početním zatížení, součet tlaku a diagonálního tahu"), niu)
 
     def used(x: float) -> float:
@@ -981,7 +981,7 @@ def sheared(part: Panel, loads: tuple[float, ...], project: Project, skin_onset:
         if part.radius:
             sheet.note(N_("R/t je větší než {n}, přínos zakřivení program nezapočítává.", n=curved.ROUND))
     sheet.calc("N_g", "1000*k_g*(D_1**3*D_2)**(1/4)/L**2", "N/mm", N_("smykový tok při vyboulení celého panelu"))
-    stiff, buckled = sheet.values["N_g"] >= sheet.values["F_s"] * sheet.values["t_e"], x < project.to_ultimate * project.required
+    stiff, buckled = sheet.values["N_g"] >= sheet.values["F_s"] * sheet.values["t_e"], x < project.stays_flat
     if stiff and buckled:
         sheet.note(N_("Potah se vyboulí dřív než při početním zatížení, výztuhy zůstanou rovné a vznikne diagonální tah."))
         return tensioned(part, loads, project, sheet, skin_onset, column_check, pressed)
@@ -993,14 +993,21 @@ def sheared(part: Panel, loads: tuple[float, ...], project: Project, skin_onset:
             return found
     sheet.head(N_("Posouzení"))
     worst = min((c for c in pressed if c.rf is not None), key=lambda c: c.rf, default=None)  # type: ignore[arg-type, return-value]
-    sheet.given("RF_c", worst.rf if worst else math.inf, "", N_("nejmenší rezerva z kontrol tlaku a ohybu bez smyku"),
-                worst.title if worst else "")
-    sheet.calc("R_c", "1/RF_c", "", N_("využití v tlaku"))
+    _pressed(sheet, worst)
     sheet.calc("R_s", "j_u*N_xy/min(F_s*t_e, N_g)", "", N_("využití ve smyku"))
     sheet.calc("x_i", "2/(R_c + sqrt(R_c**2 + 4*R_s**2))", "", N_("rezerva při společném tlaku a smyku"), PARABOLA)
     sheet.note(N_("Výpočet platí jen do vyboulení potahu, proto rezervu omezuje i to."))
     rf = sheet.calc("RF", "min(x_i, x_cr/j_u)", "", N_("rezerva panelu se smykem"))
     return [judged("shear", SHEARED, ULTIMATE, rf, project.required, sheet)]
+
+
+def _pressed(sheet: Sheet, worst: Check | None) -> None:
+    """Využití v tlaku a ohybu bez smyku."""
+    if worst is None or worst.rf is None or math.isinf(worst.rf):
+        sheet.given("R_c", 0.0, "", N_("využití v tlaku, zatížení panel netlačí"))
+        return
+    sheet.given("RF_c", worst.rf, "", N_("nejmenší rezerva z kontrol tlaku a ohybu bez smyku"), worst.title)
+    sheet.calc("R_c", "1/RF_c", "", N_("využití v tlaku"))
 
 
 def strength(part: Panel, loads: tuple[float, ...], project: Project) -> Check:

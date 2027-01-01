@@ -59,7 +59,8 @@ Když se díl vyboulí dřív než při početním zatížení, je potřeba poso
 Tabulku jde vložit z Excelu přes `Ctrl+V`: název stavu a sloupce zatížení ve stejném pořadí jako v programu. Se
 záhlavím můžou být sloupce v jiném pořadí a některé můžou chybět. Vložené stavy nahradí ty původní. Čísla musí být bez
 oddělovače tisíců; když některý řádek nejde přečíst, nevloží se nic. Sloupec čísel s neznámým záhlavím program odmítne, aby
-se překlep v označení zatížení nevzal za název stavu.
+se překlep v označení zatížení nevzal za název stavu. Odmítne i řádky s prázdným sloupcem na konci, když není jasné, co je
+název a co zatížení.
 
 ## Deska
 

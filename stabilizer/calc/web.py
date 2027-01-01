@@ -103,7 +103,8 @@ def onset(sheet: Sheet, part: Web) -> tuple[float, object, Note | None]:
             if sheet.values["F_g2"] > sheet.values["F_g"]:
                 sheet.calc("F_g", "F_g2", "MPa", N_("rozhoduje vyšší hodnota, obě jsou na bezpečné straně"))
     sheet.head(N_("Plasticita"))
-    sheet.calc("m_n", f"b/(b - {d})", "", N_("zvýšení napětí mezi otvory"))
+    high = "D_y" if part.hole in ("slot", "rect") else "D"
+    sheet.calc("m_n", f"max(b/(b - {d}), h/(h - {high}))", "", N_("zvýšení napětí v užším z obou řezů otvorem"))
     sheet.calc("F_s_el", "m_n*F_g", "MPa", N_("pružné kritické napětí v oslabeném průřezu"))
     pl.shear(sheet, "F_s", "F_s_el")
     sheet.calc("q_cr", "F_s*t_e/m_n", "N/mm", N_("smykový tok na počátku boulení"))

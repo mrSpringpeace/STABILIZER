@@ -193,7 +193,7 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
                       N_("Niu, rov. 11.2.7 a 11.2.8"))
     sheet.calc("eta", "(1 + 0.002*E*n*w/F_cy*(x_cr*s_e/F_cy)**(n - 1))**(-1/2)", "", N_("plastická redukce při tomto násobku"))
     # další složka zatížení únosnost nezvýší, proto platí i meze pro každou dvojici a samotnou složku; tah se nezapočítává
-    pairs = [p for p in ("cs", "bs", "bc") if set(p) <= set(active)]
+    pairs = [p for p in ("cs", "ys", "bs", "bc") if set(p) <= set(active)]
     names, hand = [], []
     for pair in pairs:
         name = "x_i" if len(pairs) == 1 else f"x_i{len(names) + 1}"
@@ -203,13 +203,12 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
                                   N_("kontrola interakční rovnicí"), N_("Rb^1,75 + Rc = 1, Niu, obr. 11.5.4"))
         else:
             rule = {"cs": ("2/(R_c + sqrt(R_c**2 + 4*R_s**2))", N_("Rs² + Rc = 1, Niu, obr. 11.5.2")),
+                    "ys": ("2/(R_y + sqrt(R_y**2 + 4*R_s**2))", N_("Rs² + Rc = 1, Niu, obr. 11.5.2")),
                     "bs": ("1/sqrt(R_b**2 + R_s**2)", N_("Rs² + Rb² = 1, Niu, obr. 11.5.3"))}[pair]
             found = sheet.calc(name, rule[0], "", N_("kontrola interakční rovnicí"), rule[1])
         names.append(name)
         hand.append(found)
-    if hand and set(f) == set(active) and x > min(hand) * (1 + TOLERANCE_MIX):
-        trouble = N_("Společná úloha dává o víc než {p} % vyšší únosnost než interakční rovnice. Prověřte okraje a podíl plasticity.",
-                     p=round(TOLERANCE_MIX * 100))
+    over = bool(hand) and set(f) == set(active) and x > min(hand) * (1 + TOLERANCE_MIX)
     if not pairs or len(active) > 2:
         names.append("x_j")
         hand.append(sheet.calc("x_j", f"1/max({', '.join(f'R_{k}' for k in active)}, 0)", "",
@@ -217,11 +216,13 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
     _sensitivity(sheet, x, m.n, lambda n: _mixed(v, n))
     # v pružné oblasti platí přímý výpočet; interakční rovnice omezuje, jen když je za 5% plastickou redukcí dvojice sama
     used = [(n, h) for n, h, pair in zip(names, hand, pairs, strict=False)
-            if (v["eta"] if set(pair) == set(f) else _pair_eta(f, pair, plate, ratio, base, held)) < PLASTIC]
+            if over or (v["eta"] if set(pair) == set(f) else _pair_eta(f, pair, plate, ratio, base, held)) < PLASTIC]
     if len(names) > len(pairs) and set(f) == set(active):
         used.append((names[-1], hand[-1]))
     if used and min(h for _, h in used) < x:
-        sheet.note(N_("Plasticita snižuje napětí o víc než 5 %. Přímý výpočet kombinace v ní není ověřený zkouškami, proto rozhoduje "
+        sheet.note(N_("Společná úloha dává o víc než {p} % vyšší únosnost než interakční rovnice, proto rozhoduje přísnější z nich.",
+                      p=round(TOLERANCE_MIX * 100)) if over and v["eta"] >= PLASTIC else
+                   N_("Plasticita snižuje napětí o víc než 5 %. Přímý výpočet kombinace v ní není ověřený zkouškami, proto rozhoduje "
                       "přísnější interakční rovnice.") if v["eta"] < PLASTIC else
                    N_("Další složka zatížení únosnost nezvýší, proto rozhoduje nejpřísnější z kontrolních hodnot."))
         names = [n for n, _ in used]
@@ -234,7 +235,7 @@ def _pair_eta(f: dict[str, float], pair: str, plate: Plate, ratio: float, base: 
     m, loads = plate.material, {k: f[k] for k in pair}
     scale = max(map(abs, loads.values()))
     found = coefficient(ratio, plate, held, **{"k" + k.replace("c", "x"): x / scale for k, x in loads.items()})[0]
-    push, turn = sum(abs(loads[k]) for k in pair if k in "cb"), loads.get("s", 0.0) / 0.55
+    push, turn = sum(abs(loads[k]) for k in pair if k != "s"), loads.get("s", 0.0) / 0.55
     both, fcy = math.hypot(push, turn), m.core if m.clad else m.fcy
     v = {"x_el": found.factor * base / scale, "s_e": both, "w": (push ** 2 + turn ** 2 / (1.1 * (1 + m.nu))) / both ** 2,
          "E": m.e, "F_cy": fcy}
@@ -276,7 +277,7 @@ def _curved(sheet: Sheet, plate: Plate, f: dict[str, float], held: Held | None) 
     trouble = None
     sheet.head(N_("Pružné boulení"))
     for key in keys:
-        flat, weak = _factor(sheet, key, ratio, plate, held)
+        flat, weak = _factor(sheet, key, ratio, plate, held, math.copysign(1.0, f["s"]) if key == "s" else 1.0)
         trouble = trouble or weak
         sheet.numeric(f"k_{key}0", flat.factor, "", N_("součinitel rovné desky: {what}", what=NAMES[key]), terms_text(flat))
         if key == "c":
@@ -334,7 +335,7 @@ def rivets(plate: Plate, loads: tuple[float, ...], project: Project) -> list[Che
     pl.compression(sheet, "F_r", "F_r_el")
     sheet.numeric("f", push, "MPa", N_("největší tlak v nýtovaném okraji při zadaném zatížení"))
     sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
-    rf = sheet.calc("RF", "min(F_r, F_cy)/(j_u*f)", "", N_("rezerva do vyboulení mezi nýty"))
+    rf = sheet.calc("RF", "lam*min(F_r, F_cy)/(j_u*f)", "", N_("rezerva do vyboulení mezi nýty"))
     return [judged("rivets", N_("Boulení mezi nýty"), ULTIMATE, rf, project.required, sheet)]
 
 
@@ -406,7 +407,7 @@ def onset_check(project: Project, part, sheet: Sheet, x: float, shape: object, t
 
 def after_buckling(project: Project, x: float, reason: Note) -> list[Check]:
     """Kontrola, která chybí, když se díl vyboulí dřív než při početním zatížení."""
-    if x >= project.to_ultimate * project.required:
+    if x >= project.stays_flat:
         return []
     return [unjudged("post", N_("Únosnost po vyboulení"), ULTIMATE, reason)]
 

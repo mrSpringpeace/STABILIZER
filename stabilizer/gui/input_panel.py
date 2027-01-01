@@ -223,7 +223,7 @@ class WallTable(QWidget):
 
     def __init__(self, form: Form):
         super().__init__()
-        self.form, self._filling = form, False
+        self.form, self._filling, self._bad = form, False, False
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(["y1", "z1", "y2", "z2", "t"])
         self.table.verticalHeader().setDefaultSectionSize(24)
@@ -263,10 +263,19 @@ class WallTable(QWidget):
         try:
             walls[item.row()][item.column()] = number_from(item.text())
         except ValueError:
+            self._bad = True
             self.show_walls(self.form.target)        # neplatné číslo se vrátí na poslední platné
             QMessageBox.warning(self.window(), "STABILIZER", tr("Zadejte číslo."))
             return
         self._put(tuple(map(tuple, walls)))
+
+    def finish(self) -> bool:
+        """Potvrdí rozepsanou buňku; False, když v ní není číslo."""
+        self._bad = False
+        editor = self.table.focusWidget()
+        if editor is not None and editor is not self.table:
+            self.table.setFocus()
+        return not self._bad
 
     def _add(self) -> None:
         walls = self.form.target.walls
@@ -591,8 +600,10 @@ def _is_number(text: str) -> bool:
 
 def _names(head: str, cells: list[str]) -> bool:
     """Je první sloupec s neznámým záhlavím opravdu názvem stavu? Sloupec čísel s cizím záhlavím může být překlep v zatížení."""
-    known = {"", "stav", "název", "zatěžovací stav", "case", "load case", "name", "lc"}
-    return head.casefold() in known or not re.search(r"[\[(]", head) and not all(_is_number(c) for c in cells if c)
+    known = {"", "stav", "název", "zatěžovací stav", "case", "load case", "name", "lc", "č.", "no.", "id", "#"}
+    filled = [c for c in cells if c]
+    return head.casefold() in known or not re.search(r"[\[(]", head) and bool(filled) and not any(
+        _is_number(c) or re.match(r"#[^\W\d]{1,}", c) for c in filled)           # #N/A a jiné chyby Excelu
 
 
 def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case]:
@@ -602,6 +613,7 @@ def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case
     if not rows:
         raise ValueError("")
     width = max(max(i for i, c in enumerate(r) if c) for r in rows) + 1
+    cut = max(map(len, rows)) > width                      # s prázdným sloupcem na konci může být první číslo název
     rows = [(r + [""] * width)[:width] for r in rows]
     symbols = [s for s, _ in columns]
     head = rows[0]
@@ -617,7 +629,7 @@ def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case
         rows = rows[1:]
     elif width == len(columns) + 1:
         order = [None, *range(len(columns))]
-    elif width == len(columns) and all(_is_number(c) for r in rows for c in r):
+    elif width == len(columns) and not cut and all(_is_number(c) for r in rows for c in r):
         order = list(range(width))
     else:
         raise ValueError("\t".join(head))
@@ -887,13 +899,15 @@ class InputPanel(QScrollArea):
         editor = self.cases.focusWidget()
         if editor is not None and editor is not self.cases:
             self.cases.setFocus()
-        return not (self.cases.is_rejected or any(f.is_rejected for f in fields))
+        walls = self.findChildren(WallTable)
+        good = [table.finish() for table in walls]
+        return all(good) and not (self.cases.is_rejected or any(f.is_rejected for f in fields))
 
 
 def _put_flow(part, flow: object):
     """Přepnutí mezi tokem a napětím přepočte zadaná čísla, zatížení dílu se nezmění."""
-    if flow == part.flow or part.t <= 0:
-        return replace(part, flow=flow)
+    if flow == part.flow or part.t <= 0:                   # bez tloušťky nejde přepočítat, jednotka proto zůstane
+        return part
     k = part.t if flow else 1 / part.t
     cases = tuple(replace(c, loads=tuple(float(f"{v * k:.10g}") for v in c.loads)) for c in part.cases)
     return replace(part, flow=flow, cases=cases)

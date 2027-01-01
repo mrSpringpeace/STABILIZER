@@ -67,6 +67,9 @@ def library() -> tuple[Material, ...]:
     return tuple(material_from(m) for m in json.loads(path.read_text(encoding="utf-8")))
 
 
+GAP = 0.013                                    # mezera mezi rozsahy: tabulky mají palce na tři místa, t se k nim zaokrouhlí
+
+
 def find(name: str, thickness: float) -> Material:
     """Materiál knihovny, jehož polotovar má danou tloušťku."""
-    return next(m for m in library() if m.name == name and m.low - 0.05 <= thickness and (not m.high or thickness <= m.high))
+    return next(m for m in library() if m.name == name and m.low - 0.05 <= thickness and (not m.high or thickness <= m.high + GAP))

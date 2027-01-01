@@ -62,11 +62,17 @@ class Strips:
                  held: tuple[tuple[int, int, float], ...] = ()):
         self.section, xy, st = s, [tuple(p) for p in s.points], [float(f) for f in stress]
         self.chains: list[list[int]] = []
+        self.parts: list[list[float]] = []      # poloha uzlů na stěně; řada nýtů dostane uzel přesně ve svém místě
         pieces = []
-        for i, j, t in s.walls:
+        for n, (i, j, t) in enumerate(s.walls):
+            inner = {q / DIV for q in range(1, DIV)}
+            for wall, start, part in held:
+                at = part if s.walls[wall][0] == start else 1 - part
+                if wall == n and min(abs(at - q / DIV) for q in range(DIV + 1)) > 1e-6:
+                    inner.add(at)
+            self.parts.append([0.0, *sorted(inner), 1.0])
             chain = [i]
-            for q in range(1, DIV):
-                f = q / DIV
+            for f in self.parts[-1][1:-1]:
                 xy.append((xy[i][0] * (1 - f) + xy[j][0] * f, xy[i][1] * (1 - f) + xy[j][1] * f))
                 st.append(st[i] * (1 - f) + st[j] * f)
                 chain.append(len(xy) - 1)
@@ -88,8 +94,8 @@ class Strips:
             self.load[at] += turn.T @ load @ turn
 
         for wall, start, part in held:         # řada nýtů drží posun v rovině průřezu, natočení ne
-            chain = self.chains[wall] if s.walls[wall][0] == start else self.chains[wall][::-1]
-            node = chain[min(math.ceil(part * DIV - 1e-6), DIV)]
+            at = part if s.walls[wall][0] == start else 1 - part
+            node = min(zip(self.parts[wall], self.chains[wall], strict=True), key=lambda p: abs(p[0] - at))[1]
             for q in (4 * node, 4 * node + 2):
                 self.k[0][q, q] += 1e6 * self.k[0].diagonal().max()
 
@@ -111,17 +117,18 @@ class Strips:
     def mode(self, length: float) -> Mode:
         _, move = self._solve(length)
         xy, lines = self.section.points, []
-        for chain, (i, j, _) in zip(self.chains, self.section.walls, strict=True):
+        for chain, parts, (i, j, _) in zip(self.chains, self.parts, self.section.walls, strict=True):
             d = xy[j] - xy[i]
-            b = float(np.hypot(*d)) / DIV
-            along, across = d / b / DIV, np.array([-d[1], d[0]]) / b / DIV
+            long = float(np.hypot(*d))
+            along, across = d / long, np.array([-d[1], d[0]]) / long
             start, shift = [], []
             for n, (p, q) in enumerate(zip(chain, chain[1:], strict=False)):
+                b = long * (parts[n + 1] - parts[n])
                 for g in np.linspace(0, 1, 6)[n > 0:]:
                     a, c = move[p][[0, 2]], move[q][[0, 2]]
                     h = (1 - 3 * g ** 2 + 2 * g ** 3, b * (g - 2 * g ** 2 + g ** 3), 3 * g ** 2 - 2 * g ** 3, b * (g ** 3 - g ** 2))
                     w = np.array(h) @ [a @ across, move[p][3], c @ across, move[q][3]]
-                    start.append(xy[i] + d * (n + g) / DIV)
+                    start.append(xy[i] + d * (parts[n] + g * (parts[n + 1] - parts[n])))
                     shift.append(along * ((a * (1 - g) + c * g) @ along) + across * w)
             lines.append((np.array(start), np.array(shift)))
         most = max(float(np.hypot(*s.T).max()) for _, s in lines)
