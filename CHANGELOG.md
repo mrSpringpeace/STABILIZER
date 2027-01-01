@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.9
+
+An independent check of the 0.12.8 fixes. **Recalculate panels with your own stringer section or with long lips, and webs with flanged
+holes whose Z or U stiffeners are close to the slenderness limit.**
+
+- Skin wrinkling: a stringer web with a joggle, or joined to the foot by a sloped wall, is measured whole; before, only the part below
+  the joggle counted and RF came out too high
+- Skin wrinkling: an inclined web of two thicknesses and a lip longer than half the web gave too high RF (both new in 0.12.8)
+- A foot between two webs with rounded corners: an empty rivet distance means the middle between the webs
+- Webs with flanged holes: the slenderness limit of Z and U stiffeners takes the outside height; half the thickness of the top flange was
+  missing
+- The required rivet strength says that with shear it may have to be higher
+
 ## 0.12.8
 
 An independent check of the 0.12.7 fixes. **Recalculate panels with your own stringer section.**

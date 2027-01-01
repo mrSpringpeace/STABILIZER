@@ -9,6 +9,7 @@ import pytest
 
 from stabilizer.calc import panel as pn
 from stabilizer.calc import tension as dt
+from stabilizer.calc.lightened import legs
 from stabilizer.calc.result import BAD, BEYOND, OK, OPEN, worst_cases
 from stabilizer.calc.solve import solve_part
 from stabilizer.gui.drawing import moved_lines
@@ -776,6 +777,11 @@ def test_thinner_foot_beyond_the_rivets_does_not_help():
 
 def test_foot_between_two_webs_does_not_depend_on_the_order():
     feet = (((0, 0, 16, 0, 1.6), (16, 0, 32, 0, 1.5)), ((32, 0, 16, 0, 1.5), (16, 0, 0, 0, 1.6)))
+    bent = _new("panel", shape="own", b=130, t=1.6, length=200, pull=2500, walls=(
+        (0, 30, 0, 3, 1.6), (0, 3, 3, 0, 1.6), (3, 0, 18, 0, 1.6), (18, 0, 18, 30, 1.6)))
+    turned = replace(bent, walls=tuple((-a, b, -c, d, t) for a, b, c, d, t in bent.walls))
+    a, b = (run(p, (200, 0, 20))[1]["bending"].rf for p in (bent, turned))
+    assert bent.rows[0].width == 18 and a == pytest.approx(b)
     for offset in (0, 10, 24):
         a, b = (run(_new("panel", shape="own", walls=(*foot, (0, 0, 0, 25, .9), (32, 0, 32, 25, 1.6)), t=2, b=70, length=200, pull=2500,
                          offset=offset), (350, 0, 0))[1]["wrinkling"] for foot in feet)
@@ -818,3 +824,66 @@ def test_damaged_file_without_parts_keeps_the_open_project(app, tmp_path):
         with pytest.raises(FileError):
             session.open(path)
         assert session.part.KIND == "plate" and session.case_result
+
+
+@pytest.mark.parametrize("web", [
+    ((0, 0, 0, 12), (0, 12, 3, 15), (3, 15, 3, 32)), ((0, 0, 0, 12), (0, 12, 5, 15), (5, 15, 5, 32)),
+    ((0, 0, 0, 12), (0, 12, 2, 16), (2, 16, 2, 32)), ((0, 0, 0, 25), (0, 25, 3, 28), (3, 28, 3, 32)),
+    tuple((0, z, 0, z + 4) for z in range(0, 32, 4))])
+def test_joggled_web_is_measured_whole(web):
+    """Prolomení stojinu nepodepře a nýty se měří od její části u paty."""
+    end = web[-1][2]
+    part = _new("panel", shape="own", walls=((0, 0, 20, 0, 1.6), *((*w, 1.2) for w in web), (end, 32, end - 18, 32, 1.6)), b=140, t=1.6,
+                length=300, pull=3000)
+    v = run(part, (150, 0, 0))[1]["wrinkling"].sheet.values
+    assert (v["b_w"], v["b_o"], v["t_w"]) == pytest.approx((32, 10, 1.2))
+
+
+def test_sloped_wall_between_foot_and_web_counts_as_web():
+    walls = ((0, 0, 20, 0, 1.6), (0, 0, -10, 6, 1.6), (-10, 6, -10, 30, 1.2), (-10, 30, -25, 30, 1.6))
+    v = run(_new("panel", shape="own", walls=walls, b=140, t=1.6, length=300, pull=3000), (150, 0, 0))[1]["wrinkling"].sheet.values
+    assert (v["b_w"], v["b_o"], v["t_w"]) == pytest.approx((24 + math.hypot(10, 6), 10, 1.2))
+
+
+def test_inclined_web_of_two_thicknesses_is_one_web():
+    """Klobouk se stojinou pod 40°: rozhoduje celá délka a tenčí kus."""
+    walls = ((-25, 0, 0, 0, 1.6), (0, 0, 12, 10, 1.6), (12, 10, 30, 25, .9), (30, 25, 48, 25, 1.6), (48, 25, 66, 10, .9),
+             (66, 10, 78, 0, 1.6), (78, 0, 103, 0, 1.6))
+    state, checks = run(_new("panel", shape="own", walls=walls, b=140, t=2.5, length=200, pull=2500), (435, 0, 0))
+    v = checks["wrinkling"].sheet.values
+    assert state == BAD and (v["b_w"], v["t_w"], v["b_o"]) == pytest.approx((math.hypot(30, 25), .9, 12.5))
+
+
+def test_long_lip_near_the_rivets_does_not_replace_the_web():
+    part = _new("panel", shape="Z", h=22, b1=15, b2=24, c2=12, tw=.9, t1=1.6, t2=1.6, t=2, b=80, length=200, pull=2500, offset=14)
+    state, checks = run(part, (400, 0, 0))
+    v = checks["wrinkling"].sheet.values
+    assert state == BAD and (v["b_w"], v["t_w"], v["b_o"]) == pytest.approx((20.4, .9, 14))
+
+
+def test_empty_rivet_distance_is_the_middle_between_rounded_webs():
+    walls = ((0, 3, 3, 0, 1.6), (3, 0, 29, 0, 1.6), (29, 0, 32, 3, 1.6), (0, 3, 0, 24, .9), (32, 3, 32, 24, 1.6))
+    part = _new("panel", shape="own", walls=walls, b=70, t=2, length=200, pull=2500)
+    assert part.rows[0].y == pytest.approx(replace(part, offset=16).rows[0].y)
+
+
+def test_web_that_returns_after_a_joggle_is_measured_whole():
+    walls = ((0, 0, 24, 0, 1.6), (0, 0, 0, 10, .9), (0, 10, 3, 12, .9), (3, 12, 3, 18, .9), (3, 18, 0, 20, .9), (0, 20, 0, 30, .9),
+             (0, 30, -16, 30, 1.6))
+    state, checks = run(_new("panel", shape="own", walls=walls, b=70, t=2, length=200, pull=2500), (445, 0, 0))
+    assert state == BAD and checks["wrinkling"].sheet.values["b_w"] == pytest.approx(30)
+
+
+@pytest.mark.parametrize("shape", ["L", "Z", "U"])
+def test_slenderness_limit_takes_outside_dimensions(shape):
+    """Lemované otvory: výška i pata výztuhy se měří přes vnější líce, jak jsou zadané."""
+    part = book(shape=shape, h=39, b1=25.4)
+    assert legs(part) == pytest.approx((25.4, 39)) and run(part)[0] == BEYOND and run(replace(part, h=37))[0] != BEYOND
+
+
+def test_asked_rivet_strength_warns_about_shear():
+    part = _new("panel", b=80, t=1.6, length=400, tw=1.6, rib=200)
+    for key, loads in (("bending", (100, 120, -30)), ("shear", (100, 120, -30)), ("bending", (100, 0, -30))):
+        text = say(run(part, loads, required=1.1)[1][key].reason)
+        assert "367" in text and ("se smykem může být potřeba víc" in text) == bool(loads[1])
+    assert run(replace(part, pull=367), (100, 0, -30), required=1.1)[0] == OK

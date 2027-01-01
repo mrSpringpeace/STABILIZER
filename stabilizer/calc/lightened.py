@@ -55,7 +55,10 @@ def legs(part: Girder) -> tuple[float, float]:
     """Šířka paty a výška výztuhy přes vnější líce."""
     s = part.section
     left, right = part.feet
-    return right - left + part.foot / 2, float(np.ptp(s.points[:, 1])) + part.foot / 2
+    top = float(s.points[:, 1].max()) - 1e-3
+    flange = max((t for a, b, t in s.walls if min(s.points[a][1], s.points[b][1]) > top), default=0.0)
+    lip = (part.t2 or part.t1 or part.tw) if part.c2 and part.shape != "L" else 0.0
+    return right - left + (part.rows[0].stem.t + lip) / 2, float(np.ptp(s.points[:, 1])) + (part.foot + flange) / 2
 
 
 def outside(part: Girder) -> Note | None:

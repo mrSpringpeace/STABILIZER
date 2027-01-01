@@ -588,7 +588,10 @@ def _wrinkled(part: Panel, flow: float, project: Project, air: float, row: Row, 
     return judged("wrinkling", WRINKLING, ULTIMATE, rf, project.required, sheet)
 
 
-def _weak(sheet: Sheet) -> Note:
+def _weak(sheet: Sheet, sheared: bool = False) -> Note:
+    if sheared:
+        return N_("Zadejte únosnost nýtu v tahu. Pro zadané zatížení bez smyku musí jeden nýt unést aspoň {p} N, se smykem může být "
+                  "potřeba víc.", p=math.ceil(sheet.values["P_m"]))
     return N_("Zadejte únosnost nýtu v tahu. Pro zadané zatížení musí jeden nýt unést aspoň {p} N.", p=math.ceil(sheet.values["P_m"]))
 
 
@@ -1224,6 +1227,8 @@ def check(part: Panel, loads: tuple[float, ...], project: Project) -> list[Check
             pressed.append(min(bent, key=_worse))
             if pressed[-1].sheet.values.get("F_3") != basis[2].sheet.values.get("F_w"):
                 pressed[-1].sheet.note(N_("V ohybu rozhodují nýty v jiném místě paty, než které ukazuje list Zvlnění potahu."))
+    if shear:
+        pressed = [replace(c, reason=_weak(c.sheet, True)) if c.state == OPEN and "P_m" in c.sheet.values else c for c in pressed]
     out += pressed
     if air < 0:
         out.append(suction(part, air, project))

@@ -1713,4 +1713,7 @@ EN: dict[str, str] = {
     "vychází RF {x}": "RF is {x}",
     "Citlivost na exponent n: když je {s:g}krát menší, {a}; když je {s:g}krát větší, {b}.":
         "Sensitivity to the exponent n: when it is {s:g} times smaller, {a}; when it is {s:g} times larger, {b}.",
+    "Zadejte únosnost nýtu v tahu. Pro zadané zatížení bez smyku musí jeden nýt unést aspoň {p} N, se smykem může být potřeba víc.":
+        ("Enter the tensile strength of the rivet. For the given load without shear one rivet must carry at least {p} N; with shear it "
+         "may have to be more."),
 }
