@@ -8,7 +8,17 @@ STABILIZER finds when it starts to buckle, whether it carries the ultimate load,
 
 Python · PySide6 · NumPy · SciPy · python-docx.
 
-**In development.** Functions, results and the project file format may still change between versions.
+**In development.** Functions, results and the project file format may still change between versions. Please try it on parts
+whose answer you know and tell us what does not fit: a part you could not enter, a result you do not trust, an unclear text.
+
+[![Discord](https://img.shields.io/badge/Discord-join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/qHYEwrkfWm)
+
+> ⚠️ This repository is **read-only**. [Issues](https://github.com/mrSpringpeace/STABILIZER/issues) are welcome, but external pull
+> requests are not accepted at this time.
+>
+> 💬 Questions, feedback or ideas? Join the [Discord server](https://discord.gg/qHYEwrkfWm), shared with
+> [BEAMER](https://github.com/mrSpringpeace/BEAMER), [SECTIONER](https://github.com/mrSpringpeace/SECTIONER) and
+> [LUGGER](https://github.com/mrSpringpeace/LUGGER).
 
 ![STABILIZER – a web panel in shear and bending: the input, the buckled shape and the results](assets/window.png)
 

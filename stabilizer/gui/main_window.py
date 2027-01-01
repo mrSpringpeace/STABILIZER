@@ -436,7 +436,9 @@ class MainWindow(QMainWindow):
 
     def about(self) -> None:
         text = f"<b>STABILIZER {__version__}</b><p>" + tr("Stabilita tenkostěnných kovových dílů.") + "</p><p>" + tr(
-            "Výsledky před použitím ověřte nezávislým výpočtem.") + "</p>"
+            "Výsledky před použitím ověřte nezávislým výpočtem.") + "</p><p>" + tr(
+            "Program je ve vývoji. Napište nám, co v něm nesedí nebo chybí:") + (
+            ' <a href="https://github.com/mrSpringpeace/STABILIZER/issues">GitHub</a>, <a href="https://discord.gg/qHYEwrkfWm">Discord</a></p>')
         licenses = EXAMPLE_DIR.parent / "THIRD_PARTY_LICENSES.txt"
         if licenses.exists():
             text += f'<p><a href="{licenses.as_uri()}">{tr("Licence použitých knihoven")}</a></p>'
