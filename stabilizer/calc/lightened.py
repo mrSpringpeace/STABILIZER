@@ -130,7 +130,12 @@ def upright(part: Girder, q: float, project: Project) -> Check:
     sheet.head(N_("Výztuha"))
     sheet.given("A_s", part.section.area, "mm²", N_("plocha výztuhy ze střednic stěn"))
     sheet.calc("A_m", "(0.385 - 0.08*(d_c/h_c)**3)*d_c*t", "mm²", N_("nejmenší plocha výztuhy"), N_("Niu, rov. 13.3.2, str. 541"))
-    sheet.given("I_s", part.section.iy, "mm⁴", N_("moment setrvačnosti výztuhy k vlastnímu těžišti, ohyb ze stojiny"))
+    if part.double:
+        sheet.given("I_1", part.section.iy, "mm⁴", N_("moment setrvačnosti výztuhy k vlastnímu těžišti, ohyb ze stojiny"))
+        sheet.given("e", part.arm, "mm", N_("těžiště výztuhy od střední roviny stojiny"))
+        sheet.calc("I_s", "2*(I_1 + A_s*e**2)", "mm⁴", N_("moment setrvačnosti dvojice výztuh ke střední rovině stojiny"))
+    else:
+        sheet.given("I_s", part.section.iy, "mm⁴", N_("moment setrvačnosti výztuhy k vlastnímu těžišti, ohyb ze stojiny"))
     _level(sheet, project)
     sheet.given("E_m", 1e8 * KSI / 1000, "MPa", N_("konstanta vzorce, 10⁸ psi"), N_("Niu, rov. 13.3.3, str. 541"))
     sheet.calc("I_m", "j_u*q*d_c*h_c**3/(E_m*(h_c - D))", "mm⁴", N_("nejmenší moment setrvačnosti"), N_("Niu, rov. 13.3.3, str. 541"))

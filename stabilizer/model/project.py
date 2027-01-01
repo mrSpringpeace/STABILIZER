@@ -215,8 +215,8 @@ class Shaped(Part):
                      "loop": N_("Vlastní průřez musí být otevřený. Pro uzavřený použijte trubku z nabídky."),
                      "apart": N_("Stěny průřezu na sebe nenavazují. Souřadnice společných bodů musí být stejné."),
                      "cross": N_("Stěny průřezu se kříží mimo zadané body. Rozdělte je v průsečíku.")}[why]]
-        elif len(section(lines).walls) < 2 or min(section(lines).iy, section(lines).iz) < 1e-6 * section(lines).area:
-            return [N_("Průřez musí mít aspoň dvě stěny, které neleží v jedné přímce.")]
+        elif len(section(lines).plain().walls) < 2 or min(section(lines).iy, section(lines).iz) < 1e-6 * section(lines).area:
+            return [N_("Průřez musí mít roh, ve kterém se stěny odkloní aspoň o 15°.")]
         return []
 
     def _flipped(self) -> bool:

@@ -112,7 +112,7 @@ class Strips:
         factor, move = self._solve(length)
         size = np.hypot(move[:, 0], move[:, 2])
         plain = self.section.plain()
-        corners = [i for i in range(len(plain.points)) if plain.degree(i) > 1]
+        corners = [i for i in range(len(plain.points)) if plain.degree(i) > 1] or list(range(len(plain.points)))
         return Wave(length, factor, float(size[corners].max() / size.max()))
 
     def mode(self, length: float) -> Mode:

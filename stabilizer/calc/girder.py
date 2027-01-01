@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..i18n import N_, Note
+from ..model.material import Material
 from ..model.project import RIVETS, Girder, Project
 from . import beamcolumn, general, lightened
 from . import plasticity as pl
@@ -449,15 +450,22 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
         _split(sheet, now)
         sheet.note(N_("Slabší nýty snižují únosnost ve vzpěru, je to započítané v listu Vzpěr výztuhy."))
     sheet.head(N_("Boulení mezi nýty výztuhy"))
-    web, foot = (pl.cladding(metal.clad, t) * t for metal, t in ((part.skin, part.t), (part.material, part.foot)))
-    m, thin = (part.skin, web) if web <= foot else (part.material, foot)
-    fcy = m.core if m.clad else m.fcy
-    sheet.given("t_n", thin, "mm", N_("tenčí ze stojiny a paty výztuhy"))
-    sheet.given("E_n", m.e, "MPa", N_("modul pružnosti tenčího plechu"), m.source)
+    def holds(metal: Material, t: float) -> tuple[float, float, float]:
+        """Jmenovité napětí při vyboulení plechu mezi nýty, podíl jádra a mez kluzu jádra."""
+        lam, core = pl.cladding(metal.clad, t), metal.core if metal.clad else metal.fcy
+        elastic = 0.9 * RIVETS[part.rivets] * metal.e * (lam * t / part.pitch) ** 2
+        return lam * min(pl.reduced(elastic, metal.e, core, metal.n), core), lam, core
+    m, thick = min(((part.skin, part.t), (part.material, part.foot)), key=lambda p: holds(*p)[0])
+    _, lam, fcy = holds(m, thick)
+    sheet.given("t_n", lam * thick, "mm", N_("účinná tloušťka slabšího plechu, stojiny nebo paty výztuhy"))
+    sheet.given("E_n", m.e, "MPa", N_("modul pružnosti tohoto plechu"), m.source)
     sheet.given("c", RIVETS[part.rivets], "", N_("vetknutí plechu pod hlavou nýtu"), N_("Niu, str. 613 a 614"))
     sheet.calc("F_r_el", "0.9*c*E_n*(t_n/s)**2", "MPa", N_("pružné napětí při boulení mezi nýty"), N_("Niu, rov. 14.3.1, str. 613"))
     between = sheet.numeric("F_r", min(pl.reduced(sheet.values["F_r_el"], m.e, fcy, m.n), fcy), "MPa",
                             N_("skutečné napětí, řešení rovnice F = η · F_el"), pl.ETA_C)
+    if m.clad:
+        sheet.given("lam_n", lam, "", N_("redukce tloušťky plátováním"), N_("Niu, obr. 11.2.6, str. 458"))
+        between = sheet.calc("F_rn", "lam_n*F_r", "MPa", N_("kritické napětí vztažené na celou tloušťku"))
     sheet.numeric("s_m", now.top(1.0), "MPa", N_("největší napětí výztuhy při početním zatížení"),
                   N_("list Zborcení výztuhy vlnami stojiny"))
     needs = {"a": edge, "b": end, "c": pull}
@@ -670,7 +678,7 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
     first = onset_check(project, part, sheet, x, shape, None, ONSET)
     buckled = x < project.stays_flat
     now = Tensioned(part, q * project.to_ultimate, min(between, whole))
-    extra = {"flanged": (lightened.strength,), "ring": (lightened.ring,)}.get(part.hole, ())
+    extra = {"flanged": (lightened.strength, lightened.upright), "ring": (lightened.ring,)}.get(part.hole, ())
     around = [run(part, q, project) for run in extra]
     if buckled and whole < between:
         out = _start(part, q)
@@ -687,7 +695,7 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
         early = [c for c in sure if c.state == BAD and c.rf is not None and c.rf < x / project.to_ultimate]
         return [first, unjudged("post", POST, ULTIMATE, trouble, BEYOND), *early]    # co nevyhoví už před vyboulením, platí
     if not trouble and whole >= between:
-        out = [lightened.collapse(part, q, project), lightened.upright(part, q, project)] if flanged else [web(now, project)]
+        out = [lightened.collapse(part, q, project)] if flanged else [web(now, project)]
         out += around
         out += [forced(now, project), column(now, project), rivets(now, project, True), chord(now, moment, project, True)]
         last = end(now, project)

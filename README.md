@@ -99,7 +99,7 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 | Web with flanged holes between stiffeners, RF | Niu, p. 545 | 1.02 | 1.02 |
 | The same beam, rivets in the flange / at the stiffener end | Niu, p. 545 | 2 160 lb/in / 1 134 lb | 2 160 lb/in / 1 134 lb |
 | Ring around a hole, sum of thicknesses / force on rivets | Niu, p. 548 | 0.31 in / 19 070 lb | 0.32 in / 19 070 lb |
-| Buckling of a plate with a ring around the hole, 2 tests, to a plate without a hole | NASA CR-132548 | 1.69 / 0.93 | 0.81 / 0.69 |
+| Buckling of a plate with a ring around the hole, 2 tests, to a plate without a hole | NASA CR-132548 | 1.69 / 0.93 | 0.83 / 0.71 |
 | Panel stringer in diagonal tension, peak to average stress | Niu, p. 518 | 1.22 | 1.22 |
 | Cylinder in torsion, stringer stress at failure | NACA TN 2661, example 1 | 20.6 ksi, measured 20.2 | 20.7 ksi |
 | The same cylinder with compression, stringer stress from the axial load | NACA TN 2661, example 2 | 10.55 ksi | 10.54 ksi |

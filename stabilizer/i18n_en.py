@@ -407,7 +407,6 @@ EN: dict[str, str] = {
     "Prázdné pole znamená stejně jako předchozí.": "An empty field means the same as the previous one.",
     "Průřez": "Section",
     "Průřez a materiál": "Section and material",
-    "Průřez musí mít aspoň dvě stěny, které neleží v jedné přímce.": "The section needs at least two walls that do not lie on one line.",
     "Průřez není nikde tlačený.": "No part of the section is compressed.",
     "Pět sloupců ze schránky: y1, z1, y2, z2, t v mm.": "Five columns from the clipboard: y1, z1, y2, z2, t in mm.",
     "Přidat stěnu": "Add wall",
@@ -1127,7 +1126,6 @@ EN: dict[str, str] = {
     "list Zborcení výztuhy vlnami stojiny": "sheet Forced crippling of the stiffener",
     "materiál stojiny": "web material",
     "mez kluzu stojiny v tahu": "tensile yield stress of the web",
-    "modul pružnosti tenčího plechu": "modulus of elasticity of the thinner sheet",
     "moment setrvačnosti výztuhy s plechem šířky b": "moment of inertia of the stiffener with sheet of width b",
     "místní ohyb pásnice nad výztuhou, uprostřed pole poloviční": "local bending of the flange over a stiffener, half of it at mid-panel",
     "napětí pro vzpěr": "stress for column buckling",
@@ -1189,7 +1187,6 @@ EN: dict[str, str] = {
     "strany výztuh": "stiffener sides",
     "síla výztuhy do pásnice": "force from the stiffener into the flange",
     "tangens úhlu diagonálního tahu, z rovnosti přetvoření": "tangent of the diagonal tension angle, from equal strains",
-    "tenčí ze stojiny a paty výztuhy": "the thinner of the web and the stiffener foot",
     "tlak v pásnici navíc k ohybu nosníku": "compression in the flange on top of beam bending",
     "tlak v pásnici žebra od diagonálního tahu": "compression in the rib flange from diagonal tension",
     "tlak ve výztuze od diagonálního tahu": "compression in the stringer from diagonal tension",
@@ -1683,4 +1680,8 @@ EN: dict[str, str] = {
     "kritické napětí vztažené na celou tloušťku": "critical stress referred to the full thickness",
     "ohyb od tlaku na potah v nejvíc namáhaném místě potahu, tlak kladně, přepočtený z {x:.2f}násobku provozního zatížení":
         "bending by pressure on the skin at its most stressed point, compression positive, scaled from {x:.2f} times the limit load",
+    "účinná tloušťka slabšího plechu, stojiny nebo paty výztuhy": "effective thickness of the weaker sheet, web or stiffener foot",
+    "modul pružnosti tohoto plechu": "modulus of elasticity of this sheet",
+    "moment setrvačnosti dvojice výztuh ke střední rovině stojiny": "moment of inertia of the stiffener pair about the web mid-plane",
+    "Průřez musí mít roh, ve kterém se stěny odkloní aspoň o 15°.": "The section needs a corner where the walls turn by at least 15°.",
 }

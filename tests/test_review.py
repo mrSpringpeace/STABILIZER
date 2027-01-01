@@ -11,6 +11,7 @@ from stabilizer.calc.solve import solve_part
 from stabilizer.gui.input_panel import _put_flow, _with_shape, read_rows
 from stabilizer.gui.sheet_view import rows
 from stabilizer.model.material import find
+from stabilizer.model.new import new_part
 from stabilizer.model.project import Case, Plate, Profile, Project, Web
 from tests.test_fuselage import SIDE
 from tests.test_lightened import book, donut
@@ -442,3 +443,40 @@ def test_traces_of_shear_with_pressure_do_not_crash():
     part = replace(ZED, onset="ultimate", rib=500)
     found = [run(part, (300, shear, 10))[1]["onset"].rf for shear in (0, 1e-5, 1e-4, 1e-3)]
     assert found == pytest.approx([found[0]] * 4, rel=1e-4)
+
+
+# páté kolo
+
+@pytest.mark.parametrize("walls", [((0, 0, 20, 2, 2), (20, 2, 40, 0, 2)), ((0, 0, 40, 0, 2),), ((0, 0, 20, 0, 2), (20, 0, 40, 0, 1.5))])
+def test_nearly_flat_sections_are_refused(walls):
+    part = Profile(name="V", material=PLATE.material, cases=(), shape="own", walls=walls, h=0, b1=0, tw=0, length=100, onset="ultimate")
+    assert any("15°" in str(n) for n in part.problems())
+    bent = replace(part, walls=((0, 0, 20, 7, 2), (20, 7, 40, 0, 2)))
+    for loads in ((500, 0, 0), (500, 1, 1), (-500, 1, 0)):
+        assert run(bent, loads)[1]
+
+
+def test_soft_stiffener_beside_flanged_holes_fails_also_outside_the_method():
+    """Niu, rov. 13.3.3: I_s = 1908 mm⁴, potřeba je 2256 mm⁴."""
+    part = book(h=15, b=150, d=100, material=find("7075-T6", 3.175), skin=find("7075-T6", 2.159), chord=find("7075-T6", 4),
+                onset="ultimate")
+    for other in (part, replace(part, rivets="countersunk"), replace(part, pitch=40)):
+        state, checks = run(other, (75, 0))
+        assert state == BAD and checks["stiffness"].rf == pytest.approx(0.8456, rel=1e-3)
+
+
+def test_clad_sheet_between_rivets_buckles_at_the_core_stress():
+    clad = find("2024-T3 Alclad", 1)
+    part = replace(new_part("girder", "G", "S"), material=clad, tw=1, onset="percent", percent=20, end="inner", crush=200, modulus=1200,
+                   pull=4500, joint=8000, seam=200, b=180, pitch=45, rivets="brazier")
+    found = run(part, (116, 0))[1]["rivets"]
+    v = found.sheet.values
+    assert found.rf == pytest.approx(0.961, rel=2e-3) and v["F_rn"] == pytest.approx(0.9 * v["F_r"])
+
+
+@pytest.mark.parametrize("loads", [(60, 0, 0, 0), (60, 0, 0, 40), (0, 0, 0, 80), (30, 30, 20, 20)])
+def test_clad_plate_buckles_like_its_core(loads):
+    clad = find("2024-T3 Alclad", 1)
+    core = replace(clad, name="core", clad="", fcy=clad.core, core=0.0)
+    part = replace(PLATE, a=100, b=60, t=1, material=clad)
+    assert run(part, loads)[1]["onset"].rf == pytest.approx(run(replace(part, t=0.9, material=core), loads)[1]["onset"].rf)

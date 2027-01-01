@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.4
+
+- Webs with flanged holes: the smallest stiffness of the stiffener is checked also when the web does not buckle and the rest of the
+  method does not apply, for example with countersunk rivets; such a part could pass before
+- Webs with stiffeners: clad sheet between the rivets of a stiffener buckles at the stress in its core, RF of this check is up to
+  10 % lower; the weaker of the web and the foot decides, not the thinner
+- A section whose walls turn by less than 15° at every corner is refused; 0.12.3 crashed on it
+
 ## 0.12.3
 
 A fourth round of the review found 10 more cases. **Recalculate parts from older versions.**
