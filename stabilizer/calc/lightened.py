@@ -78,8 +78,9 @@ def outside(part: Girder) -> Note | None:
     need = (0.385 - 0.08 * (b / h) ** 3) * b * t
     if part.section.area < need:
         return SMALL[0], {"a": need}
-    for name, value, most in zip(("b1/t", "h/t"), legs(part), (FOOT, LEG), strict=True):
-        slim, most = value / part.foot, float(np.interp(part.foot / INCH, THICK, most))
+    names = "b2/t" if part.shape != "L" and part.b2 else "b1/t", "h/t"
+    for name, value, thick, most in zip(names, legs(part), (part.foot, part.rows[0].stem.t), (FOOT, LEG), strict=True):
+        slim, most = value / thick, float(np.interp(thick / INCH, THICK, most))
         if slim > most + 1e-9:
             return N_("Stěna výztuhy je moc štíhlá: {n} = {v:.1f}, postup dovoluje nejvýš {m:.1f}.", n=name, v=slim, m=most)
     return None

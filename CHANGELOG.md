@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.10
+
+An independent check of the 0.12.9 fixes. **Recalculate panels with your own stringer section or with long lips, and webs with flanged
+holes whose stiffeners have an upright thinner than the foot.**
+
+- Skin wrinkling: a web is every wall that climbs from the foot, so a wide joggle and a sloped transition of two thicknesses are measured
+  whole; before, RF came out too high
+- Skin wrinkling: a shallow hat with lips was measured over the crown up to the opposite lip (new in 0.12.9), and a lip almost as high as
+  the web still replaced it
+- Webs with flanged holes: the slenderness of the upright takes its own thickness, not the thickness of the foot, and the message names
+  the right flange
+- Panels in compression and shear: without the rivet strength the shear check stays open also when only skin wrinkling needs it
+
 ## 0.12.9
 
 An independent check of the 0.12.8 fixes. **Recalculate panels with your own stringer section or with long lips, and webs with flanged

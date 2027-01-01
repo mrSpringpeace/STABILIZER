@@ -1237,9 +1237,9 @@ def check(part: Panel, loads: tuple[float, ...], project: Project) -> list[Check
         # ohyb bez meze při zvlnění zná aspoň horní odhad rezervy; co s ním ve smyku nevyhoví, nevyhoví určitě
         known = [c for c in pressed if c.key != "bending"]
         known += [replace(c, rf=c.sheet.values.get("RF")) if c.rf is None else c for c in bent]
-        sure = {c.key: c for c in pressed}.get("bending")
+        sure = min((c for c in pressed if c.key in ("bending", "wrinkling") and c.rf is None), key=_worse, default=None)
         for c in sheared(part, loads, project, out[0], first, known):
-            if c.key == "shear" and c.state == OK and sure and sure.rf is None and sure.reason:
+            if c.key == "shear" and c.state == OK and sure and sure.reason:
                 c = unjudged("shear", SHEARED, ULTIMATE, sure.reason, sure.state, c.sheet)
             out.append(c)
         if part.radius:

@@ -9,7 +9,7 @@ import pytest
 
 from stabilizer.calc import panel as pn
 from stabilizer.calc import tension as dt
-from stabilizer.calc.lightened import legs
+from stabilizer.calc.lightened import legs, outside
 from stabilizer.calc.result import BAD, BEYOND, OK, OPEN, worst_cases
 from stabilizer.calc.solve import solve_part
 from stabilizer.gui.drawing import moved_lines
@@ -887,3 +887,41 @@ def test_asked_rivet_strength_warns_about_shear():
         text = say(run(part, loads, required=1.1)[1][key].reason)
         assert "367" in text and ("se smykem může být potřeba víc" in text) == bool(loads[1])
     assert run(replace(part, pull=367), (100, 0, -30), required=1.1)[0] == OK
+
+
+@pytest.mark.parametrize(("walls", "options", "flow", "want"), [
+    # plochý klobouk s lemy: stojina končí u vrcholu, nepokračuje přes něj až k protějšímu lemu
+    (((-20, 0, 0, 0, 1.6), (0, 0, 32, 14, 1.2), (32, 14, 54, 14, 1.6), (54, 14, 86, 0, 1.2), (86, 0, 106, 0, 1.6), (-20, 0, -20, 6, 1.6),
+      (106, 0, 106, 6, 1.6)), {"b": 140, "t": 2.4, "pitch": 40, "pull": 550}, 380, (math.hypot(32, 14), 1.2, 10)),
+    # široké prolomení, za kterým stojina pokračuje
+    (((0, 0, -24, 0, 1.6), (0, 0, 0, 13, .9), (0, 13, 8, 16, .9), (8, 16, 8, 32, .9), (8, 32, 26, 32, 1.6)), {}, 410, (32, .9, 12)),
+    # šikmý přechod od paty ze dvou tlouštěk
+    (((0, 0, -24, 0, 1.6), (0, 0, 5, 2, 1.6), (5, 2, 15, 6, .9), (15, 6, 15, 30, 1.2), (15, 30, 33, 30, 1.6)), {"offset": 13}, 410,
+     (24 + math.hypot(15, 6), .9, 13))])
+def test_web_of_own_section_is_found_whole(walls, options, flow, want):
+    part = _new("panel", shape="own", walls=walls, **{"b": 80, "t": 2, "length": 200, "pull": 2500, **options})
+    state, checks = run(part, (flow, 0, 0))
+    v = checks["wrinkling"].sheet.values
+    assert state == BAD and (v["b_w"], v["t_w"], v["b_o"]) == pytest.approx(want)
+
+
+@pytest.mark.parametrize("shape", ["Z", "U"])
+def test_lip_as_high_as_the_web_is_still_a_lip(shape):
+    part = _new("panel", shape=shape, h=26, b1=15, b2=24, c2=23, tw=.9, t1=1.4, t2=1.6, t=2, b=80, length=200, pull=2500, offset=14)
+    state, checks = run(part, (450, 0, 0))
+    v = checks["wrinkling"].sheet.values
+    assert state == BAD and (v["b_w"], v["t_w"], v["b_o"]) == pytest.approx((24.5, .9, 14))
+
+
+@pytest.mark.parametrize(("sizes", "name", "slim"), [
+    ({"shape": "L", "h": 36, "b1": 28.5, "tw": 2.4, "t1": 3.2}, "h/t", "15"),
+    ({"shape": "Z", "h": 35, "b1": 20, "b2": 30, "tw": 3.175}, "b2/t", "9")])
+def test_slenderness_takes_the_thickness_and_name_of_its_own_wall(sizes, name, slim):
+    trouble = outside(book(**sizes))
+    assert trouble and f"{name} = {slim}" in say(trouble)
+
+
+def test_shear_stays_open_when_wrinkling_lacks_the_rivet_strength():
+    part = _new("panel", b=80, t=1.6, length=400, tw=1.6, rib=200)
+    assert run(part, (100, 120, 0), required=1.1)[1]["shear"].state == OPEN
+    assert [run(replace(part, pull=p), (100, 120, 0), required=1.1)[1]["shear"].state for p in (239, 250)] == [BAD, OK]

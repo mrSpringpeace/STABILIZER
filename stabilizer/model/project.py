@@ -254,47 +254,53 @@ class Stem:
     root: float                                # kde její střednice protne patu, od těžiště výztuhy
     height: float
     t: float
+    free: bool = False                         # nahoře na ni nic nenavazuje
 
 
 def stem(s: Section, node: int) -> Stem | None:
     """Nejvyšší stojina, která z bodu paty vede nahoru; None, když tam žádná není.
 
-    Od paty se jde po stěnách. Mírné kusy krátké proti stojině jsou zaoblení nebo prolomení, delší je už pásnice.
+    Stojina jsou všechny stěny, po kterých se od paty stoupá. Mírná stěna v ní smí být jen jako zaoblení, prolomení,
+    nebo jako přechod od paty; jinak je to už pásnice. Poloha a výška se berou, jako by rohy byly ostré.
     """
     low = float(s.points[:, 1].min())
 
     def follow(wall: int) -> Stem:
-        at, seen, path = node, set(), []                                      # stěna, délka, stoupání, strmá (nad 27°), konec
+        at, seen, path = node, set(), []                                      # stěna, délka, stoupání, jestli je strmá (nad 27°)
         while wall not in seen:
             seen.add(wall)
             far = next(n for n in s.walls[wall][:2] if n != at)
             dy, dz = s.points[far] - s.points[at]
-            path.append((wall, s.width(wall), float(dz), abs(dz) > 0.5 * abs(dy), float(s.points[far][1])))
+            if dz < -1e-3:
+                break
+            path.append((wall, s.width(wall), float(dz), dz > 0.5 * abs(dy)))
             more = [i for i, w in enumerate(s.walls) if far in w[:2] and i != wall]
             if len(more) != 1:
                 break
             at, wall = far, more[0]
-        short = SHORT * sum(size for _, size, dz, steep, _ in path if steep and dz > 0)
-        web, before, length, top = [], 0.0, 0.0, low
-        for i, size, dz, steep, z in path:
-            if web and (size > short if not steep else dz < 0):
-                break
-            length += size
-            if steep:
-                web.append((i, size, dz))
-            elif not web:
-                before += size
-            top = max(top, z) if web else low
+        runs = [(steep, list(group)) for steep, group in itertools.groupby(path, key=lambda p: p[3])]
+        long = [sum(p[1] for p in group) for _, group in runs]
+        short = SHORT * sum(size for (steep, _), size in zip(runs, long, strict=True) if steep)
+        web, main = [], []                                                    # main: bez zaoblení a prolomení
+        for k, (steep, group) in enumerate(runs):
+            if not steep and web:
+                after = long[k + 1] if k + 1 < len(runs) else 0.0
+                if after < long[k] or long[k] > (long[k - 1] + after) / 3:    # dál už nestoupá dost, je to pásnice
+                    web += itertools.takewhile(lambda p: p[2] > 0 and p[1] <= short, group)
+                    break
+            web += group
+            main += [p for p in group if steep and p[1] > short]
         root = float(s.points[node][0])
-        if not web:                                                           # velmi šikmá stojina
+        if not any(p[3] for p in web):                                        # velmi šikmá stojina
             web = list(itertools.takewhile(lambda p: p[2] > 0.1 * p[1], path)) or path[:1]
-            return Stem(root, sum(p[1] for p in web), min(s.walls[p[0]][2] for p in web))
-        thin = min(s.walls[p[0]][2] for p in web)
-        if before > short:                                                    # šikmá stěna mezi patou a stojinou se ohýbá s ní
-            return Stem(root, length, min(thin, s.walls[path[0][0]][2]))
-        main = [p for p in web if p[1] > short] or web                        # bez zaoblení
+        free = s.degree(at if dz < -1e-3 else far) == 1 and len(web) == len(path) and dz >= -1e-3
+        gentle = not web[0][3] and sum(p[1] for p in itertools.takewhile(lambda p: not p[3], web)) > short
+        if gentle:                                                            # šikmá stěna u paty se ohýbá se stojinou
+            return Stem(root, sum(p[1] for p in web), min(s.walls[p[0]][2] for p in web), free)
+        main = main or [p for p in web if p[3]]
         (y, z), (y2, z2) = s.ends(main[0][0])
-        return Stem(float(y + (low - z) * (y2 - y) / (z2 - z)), (top - low) * sum(p[1] for p in main) / sum(p[2] for p in main), thin)
+        rise, slant = sum(p[2] for p in web), sum(p[1] for p in main) / sum(p[2] for p in main)
+        return Stem(float(y + (low - z) * (y2 - y) / (z2 - z)), rise * slant, min(s.walls[p[0]][2] for p in web), free)
     rising = (i for i, w in enumerate(s.walls) if node in w[:2] and max(s.points[n][1] for n in w[:2]) > low + 1e-3)
     return max((follow(i) for i in rising), key=lambda v: v.height, default=None)
 
@@ -355,7 +361,8 @@ class Stiffened(Shaped):
                     chain.append(near[0])
                     left.remove(near[0])
             webs = [(w, m) for n, m in (ends, ends[::-1]) if (w := stem(s, n))]
-            webs.sort(key=lambda v: (-round(v[0].height, 6), v[0].t, v[0].root))
+            tall = max((w.height for w, _ in webs), default=0.0)              # volná stěna na konci paty je lem, i když je vysoká
+            webs.sort(key=lambda v: (v[0].free or v[0].height < 0.5 * tall, -round(v[0].height, 6), v[0].t, v[0].root))
             if webs:
                 web, end = webs[0][0], webs[1][0].root if len(webs) > 1 else float(s.points[webs[0][1]][0])
                 y = web.root + math.copysign(self.offset or abs(end - web.root) / 2, end - web.root)
@@ -364,7 +371,7 @@ class Stiffened(Shaped):
                 a, b = spans[wall]
                 near = [w for w, _ in webs if w.height >= 0.5 * web.height]
                 least = min(abs(y - w.root) for w in near)
-                lip = min(w.height for w in near) < 0.9 * web.height          # lem na konci paty hlavní stojinu nenahradí
+                lip = any(w.free > web.free or w.height < 0.9 * web.height for w in near)             # ten hlavní stojinu nenahradí
                 holds = [(w, t) for w in near if abs(y - w.root) <= 1.25 * least + EPS or lip and w is web
                          for t in thicknesses(s, chain, *sorted((w.root, y)))]
                 out.append(Row(wall, min(max((y - a) / (b - a), 0.0), 1.0), web, tuple(holds), end, y, min(s.walls[i][2] for i in chain)))
