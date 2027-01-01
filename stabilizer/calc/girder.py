@@ -12,11 +12,11 @@ import numpy as np
 from ..i18n import N_, Note
 from ..model.material import Material
 from ..model.project import RIVETS, Girder, Project
-from . import beamcolumn, general, lightened
+from . import beamcolumn, general, lightened, ritz
 from . import plasticity as pl
 from . import tension as dt
 from .cutout import Hole
-from .plate import buckling, onset_check
+from .plate import RITZ, buckling, onset_check
 from .result import BAD, BEYOND, OK, OPEN, ULTIMATE, Check, judged, unjudged
 from .sheet import Sheet
 
@@ -25,6 +25,7 @@ JOINTS, WHOLE, POST = N_("Nýty"), N_("Vyboulení stojiny i s výztuhami"), N_("
 ONSET = N_("Boulení stojiny")
 CHORD, END = N_("Pásnice"), N_("Konec stojiny")
 LISTED = N_("list Boulení stojiny")
+BENDS = N_("Stojinu vyboulí ohyb nosníku a poddajné výztuhy vlny nezastaví. Pro takový stav nejsou podklady.")
 
 
 @dataclass(frozen=True)
@@ -183,7 +184,7 @@ def _tension(sheet: Sheet, now: Tensioned, project: Project) -> None:
     part = now.part
     sheet.head(N_("Diagonální tah při početním zatížení"))
     sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
-    sheet.given("q_cr", now.q_cr, "N/mm", N_("smykový tok na počátku boulení"), LISTED)
+    sheet.given("q_cr", now.q_cr, "N/mm", N_("smykový tok na počátku boulení bez ohybu nosníku"), LISTED)
     dt.factor_steps(sheet, "j_u*q/q_cr")
     sheet.calc("tau", "j_u*q/t", "MPa", N_("smykové napětí"))
     sheet.given("h_e", part.depth, "mm", N_("výška mezi těžišti pásnic"))
@@ -252,6 +253,28 @@ def onset(sheet: Sheet, part: Girder) -> tuple[float, float, Hole | None]:
     sheet.head(N_("Počátek boulení"))
     sheet.calc("q_cr", "min(q_1, q_g)", "N/mm", N_("smykový tok na počátku boulení"))
     return sheet.values["q_1"], q_g, found
+
+
+def bent(sheet: Sheet, part: Girder, moment: float) -> float:
+    """Násobek zatížení při vyboulení, když se stojina ohýbá s nosníkem. Do vyboulení se protahuje stejně jako pásnice."""
+    sheet.head(N_("Ohyb nosníku ve stojině"))
+    sheet.given("M", abs(moment), "N·m", N_("ohybový moment nosníku v posuzovaném místě"))
+    sheet.given("h_e", part.depth, "mm", N_("výška mezi těžišti pásnic"))
+    sheet.given("A_F", part.cap, "mm²", N_("plocha menší pásnice"))
+    sheet.calc("I_g", "2*A_F*(h_e/2)**2 + t*h_e**3/12", "mm⁴", N_("moment setrvačnosti nosníku s nevyboulenou stojinou"))
+    sheet.calc("f_b", "1000*M*h_c/2/I_g*t/t_e", "MPa", N_("ohybové napětí na okraji stojiny"))
+    v = sheet.values
+    stiff = v["q_1"] <= v["q_g"]                                          # jinak se vlny šíří i přes výztuhy
+    factor = (buckling(max(part.between / part.clear, 0.1), "SSSS", kb=1.0, nu=part.skin.nu).factor if stiff
+              else ritz.strip(-1.0, 1.0, "SS", nu=part.skin.nu).k)
+    sheet.numeric("k_b", factor, "", N_("součinitel boulení ohybem, kloubové okraje"),
+                  RITZ)
+    sheet.calc("F_b_el", "k_b*pi**2*E/(12*(1 - nu**2))*(t_e/h_c)**2" + "*r_d" * bool(part.hole), "MPa",
+               N_("pružné kritické napětí v ohybu, otvor je snižuje nejvýš tolik jako ve smyku") if part.hole
+               else N_("pružné kritické napětí v ohybu"))
+    pl.compression(sheet, "F_b", "F_b_el")
+    return sheet.calc("x_cr", "1/sqrt((q/q_cr)**2 + (f_b/F_b)**2)", "", N_("násobek zadaného zatížení při vyboulení"),
+                      N_("Rs² + Rb² = 1, Niu, obr. 11.5.3"))
 
 
 def outside(part: Girder) -> Note | None:
@@ -390,7 +413,8 @@ def _split(sheet: Sheet, now: Tensioned) -> None:
         sheet.calc("P_a", "P_s*h_U/s", "N", N_("únosnost všech nýtů výztuhy"))
 
 
-def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
+def rivets(now: Tensioned, project: Project, buckled: bool, flat: float) -> Check:
+    """Nýty stojiny; ``flat`` je násobek početního zatížení, při kterém se stojina vyboulí."""
     part, sheet = now.part, _start(now.part, now.q / project.to_ultimate)
     if buckled:
         _upright(sheet, now)
@@ -475,7 +499,7 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
     x = dt.reach(lambda x: max(now.edge(x) / seam, now.end(x) / joint, now.top(x) / between))
     complete = part.seam and part.joint and part.pull and (part.cut or not part.double)
     weak = 0 < part.pull < pull
-    known = min(x, now.q_cr / now.q) if weak else x            # slabé nýty: plech se nesmí vyboulit
+    known = min(x, flat) if weak else x            # slabé nýty: plech se nesmí vyboulit
     if known < project.required and not complete:
         sheet.note(N_("Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je."))
         if weak:
@@ -499,7 +523,7 @@ def rivets(now: Tensioned, project: Project, buckled: bool) -> Check:
     if part.pull >= pull:
         rf = sheet.calc("RF", "x_n", "", N_("rezerva nýtů"))
     else:
-        sheet.given("x_b", now.q_cr / now.q, "", N_("násobek početního zatížení při vyboulení stojiny"), LISTED)
+        sheet.given("x_b", flat, "", N_("násobek početního zatížení při vyboulení stojiny"), LISTED)
         rf = sheet.calc("RF", "min(x_n, x_b)", "", N_("rezerva nýtů"))
     return judged("rivets", JOINTS, ULTIMATE, rf, project.required, sheet)
 
@@ -663,43 +687,86 @@ def _bay(now: Tensioned, project: Project, sheet: Sheet) -> Check:
 
 def _plain(part: Girder, moment: float, project: Project, x: float, now: Tensioned, around: list[Check]) -> list[Check]:
     """Kontroly, které platí i bez diagonálního tahu."""
-    out = [unbuckled(part, now.q / project.to_ultimate, project, x), *around, rivets(now, project, False),
+    out = [unbuckled(part, now.q / project.to_ultimate, project, x), *around, rivets(now, project, False, x / project.to_ultimate),
            chord(now, moment, project, False, x / project.to_ultimate)]
     last = end(now, project) if part.end == "bay" else None  # krajní pole nese smyk, i když se stojina nevyboulí
     return [*out, last] if last else out
 
 
+def _unsheared(now: Tensioned, moment: float, project: Project, flat: float, trouble: Note | None, soft: bool) -> list[Check]:
+    """Samotný ohyb nosníku. Bez smyku nevznikne diagonální tah, podmínky nezávislé na zatížení ale platí stejně jako s ním."""
+    part, out, buckled = now.part, [], flat * project.to_ultimate < project.stays_flat
+    small = lightened.small(part) if part.hole == "flanged" else None
+    if small:
+        out.append(unjudged("stiffness", POST, ULTIMATE, small, BEYOND))
+    wrong = lightened.unfit(part) if part.hole == "ring" else None
+    if wrong:
+        out.append(unjudged("ring", lightened.RING, ULTIMATE, wrong, BEYOND))
+    elif part.hole == "ring" and not part.hold:
+        out.append(unjudged("ring", lightened.RING, ULTIMATE,
+                            N_("Zadejte únosnost nýtů prstence. Bez ní se prstenec nedá započítat do boulení stojiny.")))
+    if buckled and trouble and not (soft and trouble is not BENDS):
+        flange = chord(now, moment, project, False)
+        return [*out, unjudged("post", POST, ULTIMATE, trouble, BEYOND), *([flange] if flange.state == BAD else [])]
+    most = math.inf
+    if soft or trouble:
+        most = flat                                       # za vyboulením podklady nejsou, rezerva dál nesahá
+    else:
+        pinned = rivets(now, project, True, flat)
+        if buckled or part.hole == "flanged" or part.pull and pinned.state != OPEN and pinned.rf == flat:
+            out.append(pinned)
+        elif pinned.state == OPEN:
+            most = flat
+    return [*out, chord(now, moment, project, False, most)]
+
+
 def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Check]:
     q, moment = abs(loads[0]), loads[1]
-    if not q:
-        return [chord(Tensioned(part, 0.0, 1.0), moment, project, False)]
     sheet = _start(part, q)
     between, whole, found = onset(sheet, part)
-    x = sheet.calc("x_cr", "q_cr/q", "", N_("násobek zadaného zatížení při vyboulení"))
-    shape = found or buckling(max(part.between / part.clear, 0.1), "SSSS", nu=part.skin.nu, ks=1.0, shape=True).shape
+    x = bent(sheet, part, moment) if moment else sheet.calc("x_cr", "q_cr/q", "", N_("násobek zadaného zatížení při vyboulení"))
+    alone = min(between, whole) / q if q else math.inf    # vyboulení samotným smykem; ohyb pak převezmou pásnice
+    tau, bend = q / sheet.values["t_e"], sheet.values.get("f_b", 0.0)
+    if whole < between or found and alone > x * math.sqrt(2):
+        shape = None                                      # vlny jdou přes výztuhy, nebo boulí ohyb a tvar s otvorem je jen pro smyk
+    else:
+        most = max(tau, bend)
+        shape = found or buckling(max(part.between / part.clear, 0.1), "SSSS", nu=part.skin.nu, ks=tau / most, kb=bend / most,
+                                  shape=True).shape
     first = onset_check(project, part, sheet, x, shape, None, ONSET)
-    buckled = x < project.stays_flat
+    flat, alone = x / project.to_ultimate, alone / project.to_ultimate           # dál jako násobky početního zatížení
+    buckled, soft, flanged = x < project.stays_flat, whole < between, part.hole == "flanged"
     now = Tensioned(part, q * project.to_ultimate, min(between, whole))
+    trouble = outside(part) or (lightened.outside(part) if flanged else None)
+    if soft and flat < project.required <= alone:
+        trouble = BENDS
+    if not q:
+        return [first, *_unsheared(now, moment, project, flat, trouble, soft)]
     extra = {"flanged": (lightened.strength, lightened.upright), "ring": (lightened.ring,)}.get(part.hole, ())
     around = [run(part, q, project) for run in extra]
-    if buckled and whole < between:
+    # co plyne z rovnováhy, platí i po vyboulení ohybem; až vyboulení smykem síly přeskupí
+    sure = [*around, rivets(now, project, False, flat), chord(now, moment, project, False)]
+    sure += [end(now, project)] if part.end == "bay" else []      # type: ignore[list-item]
+    early = [c for c in sure if c.state == BAD and c.rf is not None and c.rf < alone]
+    if buckled and soft and trouble is not BENDS:
         out = _start(part, q)
         out.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
         out.given("q_g", whole, "N/mm", N_("smykový tok při vyboulení i s výztuhami"), LISTED)
         out.note(N_("Výztuhy jsou poddajné, vyboulí se společně se stojinou a diagonální tah nevznikne."))
-        rf = out.calc("RF", "q_g/(j_u*q)", "", N_("rezerva do vyboulení stojiny i s výztuhami"))
-        return [first, judged("general", WHOLE, ULTIMATE, rf, project.required, out), *_plain(part, moment, project, x, now, around)]
-    flanged = part.hole == "flanged"
-    trouble = outside(part) or (lightened.outside(part) if flanged else None)
+        safe = bool(moment) and flat >= project.required
+        if safe:
+            out.given("x_cr", x, "", N_("násobek zadaného zatížení při vyboulení"), LISTED)
+        rf = out.calc("RF", "x_cr/j_u" if safe else "q_g/(j_u*q)", "", N_("rezerva do vyboulení stojiny i s výztuhami"))
+        failed = [judged("general", WHOLE, ULTIMATE, rf, project.required, out)]
+        if moment and not safe:
+            return [first, *failed, *early]
+        return [first, *failed, *_plain(part, moment, project, x, now, around)]
     if buckled and trouble:
-        sure = [*around, rivets(now, project, False), chord(now, moment, project, False)]
-        sure += [end(now, project)] if part.end == "bay" else []      # type: ignore[list-item]
-        early = [c for c in sure if c.state == BAD and c.rf is not None and c.rf < x / project.to_ultimate]
         return [first, unjudged("post", POST, ULTIMATE, trouble, BEYOND), *early]    # co nevyhoví už před vyboulením, platí
-    if not trouble and whole >= between:
+    if not trouble and not soft:
         out = [lightened.collapse(part, q, project)] if flanged else [web(now, project)]
         out += around
-        out += [forced(now, project), column(now, project), rivets(now, project, True), chord(now, moment, project, True)]
+        out += [forced(now, project), column(now, project), rivets(now, project, True, flat), chord(now, moment, project, True)]
         last = end(now, project)
         out += [last] if last else []
         failed = {c.key: c for c in out if c.state == BAD}   # co nevyhoví ještě před vyboulením, platí i bez zbytku zadání

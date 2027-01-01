@@ -1,6 +1,6 @@
 [project]
 name = "stabilizer"
-version = "0.12.16"
+version = "1.0.0"
 description = "Stability of thin-walled metal parts"
 requires-python = ">=3.12"
 dependencies = ["PySide6_Essentials==6.12.1", "numpy==2.6.0", "scipy==1.18.1"]

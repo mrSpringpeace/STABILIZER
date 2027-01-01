@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0
+
+First public release. An independent review of the whole program came before it. **Recalculate webs with stiffeners that carry a beam moment.**
+
+- The onset of buckling of a web with stiffeners includes the beam bending that the web shares with the flanges. Before, only shear was
+  counted and a web under a large moment could pass although bending alone buckles it. Where bending buckles the web and the stiffeners are
+  too flexible to stop the waves, the ultimate strength is not assessed
+- Where the rivets of the stiffeners cannot hold a buckled web, their RF ends where shear and bending together buckle it, also without shear.
+  The smallest stiffener area at flanged holes is required without shear as well
+- The report lists what the calculation assumes for each kind of part; in the window it is the tooltip of the result. The manual has a new
+  chapter on the limits of the calculation
+- The result says that the computed checks pass, and an incomplete assessment says so first
+- The picture in the report belongs to the governing check when that one has a picture, and the text under it says which check it is
+- A plate under combined load notes when the interaction equation of the handbook is stricter than the direct solution
+- A material that is not from the library gets a note where strengths from tests are selected by the name of the alloy
+- More solved examples of Bruhn among the tests; the About window and the README ask for feedback
+
 ## 0.12.16
 
 - Strength of plates and panel skins at ultimate load: shear is combined with the normal stresses by an ellipse. Before, tension and shear of

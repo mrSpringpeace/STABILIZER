@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from .calc.result import BAD, BEYOND, OK, ONSET, OPEN, ULTIMATE
-from .i18n import tr
+from .i18n import N_, Note, tr
 
 STATES = {OK: "vyhovuje", BAD: "nevyhovuje", BEYOND: "mimo platnost metody", OPEN: "neposouzeno"}
 MARKS = {OK: "●", BAD: "●", BEYOND: "◆", OPEN: "○"}
@@ -33,3 +33,24 @@ def rf_text(rf: float | None) -> str:
 
 def state_text(state: str) -> str:
     return tr(STATES[state])
+
+
+# Co program neumí poznat ze zadání a musí ověřit člověk; prázdný klíč platí pro všechny díly.
+ASSUMED: dict[str, tuple[Note, ...]] = {
+    "plate": (N_("Podepřené okraje zůstanou rovné a vetknuté se nenatočí. Co je drží, posuďte zvlášť."),),
+    "profile": (N_("Prut je rovný a síla působí v těžišti. Prohnutí o 1/500 délky ubere štíhlému prutu asi 13 % únosnosti."),
+                N_("Konce s c nad 1 drží v natočení, zkroucení i deplanaci. Když to není jisté, zadejte c = 1."),
+                N_("Trubka je po délce uzavřená. Řídce nýtovaný nebo bodovaný podélný šev to nezaručí.")),
+    "web": (N_("Ohyb nosníku nesou pásnice. Ve stojině, která se s nimi ohýbá, přijde boulení dřív."),
+            N_("Lem a prolis mají rozměry podle výpočtového listu a nejsou prasklé."),
+            N_("Nýty v pásnicích program neposuzuje. U otvorů s lemem je smykový tok, který musí unést, ve výpočtovém listu.")),
+    "girder": (N_("Do výztuh nevstupují síly z kování, závěsů a podpor. Přičtěte je a výztuhu posuďte zvlášť."),
+               N_("Diagonální tah má na všech stranách pole o co se opřít. Přerušená pásnice, spoj nebo výřez vedle pole to mění.")),
+    "panel": (N_("Zatížení je rozdělené mezi potah a výztuhy podle tuhosti. U konce výztuhy a u spoje nese potah víc, posuďte ho zvlášť."),
+              N_("Nýty přenesou do výztuhy její podíl síly. Jejich střih program neposuzuje."),
+              N_("Výztuhy i pole se pravidelně opakují a žebra nebo přepážky zůstanou na místě.")),
+    "": (N_("Každá tloušťka je jeden plech. Tloušťky snýtovaných plechů nesčítejte, dva volné plechy se pružně boulí nejvýš "
+            "při čtvrtině zatížení."),
+         N_("Tloušťka je nejmenší skutečná. Rovná deska o 5 % tenčí unese do pružného vyboulení o 14 % menší tok, plátovaná ještě méně."),
+         N_("Výpočet nezahrnuje teplotu, vnitřní pnutí z výroby, únavu ani opakované boulení.")),
+}

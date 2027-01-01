@@ -18,7 +18,7 @@ from PySide6.QtPrintSupport import QPrinter
 from .. import __version__
 from ..calc.result import CaseResult, Check, PartResult, worst_cases
 from ..i18n import say, tr
-from ..labels import EDGES, FORMS, HOLES, ONSETS, RIVETS, SECTIONS, TRACKS, rf_text, state_text
+from ..labels import ASSUMED, EDGES, FORMS, HOLES, ONSETS, RIVETS, SECTIONS, TRACKS, rf_text, state_text
 from ..model.project import ENDS, OPENINGS, Part, Project
 from . import theme
 from .canvas import font
@@ -199,9 +199,13 @@ def _part(project: Project, part: Part, result: PartResult, colors: dict) -> lis
     out.append((state, text))
     worst = result.governing
     at, check = worst if worst else (0, None)
-    pictured = next((c for c in result.cases[at].checks if c.picture is not None), check)
+    drawn = [c for c in result.cases[at].checks if c.picture is not None]
+    pictured = check if not drawn or check in drawn else drawn[0]
     now = Snapshot(project, part, result, at, pictured)
     out.append(Pictures([picture(WIDTH, 360, lambda p, area: paint_drawing(p, area, now, colors, 11))]))
+    if pictured and pictured.picture is not None:
+        out.append(("p", tr("Na obrázku: {check}, {case}, RF {rf}.", check=say(pictured.title), case=result.cases[at].name,
+                            rf=rf_text(pictured.rf))))
     materials = [(part.material, "")]
     if part.KIND == "panel":
         materials = [(part.material, f" ({tr('výztuha')})"), (part.skin, f" ({tr('potah')})")]
@@ -231,6 +235,8 @@ def _part(project: Project, part: Part, result: PartResult, colors: dict) -> lis
     out.append(Table((tr("Stav"), tr("Mezní stav"), tr("Kontrola"), tr("Posouzení"), "RF"), rows, 4, marks))
     for text in dict.fromkeys([say(c.reason) for case in result.cases for c in case.checks if c.reason] + [say(n) for n in result.notes]):
         out.append(("li", text))
+    out.append(("h2", tr("Co výpočet předpokládá")))
+    out += [("li", say(n)) for n in (*ASSUMED[part.KIND], *ASSUMED[""])]
     for i, c in worst_cases(result):
         if not c.sheet.steps:
             continue

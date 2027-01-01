@@ -75,15 +75,20 @@ def outside(part: Girder) -> Note | None:
     # rov. 13.3.1, D/hc ≤ 0,85 − 0,1·hc/dc, je při D ≤ 0,85·dc a D ≤ 0,7·hc splněná vždy
     if part.foot < t - 1e-9:
         return N_("Výztuha musí být aspoň tak silná jako stojina.")
-    need = (0.385 - 0.08 * (b / h) ** 3) * b * t
-    if part.section.area < need:
-        return SMALL[0], {"a": need}
+    if small(part):
+        return small(part)
     names = "b2/t" if part.shape != "L" and part.b2 else "b1/t", "h/t"
     for name, value, thick, most in zip(names, legs(part), (part.foot, part.rows[0].stem.t), (FOOT, LEG), strict=True):
         slim, most = value / thick, float(np.interp(thick / INCH, THICK, most))
         if slim > most + 1e-9:
             return N_("Stěna výztuhy je moc štíhlá: {n} = {v:.1f}, postup dovoluje nejvýš {m:.1f}.", n=name, v=slim, m=most)
     return None
+
+
+def small(part: Girder) -> Note | None:
+    """Má výztuha dost plochy? Na zatížení to nezávisí."""
+    need = (0.385 - 0.08 * (part.between / part.clear) ** 3) * part.between * part.t
+    return (SMALL[0], {"a": need}) if part.section.area * part.pair < need else None
 
 
 def onset(sheet: Sheet, part: Girder) -> Hole:
@@ -147,9 +152,9 @@ def upright(part: Girder, q: float, project: Project) -> Check:
     sheet.calc("I_m", "j_u*q*d_c*h_c**3/(E_m*(h_c - D))", "mm⁴", N_("nejmenší moment setrvačnosti"), N_("Niu, rov. 13.3.3, str. 541"))
     sheet.head(N_("Posouzení"))
     rf = sheet.calc("RF", "I_s/I_m", "", N_("rezerva tuhosti výztuhy"))
-    need = sheet.values["A_m"]
-    if part.section.area * part.pair < need and rf >= project.required:
-        return unjudged("stiffness", POST, ULTIMATE, (SMALL[0], {"a": need}), BEYOND, sheet)
+    trouble = small(part)
+    if trouble and rf >= project.required:
+        return unjudged("stiffness", POST, ULTIMATE, trouble, BEYOND, sheet)
     return judged("stiffness", POST, ULTIMATE, rf, project.required, sheet)
 
 
@@ -159,21 +164,26 @@ def strength(part: Girder, q: float, project: Project) -> Check:
                               hole="flanged"), q, project)
 
 
+def unfit(part: Girder) -> Note | None:
+    """Proč se únosnost prstence nedá určit. Na zatížení to nezávisí."""
+    if family(part.skin) not in DONUT:
+        return N_("Graf pro prstence kolem otvoru je jen pro plechy 2024-T3 a 7075-T6.")
+    if part.ring / part.d < WIDTH[0] - 1e-9:
+        return N_("Prstenec je moc úzký, šířka W musí být aspoň 0,35 průměru otvoru.")
+    trouble = plain.limits([("D/he", 0, part.d / part.depth, 0.5), ("tr + t [mm]", 1, part.ring_t + part.t, 8.6)])
+    if trouble or stock(part.skin, part.ring_t):
+        return trouble
+    return N_("Prstenec má tloušťku {t:g} mm, hodnoty materiálu {m} platí nejvýš do {s:g} mm.",
+              t=part.ring_t, m=part.skin.name, s=part.skin.high)
+
+
 def ring(part: Girder, q: float, project: Project) -> Check:
     sheet = _start(part, q)
     name, ratio = family(part.skin), part.ring / part.d
     sheet.given("W", part.ring, "mm", N_("šířka prstence"))
     sheet.given("t_r", part.ring_t, "mm", N_("tloušťka prstence"))
-    trouble = plain.limits([("D/he", 0, part.d / part.depth, 0.5), ("tr + t [mm]", 1, part.ring_t + part.t, 8.6)])
-    if ratio < WIDTH[0] - 1e-9:
-        trouble = N_("Prstenec je moc úzký, šířka W musí být aspoň 0,35 průměru otvoru.")
-    if name not in DONUT:
-        trouble = N_("Graf pro prstence kolem otvoru je jen pro plechy 2024-T3 a 7075-T6.")
-    thick = stock(part.skin, part.ring_t)
-    if not thick:
-        trouble = trouble or N_("Prstenec má tloušťku {t:g} mm, hodnoty materiálu {m} platí nejvýš do {s:g} mm.",
-                                t=part.ring_t, m=part.skin.name, s=part.skin.high)
-    if trouble:
+    trouble, thick = unfit(part), stock(part.skin, part.ring_t)
+    if trouble or not thick:
         return unjudged("ring", RING, ULTIMATE, trouble, BEYOND, sheet)
     sheet.head(N_("Prstenec"))
     _level(sheet, project)

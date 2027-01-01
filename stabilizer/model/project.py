@@ -12,7 +12,7 @@ from typing import ClassVar
 import numpy as np
 
 from ..i18n import N_, Note
-from .material import GAP, Material
+from .material import GAP, Material, library
 from .section import SHAPES, STRAIGHT, Section, Wall, fault, section, shaped
 
 ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl nesmí boulit; prázdné = nezvoleno
@@ -90,7 +90,14 @@ class Part:
 
     def notes(self) -> list[Note]:
         return [N_("Tloušťka {t:g} mm je menší než polotovar {s}. Hodnoty platí jen pro díl obrobený z tohoto polotovaru.",
-                   t=t, s=m.title) for m, t in dict.fromkeys(self.sheets) if m.low and t < m.low - GAP]
+                   t=t, s=m.title) for m, t in dict.fromkeys(self.sheets) if m.low and t < m.low - GAP] + [
+            N_("{s} není z knihovny. Některé únosnosti ze zkoušek se vybírají jen podle názvu slitiny a nižším zadaným hodnotám "
+               "se nepřizpůsobí.", s=m.title) for m in dict.fromkeys(m for m, _ in self.sheets) if self.tested_alloy and m not in library()]
+
+    @property
+    def tested_alloy(self) -> bool:
+        """Používá výpočet únosnosti změřené na určité slitině?"""
+        return False
 
     @property
     def sheets(self) -> tuple[tuple[Material, float], ...]:
@@ -514,6 +521,10 @@ class Panel(Stiffened):
                             "ve zkouškách pak nesl až o 30 % méně. Program to neposuzuje."))
         return found
 
+    @property
+    def tested_alloy(self) -> bool:
+        return any(c.loads[1] for c in self.cases)
+
     def problems(self) -> list[Note]:
         found = super().problems()
         if not 0.25 <= self.c <= 4:
@@ -593,6 +604,10 @@ class Girder(Stiffened):
         left, right = self.feet
         return self.b - (right - left) if self.double else self.b
 
+    @property
+    def tested_alloy(self) -> bool:
+        return True
+
     def problems(self) -> list[Note]:
         found = super().problems()
         if min(self.depth, self.clear, self.cap, self.stiff, self.tf) <= 0:
@@ -650,6 +665,10 @@ class Web(Part):
     def formed(self) -> bool:
         """Kruhový otvor s lemem nebo prolisem: metoda platí pro řadu otvorů a okraje bere jako klouby."""
         return self.hole in ("flanged", "beaded")
+
+    @property
+    def tested_alloy(self) -> bool:
+        return self.formed
 
     @property
     def opening(self) -> tuple[float, float, float]:

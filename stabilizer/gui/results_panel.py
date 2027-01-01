@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from ..calc.result import BAD, OK, Check, PartResult
 from ..i18n import say, tr
-from ..labels import TRACKS, rf_text, state_text
+from ..labels import ASSUMED, TRACKS, rf_text, state_text
 from .input_panel import plain_table
 from .session import Session
 
@@ -31,10 +31,10 @@ def verdict(result: PartResult) -> tuple[str, str]:
     """Stav ``ok`` / ``bad`` / ``open`` a věta k němu."""
     rf = rf_text(result.governing[1].rf if result.governing else None)
     if result.state == OK:
-        return "ok", tr("Min. RF {rf}, vyhovuje", rf=rf)
+        return "ok", tr("Min. RF {rf}, spočítané kontroly vyhovují", rf=rf)
     if result.state == BAD:
         return "bad", tr("Min. RF {rf}, nevyhovuje", rf=rf)
-    return "open", tr("Min. RF {rf}, posouzení není úplné", rf=rf)
+    return "open", tr("Posouzení není úplné, nejmenší spočítané RF {rf}", rf=rf)
 
 
 class ResultsPanel(QWidget):
@@ -98,6 +98,9 @@ class ResultsPanel(QWidget):
         result = self.session.result
         state, text = verdict(result) if result else ("open", tr("Bez výsledků"))
         self.badge.setText(text)
+        kind = self.session.part.KIND if self.session.part else ""
+        self.badge.setToolTip(tr("Co výpočet předpokládá") + ":\n" + "\n".join(
+            "• " + say(n) for n in (ASSUMED[kind] if kind else ()) + ASSUMED[""]))
         self.badge.setProperty("state", state)
         self.badge.style().unpolish(self.badge)
         self.badge.style().polish(self.badge)

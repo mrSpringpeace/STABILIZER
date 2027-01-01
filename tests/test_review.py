@@ -288,7 +288,9 @@ def test_saving_confirms_an_open_wall_cell(window):
 
 def test_soft_uprights_do_not_hide_flanges_and_rivets():
     found = run(book(hole="", h=8, b1=8, tw=1, seam=25), (45, 120000), required=0.75)[1]
-    assert found["general"].state == OK and found["rivets"].state == found["chord"].state == BAD
+    assert found["post"].state == BEYOND and found["rivets"].state == found["chord"].state == BAD
+    straight = run(book(hole="", h=8, b1=8, tw=1, seam=25), (45, 0), required=0.75)[1]
+    assert straight["general"].state == OK and straight["rivets"].state == BAD
 
 
 def test_mirrored_stringer_gives_the_same_result():
@@ -1075,3 +1077,75 @@ def test_own_stiffener_of_a_web_says_what_was_found():
     part = book(shape="L", h=30, b1=25)
     own = replace(part, shape="own", walls=part.outline)
     assert len(own.notes()) == len(part.notes()) + 1 and "porovnejte s výkresem" in say(own.notes()[-1])
+
+
+def test_edited_alloy_warns_where_strengths_go_by_its_name():
+    panel = replace(SIDE, cases=(Case("S", (0.0, 100.0, 0.0)),))
+    weak = replace(panel.skin, ftu=0.7 * panel.skin.ftu, fsu=0.7 * panel.skin.fsu)
+    for part, warned in ((panel, False), (replace(panel, skin=weak), True), (_new("web", material=weak), True),
+                         (_new("web", material=weak, hole="round"), False), (_new("plate", material=weak), False)):
+        assert any("se vybírají jen podle názvu" in str(n) for n in part.notes()) == warned
+
+
+def test_stricter_interaction_equation_is_mentioned():
+    """Deska z posudku: přímý výpočet 1,05, interakční rovnice 0,95."""
+    check = run(_new("plate", a=120, b=100, t=2.4), (342, 0, 0, 136.8))[1]["onset"]
+    assert check.rf == pytest.approx(1.052, abs=0.001) and check.sheet.values["x_i"] == pytest.approx(0.954, abs=0.001)
+    assert any("Interakční rovnice z příručky vychází přísnější" in str(s.text) for s in check.sheet.steps)
+    alone = run(_new("plate", a=120, b=100, t=2.4), (342, 0, 0, 0))[1]["onset"]
+    assert not any("Interakční rovnice z příručky" in str(s.text) for s in alone.sheet.steps)
+
+
+BENT = replace(_new("girder", seam=200, crush=200, modulus=1200, pull=5000, cut=5000, joint=5000, end="inner"), onset="limit")
+SOFT = replace(BENT, h=4, b1=6, tw=0.8, b=100)
+
+
+@pytest.mark.parametrize("flow", [0, 0.01, 1])
+def test_bending_waves_cross_soft_uprights(flow):
+    """Poddajné výztuhy vlny od ohybu nezastaví, ani když stojina nenese žádný smyk."""
+    state, found = run(SOFT, (flow, 5000))
+    assert state == BEYOND and set(found) == {"onset", "post"}
+    wide = run(replace(SOFT, b=160, onset="ultimate"), (1, 4600))[1]["onset"]
+    assert wide.state == BAD and wide.sheet.values["k_b"] == pytest.approx(23.881, abs=0.001)
+
+
+@pytest.mark.parametrize("flow", [0, 0.001, 5])
+def test_weak_rivets_end_where_bending_buckles_the_web(flow):
+    for safety, required in ((1, 1), (1.5, 1), (1, 1.2)):
+        found = run(replace(BENT, pull=50), (flow, 5000), safety=safety, required=required)[1]
+        assert found["rivets"].state == BAD
+        assert found["rivets"].rf == pytest.approx(found["rivets"].sheet.values["x_b"]) and found["rivets"].rf < 0.92
+
+
+def test_general_failure_under_bending_is_a_load_factor():
+    part = replace(SOFT, onset="percent", percent=50)
+    rf = run(part, (20, 5000))[1]["general"].rf
+    assert rf == pytest.approx(19.2195 / 20, rel=1e-4)
+    assert "general" not in run(part, (20 * rf * 0.999, 5000 * rf * 0.999))[1]
+    assert run(part, (20 * rf * 1.001, 5000 * rf * 1.001))[1]["general"].state == BAD
+
+
+@pytest.mark.parametrize("flow", [0, 0.1])
+def test_small_upright_at_a_hole_does_not_depend_on_shear(flow):
+    part = replace(BENT, hole="flanged", d=70, h=16, b1=13, tw=1.5)
+    assert run(part, (flow, 1000))[1]["stiffness"].state == BEYOND
+
+
+RINGED = replace(BENT, hole="ring", d=50, ring=20, ring_t=1, hold=5000)
+
+
+@pytest.mark.parametrize("part", [BENT, replace(BENT, pull=50), replace(BENT, pull=0), replace(BENT, rivets="countersunk"), SOFT, RINGED,
+                                  replace(RINGED, ring=15), replace(RINGED, hold=0), replace(BENT, hole="flanged", d=65),
+                                  replace(BENT, hole="flanged", d=65, pull=50), replace(BENT, hole="flanged", d=65, pull=0)])
+@pytest.mark.parametrize("moment", [1500, 3800, 4600, 9000])
+def test_bending_alone_is_the_limit_of_small_shear(part, moment):
+    """Nulový smyk nesmí vyjít líp než nepatrný."""
+    (alone, a), (little, b) = (run(part, (flow, moment)) for flow in (0, 1e-4))
+    assert alone == little
+    if alone == OK:
+        assert min(c.rf for c in a.values()) == pytest.approx(min(c.rf for c in b.values()), rel=1e-3)
+
+
+def test_waves_across_uprights_are_not_drawn_as_a_bay():
+    assert run(replace(SOFT, b=80), (0, 5000))[1]["onset"].picture is None
+    assert run(BENT, (5, 1000))[1]["onset"].picture is not None

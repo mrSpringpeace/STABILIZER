@@ -7,8 +7,9 @@ from stabilizer.calc import girder, panel
 from stabilizer.calc import tension as dt
 from stabilizer.calc.girder import Tensioned
 from stabilizer.calc.result import BAD, BEYOND, OK, OPEN
+from stabilizer.calc.solve import solve_part
 from stabilizer.model.material import find
-from stabilizer.model.project import Case, Girder, Panel, Project
+from stabilizer.model.project import Case, Girder, Panel, Plate, Project
 
 KSI, INCH, KIP = 6.894757293168, 25.4, 4448.2216
 RULES = Project(())
@@ -167,10 +168,27 @@ def test_niu_beam_cap():
 
 
 def test_cap_bending_alone():
-    """Bez smyku zbude jen ohyb: M/(he·A) proti cripplingu."""
+    """Bez smyku zbude jen ohyb: M/(he·A) proti cripplingu a boulení stojiny, která se ohýbá s nosníkem."""
     found = girder.check(CAP, (0.0, 560000 * INLB), RULES)
-    assert [c.key for c in found] == ["chord"]
-    assert found[0].rf == pytest.approx(62.898 / 50.498, rel=0.001)
+    assert [c.key for c in found] == ["onset", "rivets", "chord"]
+    assert found[2].rf == pytest.approx(62.898 / 50.498, rel=0.001)
+
+
+@pytest.mark.parametrize("flow", [0.0, 4.0])
+def test_beam_bending_buckles_the_web(flow):
+    """Stojina se do vyboulení ohýbá s pásnicemi; násobek musí odpovídat samostatné desce se stejným napětím."""
+    part = Girder(name="N", material=find("2024-T3", 2.0), skin=find("2024-T3", 1.0), cases=(Case("1", (flow, 3e4)),),
+                  shape="L", h=30.0, b1=30.0, tw=2.0, length=380.0, pitch=20.0, depth=400.0, clear=360.0, t=1.0, b=320.0, cap=500.0,
+                  stiff=2e5, tf=3.0,
+                  chord=find("7075-T6", 3.0), crush=200.0, modulus=5000.0, end="inner", onset="ultimate")
+    found = {c.key: c for c in girder.check(part, (flow, 3e4), RULES)}
+    bend = 3e7 * 180 / (2 * 500 * 200 ** 2 + 400 ** 3 / 12)
+    plate = Plate(name="D", material=part.skin, a=320.0, b=360.0, t=1.0, flow=False, onset="ultimate",
+                  cases=(Case("1", (0.0, bend, 0.0, flow)),))
+    alone = solve_part(Project((plate,)), plate).cases[0].checks[0]
+    assert found["onset"].state == BAD and found["onset"].rf == pytest.approx(alone.rf, rel=0.01)
+    assert found["chord"].rf == pytest.approx(200 * 400 * 500 / 3e7, rel=1e-6)
+    assert found["onset"].rf < girder.check(part, (4.0, 0.0), RULES)[0].rf / 10
 
 
 def test_niu_end_bay():

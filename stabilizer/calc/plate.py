@@ -243,6 +243,9 @@ def onset(sheet: Sheet, plate: Plate, loads: tuple[float, ...]) -> tuple[float, 
                    N_("Další složka zatížení únosnost nezvýší, proto rozhoduje nejpřísnější z kontrolních hodnot."))
         names = [n for n, _ in used]
         x = sheet.calc("x_cr", f"min({', '.join(names)})" if len(names) > 1 else names[0], "", N_("rozhodující násobek zadaného zatížení"))
+    elif hand and min(hand) < 0.98 * x:
+        sheet.note(N_("Interakční rovnice z příručky vychází přísnější, {h:.2f} proti {x:.2f}. Rozhoduje přímý výpočet; když ji předpis "
+                      "nebo zákazník vyžaduje, řiďte se jí.", h=math.floor(min(hand) * 100) / 100, x=math.floor(x * 100) / 100))
     return x, both.shape, trouble
 
 

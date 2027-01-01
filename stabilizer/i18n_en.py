@@ -241,7 +241,6 @@ EN: dict[str, str] = {
     "stojina bez diagonálního tahu": "web without diagonal tension",
     "příruba nese tlak i po vyboulení stojiny": "the flange carries compression even after the web buckles",
     "Otevřít zadání": "Open project",
-    "Min. RF {rf}, vyhovuje": "Min. RF {rf}, PASS",
     "Fcy": "Fcy",
     "Zavřít": "Close",
     "Hledat v manuálu": "Search the manual",
@@ -350,7 +349,6 @@ EN: dict[str, str] = {
     "Součinitel bezpečnosti musí být aspoň 1.": "The safety factor must be at least 1.",
     "Uložit jako…": "Save as…",
     "Tloušťka": "Thickness",
-    "Min. RF {rf}, posouzení není úplné": "Min. RF {rf}, analysis incomplete",
     "Znovu": "Redo",
     "Zpět": "Undo",
     "Zobrazení": "View",
@@ -1737,4 +1735,64 @@ EN: dict[str, str] = {
     "smyk spolu s normálovými napětími při početním zatížení": "shear together with normal stresses at ultimate load",
     "Program je ve vývoji. Napište nám, co v něm nesedí nebo chybí:":
         "The program is in development. Tell us what is wrong or missing in it:",
+    "Ohyb nosníku ve stojině": "Beam bending in the web",
+    "moment setrvačnosti nosníku s nevyboulenou stojinou": "moment of inertia of the beam with the unbuckled web",
+    "ohybové napětí na okraji stojiny": "bending stress at the edge of the web",
+    "součinitel boulení ohybem, kloubové okraje": "bending buckling coefficient, hinged edges",
+    "pružné kritické napětí v ohybu": "elastic critical stress in bending",
+    "pružné kritické napětí v ohybu, otvor je snižuje nejvýš tolik jako ve smyku":
+        "elastic critical stress in bending, the hole reduces it at most as much as in shear",
+    ("Interakční rovnice z příručky vychází přísnější, {h:.2f} proti {x:.2f}. Rozhoduje přímý výpočet; když ji předpis nebo "
+     "zákazník vyžaduje, řiďte se jí."):
+        ("The interaction equation of the handbook is stricter, {h:.2f} against {x:.2f}. The direct solution governs; if a regulation "
+         "or the customer requires the equation, follow it."),
+    ("{s} není z knihovny. Některé únosnosti ze zkoušek se vybírají jen podle názvu slitiny a nižším zadaným hodnotám se "
+     "nepřizpůsobí."):
+        ("{s} is not from the library. Some strengths from tests are selected by the name of the alloy only and do not follow lower "
+         "values that you enter."),
+    "Na obrázku: {check}, {case}, RF {rf}.": "In the picture: {check}, {case}, RF {rf}.",
+    "Co výpočet předpokládá": "What the calculation assumes",
+    "Min. RF {rf}, spočítané kontroly vyhovují": "Min. RF {rf}, the computed checks pass",
+    "Posouzení není úplné, nejmenší spočítané RF {rf}": "The assessment is not complete, lowest computed RF {rf}",
+    "Podepřené okraje zůstanou rovné a vetknuté se nenatočí. Co je drží, posuďte zvlášť.":
+        "Supported edges stay straight and clamped ones do not rotate. Check what holds them separately.",
+    "Prut je rovný a síla působí v těžišti. Prohnutí o 1/500 délky ubere štíhlému prutu asi 13 % únosnosti.":
+        ("The member is straight and the force acts at the centroid. A bow of 1/500 of the length takes about 13 % off the strength of "
+         "a slender member."),
+    "Konce s c nad 1 drží v natočení, zkroucení i deplanaci. Když to není jisté, zadejte c = 1.":
+        "Ends with c above 1 hold rotation, twist and warping. If that is not certain, enter c = 1.",
+    "Trubka je po délce uzavřená. Řídce nýtovaný nebo bodovaný podélný šev to nezaručí.":
+        "A tube is closed along its length. A seam with sparse rivets or spot welds does not guarantee it.",
+    "Ohyb nosníku nesou pásnice. Ve stojině, která se s nimi ohýbá, přijde boulení dřív.":
+        "The flanges carry the beam bending. A web that bends with them buckles earlier.",
+    "Lem a prolis mají rozměry podle výpočtového listu a nejsou prasklé.":
+        "The flange or bead of a hole has the dimensions in the calculation sheet and is not cracked.",
+    "Výztuhy i pole se pravidelně opakují a žebra nebo přepážky zůstanou na místě.":
+        "The stringers and bays repeat regularly and the ribs or frames stay in place.",
+    "Výpočet nezahrnuje teplotu, vnitřní pnutí z výroby, únavu ani opakované boulení.":
+        "The calculation does not cover temperature, residual stresses from manufacture, fatigue or repeated buckling.",
+    "Stojinu vyboulí ohyb nosníku a poddajné výztuhy vlny nezastaví. Pro takový stav nejsou podklady.":
+        "Beam bending buckles the web and the flexible stiffeners do not stop the waves. There is no data for this state.",
+    "Tloušťka je nejmenší skutečná. Rovná deska o 5 % tenčí unese do pružného vyboulení o 14 % menší tok, plátovaná ještě méně.":
+        ("The thickness is the smallest real one. A flat plate thinner by 5 % carries a flow lower by 14 % until elastic buckling, a "
+         "clad one even less."),
+    "Nýty v pásnicích program neposuzuje. U otvorů s lemem je smykový tok, který musí unést, ve výpočtovém listu.":
+        "The rivets in the flanges are not assessed. For flanged holes the shear flow they must carry is in the calculation sheet.",
+    "Do výztuh nevstupují síly z kování, závěsů a podpor. Přičtěte je a výztuhu posuďte zvlášť.":
+        "No forces from fittings, hinges and supports enter the stiffeners. Add them and check the stiffener separately.",
+    "smykový tok na počátku boulení bez ohybu nosníku": "shear flow at the onset of buckling without beam bending",
+    "Diagonální tah má na všech stranách pole o co se opřít. Přerušená pásnice, spoj nebo výřez vedle pole to mění.":
+        ("The diagonal tension is anchored on all sides of the bay. An interrupted flange, a splice or a cutout next to the bay "
+         "changes that."),
+    "Zatížení je rozdělené mezi potah a výztuhy podle tuhosti. U konce výztuhy a u spoje nese potah víc, posuďte ho zvlášť.":
+        ("The load is shared by the skin and the stringers by stiffness. At a stringer end and at a splice the skin carries more; "
+         "check it separately."),
+    "Nýty přenesou do výztuhy její podíl síly. Jejich střih program neposuzuje.":
+        "The rivets transfer its share of the load to the stringer. Their shear is not assessed.",
+    ("Každá tloušťka je jeden plech. Tloušťky snýtovaných plechů nesčítejte, dva volné plechy se pružně boulí nejvýš při čtvrtině "
+     "zatížení."):
+        ("Each thickness is one sheet. Do not add up riveted sheets; two loose sheets buckle elastically at no more than a quarter of "
+         "the load."),
+    "Zadejte únosnost nýtů prstence. Bez ní se prstenec nedá započítat do boulení stojiny.":
+        "Enter the strength of the ring rivets. Without it the ring cannot be counted in the buckling of the web.",
 }

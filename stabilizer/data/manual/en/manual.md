@@ -35,7 +35,10 @@ A decimal comma and a decimal point work the same. Enter or leaving the field co
 | outside the method | the input is beyond the limits in which the method is valid |
 | not assessed | the check concerns the part but the program did not compute it; the reason is below the results |
 
-A part is green only when everything that concerns it has been assessed.
+A part is green only when it passes all the checks that the program has for this kind of part. What the program cannot know
+from the input is in the chapter *Limits of the calculation* and in the report under *What the calculation assumes*.
+
+When the assessment is not complete, the RF next to the result is only the lowest one computed. The missing check can be worse.
 
 RF is the number by which the whole load is multiplied to reach the limit state. It is always rounded down. For combined
 loading it is not the reciprocal of the sum of the ratios.
@@ -188,7 +191,8 @@ The strength of net sections treats the post between the holes and the strip abo
 bending. They must not yield at limit load; at ultimate load the section may be fully plastic. The strip above a hole is
 computed without help from the flange of the beam.
 
-The calculation is valid for a web in which the beam flanges carry the bending. Large holes in a beam with high bending
+The calculation is valid for a web in which the beam flanges carry the bending. Bending that the web shares with the flanges
+is not entered here; the web then buckles earlier. Large holes in a beam with high bending
 reduce the strength more; such a case needs a test. The sheet also gives the peak stress at the edge of the hole for
 a fatigue check; at corners with a small radius the real peak is even higher. The program does not report local yielding in
 this peak; the strength check covers the whole net sections.
@@ -226,9 +230,14 @@ If the stiffener is of another alloy than the web, the lower of the two test con
 the tests had no such pair.
 
 The waves of the buckled sheet pull it off the stiffener with a force that does not depend on the load. If the rivets cannot
-carry it, the sheet must not buckle and RF ends at the buckling load.
+carry it, the sheet must not buckle and RF ends at the buckling load. If they can, they do not limit RF, which may be above 99.
+That is not the reserve of the rivet; the sheet gives it as the ratio of strength to requirement.
 
-In this calculation the flanges alone carry the beam bending. The crippling stress and section modulus of the flange are
+Until the web buckles, it bends together with the beam. The onset of buckling therefore includes both shear and bending, with
+hinged edges for bending. After buckling the flanges take over the bending. In a deep beam with a thin web and a large moment
+bending governs: a 360 × 1 mm web under 4 N/mm and 30 kN·m buckles at 0.11 of the load, without the moment at 1.8.
+
+At ultimate failure the flanges alone carry the beam bending in this calculation. The crippling stress and section modulus of the flange are
 entered; a *Profile* part with the same section can calculate the crippling. Until they are given, the flange stays not
 assessed and the program says how much it carries. Enter the highest moment at the assessed place; its sign does not matter.
 Sideways buckling of the flange and rivet holes are not included.
@@ -371,6 +380,32 @@ bending: it assumes that the frames are stiff enough to stay in place.
 Local bending of the skin between stringers by the pressure, eccentricity of the axial load and rivet holes in a section in
 tension are not included.
 
+## Limits of the calculation
+
+The program computes the model you enter. Whether the model matches the real part has to be judged by a person. An independent
+review of the whole program found these to be the most likely traps:
+
+| Assumption | What happens when it is not true |
+|---|---|
+| A thickness is one sheet | Two loose 1 mm sheets buckle elastically at a quarter of the load of a 2 mm sheet, clad ones even earlier. Riveted ones are in between; do not add thicknesses |
+| The thickness is the smallest real one | A flat 0.95 mm plate instead of 1 mm buckles elastically at a flow lower by 14 %, a thin clad sheet even earlier |
+| The member is straight | A bow of 1/1000 of the length takes about 7 % off the column strength of a slender member, 1/500 about 13 % |
+| The ends hold as c says | A channel 800 mm long has a reserve of 1.5, 2.4 and 3.1 with c = 1, 2 and 4. If the restraint is not certain, enter c = 1 |
+| A tube is closed | A lengthwise seam that does not carry shear can lower the torsional stiffness a thousand times |
+| Skin and stringers share the load | At a stringer end and at a splice the skin carries more. If it carries everything, the buckling RF drops for example from 1.15 to 0.67 |
+| The rivets transfer what they should | The shear of rivets between stringer and panel skin is not assessed, nor are the flange rivets of a web with holes; for flanged holes the required flow is in the sheet |
+| No other forces enter the beam stiffeners | Add the force from a fitting, hinge or support and check the stiffener separately |
+| Diagonal tension is anchored | A splice, a cutout or an interrupted flange next to the bay takes the anchorage away |
+| The flange or bead of a hole is as in the sheet | A lower or cracked flange loses a part of the strength measured in tests |
+| The alloy is the one it is named after | Some strengths are selected by the name; they do not follow edited values, and the program warns about it |
+| The part has no internal stress | Heating by 10 °C against surroundings that prevent expansion adds about 17 MPa of compression in aluminium |
+
+The calculation does not cover fatigue, repeated buckling, damage, temperature or creep. Check joints, stringer ends, fittings
+and the surrounding structure separately.
+
+Load combinations are verified mostly by calculation. Few tests stand behind panels under compression, shear and air pressure
+at once, beam bays with large bending and diagonal tension, and holes reinforced by a ring.
+
 ## Material, plasticity and cladding
 
 The library holds values from MIL-HDBK-5J with the table number. The handbook is cancelled and superseded by MMPDS; use
@@ -393,7 +428,9 @@ The equivalent stress guards yield at limit load; at ultimate load normal stress
 ![Calculation sheet](sheet.png)
 
 Every step has a formula, the substitution, the result and the source. The number in the sheet comes from evaluating the
-same formula that is written next to it, so the sheet and the calculation cannot differ.
+same formula that is written next to it, so the sheet and the calculation cannot differ. Eigenvalues, roots of equations and
+readings from curves have no short formula; the sheet gives only the value and the method, and Excel marks them *from the
+program*.
 
 ## Report and files
 

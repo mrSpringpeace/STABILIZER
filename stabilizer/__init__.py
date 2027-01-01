@@ -1,3 +1,3 @@
 """STABILIZER: stabilita tenkostěnných kovových dílů."""
 
-__version__ = "0.12.16"
+__version__ = "1.0.0"

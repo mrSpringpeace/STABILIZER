@@ -5,7 +5,8 @@ import pytest
 
 from stabilizer.calc.solve import solve_part
 from stabilizer.gui import report
-from stabilizer.model.project import Case
+from stabilizer.model.new import new_part
+from stabilizer.model.project import Case, Project
 
 
 @pytest.fixture
@@ -46,3 +47,12 @@ def test_failed_write_keeps_the_old_report(blocks, tmp_path, monkeypatch):
     with pytest.raises(OSError):
         report.write(blocks, path)
     assert path.read_text() == "old" and len(list(tmp_path.glob("a*"))) == 1
+
+
+def test_picture_belongs_to_the_governing_check(app):
+    """Štíhlý profil U: rozhoduje vzpěr, obrázek nesmí ukázat boulení stěn."""
+    part = replace(new_part("profile", "P", "S"), length=800.0, onset="ultimate", cases=(Case("S", (10000.0, 0.0, 0.0)),))
+    project = Project((part,))
+    html = report.to_html(report.build(project, [solve_part(project, part)], "a.stab"), lambda _i: "x")
+    assert "Na obrázku: Vzpěr, S, RF 1.05." in html
+    assert "Prut je rovný" in html and "Každá tloušťka je jeden plech" in html

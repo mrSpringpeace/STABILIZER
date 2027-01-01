@@ -8,6 +8,8 @@ STABILIZER finds when it starts to buckle, whether it carries the ultimate load,
 
 Python · PySide6 · NumPy · SciPy · python-docx.
 
+Current release: **1.0.0** · **[⬇ Download STABILIZER for Windows (.exe)](https://github.com/mrSpringpeace/STABILIZER/releases/latest)**
+
 **In development.** Functions, results and the project file format may still change between versions. Please try it on parts
 whose answer you know and tell us what does not fit: a part you could not enter, a result you do not trust, an unclear text.
 
@@ -50,8 +52,8 @@ whose answer you know and tell us what does not fit: a part you could not enter,
   evaluated from the very formula that is printed next to it.
 - **Two limit states** — the onset of buckling and the ultimate failure are kept apart. You choose the load up to which
   a part must not buckle and write why; the program never picks it silently.
-- **Four states of a result** — passes, fails, outside the method, not assessed. A part turns green only when everything
-  that concerns it has been assessed.
+- **Four states of a result** — passes, fails, outside the method, not assessed. A part turns green only when it passes all the
+  checks the program has for it; the report lists what the calculation assumes.
 - **Plasticity and cladding** — with the sensitivity to the exponent of the stress-strain curve.
 - **Materials** — aluminium alloys and steel from MIL-HDBK-5J with the table they come from, plus your own.
 - **Load cases** — limit or ultimate, as flow or stress, pasted from Excel.
@@ -78,6 +80,13 @@ The manual is inside the program under `F1`, in [English](stabilizer/data/manual
 [Czech](stabilizer/data/manual/cs/manual.md). *File → Examples* opens finished projects.
 
 ## Verification
+
+The rows are of three kinds and do not prove the same thing. Exact solutions and worked examples show that the methods are
+programmed correctly. Rows marked *test* compare the result with measured failures or with points read from charts of tests, and
+say how good the methods themselves are. The least favourable of them are panels with tall stringers close together, 1.42 of the
+measured load, flat panels with lower stringers, 1.13, and short panels, 1.15 of the formula from tests. Few or no tests stand
+behind combined compression, shear and air pressure on a panel, beam bays with large bending and diagonal tension, and the
+load transfer at stringer ends.
 
 | Case | Source | Source value | STABILIZER |
 |---|---|---:|---:|

@@ -35,7 +35,10 @@ Desetinná čárka i tečka fungují stejně. Změnu potvrdí Enter nebo opušt�
 | mimo platnost metody | zadání je za mezemi, ve kterých metoda platí |
 | neposouzeno | kontrola se dílu týká, ale program ji nespočítal; důvod je pod výsledky |
 
-Díl je zelený, jen když je posouzené všechno, co se ho týká.
+Díl je zelený, jen když vyhovují všechny kontroly, které program pro tento druh dílu má. Co program ze zadání nepozná,
+je v kapitole *Meze výpočtu* a v protokolu pod nadpisem *Co výpočet předpokládá*.
+
+Když posouzení není úplné, je RF u výsledku jen nejmenší ze spočítaných. Chybějící kontrola může vyjít hůř.
 
 RF je číslo, kterým se vynásobí celé zatížení, aby nastal mezní stav. Zaokrouhluje se vždy dolů. U kombinace zatížení
 to není převrácená hodnota součtu poměrů.
@@ -185,7 +188,8 @@ Pevnost oslabených průřezů bere sloupek mezi otvory a pás nad otvorem jako 
 provozním zatížení nesmí dojít ke kluzu, při početním se průřez může celý zplastizovat. Pás nad otvorem se počítá bez
 pomoci pásnice.
 
-Výpočet platí pro stojinu, kde ohyb nosníku nesou pásnice. Velké otvory v silně ohýbaném nosníku snižují únosnost víc,
+Výpočet platí pro stojinu, kde ohyb nosníku nesou pásnice. Ohyb, který stojina s pásnicemi sdílí, tu nezadáte; stojina se
+pak vyboulí dřív. Velké otvory v silně ohýbaném nosníku snižují únosnost víc,
 takový případ je potřeba ověřit zkouškou. List uvádí i špičku napětí u okraje otvoru pro posouzení únavy; u rohů
 s malým zaoblením bývá ve skutečnosti ještě vyšší. Místní kluz v této špičce program nehlásí, pevnost posuzuje celé oslabené
 průřezy.
@@ -220,9 +224,14 @@ nejméně 0,6 tloušťky stojiny. Mimo tento rozsah program únosnost neposoudí
 stojina, bere se pro zborcení výztuhy nižší ze dvou zkušebních konstant, protože zkoušky takovou dvojici neměly.
 
 Vlny vybouleného plechu odtahují plech od výztuhy silou, která na zatížení nezávisí. Když ji nýty neunesou, plech se nesmí
-vyboulit a RF končí na zatížení při vyboulení.
+vyboulit a RF končí na zatížení při vyboulení. Když ji unesou, RF neomezuje a může být i nad 99. Není to rezerva nýtu, tu
+ukazuje v listu poměr únosnosti a požadavku.
 
-Ohyb nosníku nesou v tomto výpočtu jen pásnice. Napětí při cripplingu a průřezový modul pásnice se zadávají; crippling
+Dokud se stojina nevyboulí, ohýbá se s nosníkem. Počátek boulení proto počítá se smykem i s ohybem, okraje pro ohyb bere
+jako klouby. Po vyboulení ohyb převezmou pásnice. Ve vysokém nosníku s tenkou stojinou a velkým momentem rozhoduje ohyb:
+stojina 360 × 1 mm se při 4 N/mm a 30 kN·m vyboulí už při 0,11násobku zatížení, bez momentu až při 1,8násobku.
+
+Ohyb nosníku při konečném porušení nesou v tomto výpočtu jen pásnice. Napětí při cripplingu a průřezový modul pásnice se zadávají; crippling
 spočítá třeba díl *Profil* se stejným průřezem. Dokud chybí, zůstane pásnice neposouzená a program napíše, kolik nese.
 Moment zadávejte největší v posuzovaném místě, na znaménku nezáleží. Vybočení pásnice do strany a díry pro nýty výpočet
 nezahrnuje.
@@ -354,6 +363,32 @@ Tlak vzduchu na zakřivený potah program neposuzuje. Nenahrazuje ani posouzení
 
 Výpočet nezahrnuje místní ohyb potahu tlakem mezi výztuhami, excentricitu osové síly ani díry pro nýty v taženém průřezu.
 
+## Meze výpočtu
+
+Program počítá zadaný model. Jestli model odpovídá skutečnému dílu, musí posoudit člověk. Podle kontroly celého programu
+nejčastěji svede něco z této tabulky:
+
+| Předpoklad | Co se stane, když neplatí |
+|---|---|
+| Tloušťka je jeden plech | Dva volné plechy 1 mm se pružně boulí při čtvrtině zatížení plechu 2 mm, plátované ještě dřív. Snýtované jsou někde mezi; tloušťky nesčítejte |
+| Tloušťka je nejmenší skutečná | Rovná deska 0,95 mm místo 1 mm se pružně vyboulí při toku o 14 % nižším, tenký plátovaný plech ještě dřív |
+| Prut je rovný | Prohnutí o 1/1000 délky ubere štíhlému prutu asi 7 % vzpěrné síly, o 1/500 asi 13 % |
+| Konce prutu drží podle c | Profil U dlouhý 800 mm má s c = 1, 2 a 4 rezervu 1,5, 2,4 a 3,1. Když držení není jisté, zadejte c = 1 |
+| Trubka je uzavřená | Podélný šev, který smyk nepřenese, sníží tuhost v kroucení i tisíckrát |
+| Zatížení je rozdělené mezi potah a výztuhy | U konce výztuhy a u spoje nese potah víc. Když nese celé zatížení sám, klesne RF boulení třeba z 1,15 na 0,67 |
+| Nýty přenesou, co mají | Střih nýtů mezi výztuhou a potahem panelu se neposuzuje; nýty stojiny s otvory v pásnicích také ne, u otvorů s lemem je potřebný tok v listu |
+| Do výztuh nosníku nevstupují další síly | Sílu z kování, závěsu nebo podpory přičtěte a výztuhu posuďte zvlášť |
+| Diagonální tah má oporu | Spoj, výřez nebo přerušená pásnice vedle pole ji berou |
+| Lem a prolis otvoru jsou podle listu | Nižší nebo prasklý lem ztratí část únosnosti změřené ve zkouškách |
+| Slitina je ta, jejíž jméno má | Některé únosnosti se vybírají podle názvu; upraveným hodnotám se nepřizpůsobí, program na to upozorní |
+| Díl nemá vnitřní pnutí | Ohřátí o 10 °C proti okolí, které dílu brání v roztažení, přidá duralu tlak asi 17 MPa |
+
+Výpočet nezahrnuje únavu, opakované boulení, poškození, teplotu ani tečení materiálu. Spoje, konce výztuh, kování
+a okolní konstrukci posuďte zvlášť.
+
+Kombinace složek zatížení jsou ověřené hlavně výpočtem. Na málo zkouškách stojí panely zatížené najednou tlakem, smykem
+i tlakem vzduchu, pole nosníku s velkým ohybem a diagonálním tahem a otvory vyztužené prstencem.
+
 ## Materiál, plasticita a plátování
 
 Knihovna má hodnoty z MIL-HDBK-5J s číslem tabulky. Příručka je zrušená a nahrazená MMPDS, pro průkaz použijte platné
@@ -376,7 +411,8 @@ napětí, při početním zatížení se normálová napětí skládají se smyk
 ![Výpočtový list](sheet.png)
 
 Každý krok má vzorec, dosazení, výsledek a zdroj. Číslo v listu vzniká vyhodnocením stejného vzorce, který je napsaný
-vedle, takže list a výpočet se nemůžou rozejít.
+vedle, takže list a výpočet se nemůžou rozejít. Vlastní čísla, kořeny rovnic a odečty z křivek žádný krátký vzorec nemají;
+list u nich uvádí jen hodnotu a postup, v Excelu mají původ *z programu*.
 
 ## Protokol a soubory
 
