@@ -18,6 +18,7 @@ from .section import SHAPES, STRAIGHT, Section, Wall, fault, section, shaped
 ONSETS = ("", "ultimate", "limit", "percent")  # do jakého zatížení se díl nesmí boulit; prázdné = nezvoleno
 EDGES = ("S", "C", "F", "E")                    # kloub, vetknutí, volný, výztuha tuhá v kroucení
 EPS = 1e-6
+ROUNDED = 1 - 1e-12                            # o zaokrouhlení v posledních číslicích se nerozhoduje
 SHORT = 0.25                                   # mírné kusy kratší než tento díl stojiny jsou zaoblení
 TALL = 0.85                                    # výztuhy vyšší než tento díl rozteče: zkoušky NACA TN 2435 pod výpočtem
 RIVETS = {"universal": 4.0, "brazier": 3.0, "countersunk": 1.0}    # vetknutí plechu pod hlavou, Niu, str. 613–614
@@ -70,6 +71,10 @@ class Part:
     def columns(self) -> list[tuple[str, str]]:
         """Označení a jednotky sloupců v tabulce zatížení."""
         return [(load.symbol, load.unit) for load in self.LOADS]
+
+    def all_columns(self) -> list[tuple[str, str]]:
+        """I sloupce, které ``columns`` teď skrývá."""
+        return self.columns()
 
     def is_sound(self) -> bool:
         """Výčtové hodnoty ze souboru jsou takové, které program zná."""
@@ -128,16 +133,19 @@ class Plate(Part):
              Load("b", "Nb", N_("Ohyb v rovině: krajní hodnota, kladná tlačí horní okraj"), stress="σb"),
              Load("y", "Ny", N_("Tlak ve směru y, tah záporně"), stress="σy"),
              Load("s", "Nxy", N_("Smyk"), stress="τ"),
-             Load("p", "p", N_("Přetlak na vydutou stranu zakřivené desky. V boulení je stálý, RF ho nenásobí. Zadejte zvlášť stav "
-                               "s nejmenším a s nejvyšším přetlakem."), "kPa"))
+             Load("p", "p", N_("Přetlak na vydutou stranu zakřivené desky, provozní nebo početní stejně jako ostatní zatížení. "
+                               "Zadejte zvlášť stav s nejmenším a s nejvyšším přetlakem."), "kPa"))
 
     @property
     def thinnest(self) -> tuple[float, ...]:
         return (self.t,)
 
+    def all_columns(self) -> list[tuple[str, str]]:
+        return super().columns() if self.flow else [(x.stress, "MPa") if x.stress else (x.symbol, x.unit) for x in self.LOADS]
+
     def columns(self) -> list[tuple[str, str]]:
         """Přetlak jen u zakřivené desky; u rovné, když ho tam někdo nechal a musí ho smazat."""
-        found = super().columns() if self.flow else [(x.stress, "MPa") if x.stress else (x.symbol, x.unit) for x in self.LOADS]
+        found = self.all_columns()
         return found if self.radius or any(any(c.loads[4:]) for c in self.cases) else found[:4]
 
     def is_sound(self) -> bool:
@@ -730,9 +738,14 @@ class Project:
         return 1.0 if self.ultimate else self.safety
 
     @property
+    def passing(self) -> float:
+        """Nejmenší RF, které vyhoví; stejné pro konečný verdikt i pro rozhodnutí, zda chybějící údaj ještě může něco změnit."""
+        return self.required * ROUNDED
+
+    @property
     def stays_flat(self) -> float:
         """Násobek zadaného zatížení, do kterého se díl nevyboulí, aby nepotřeboval posouzení po vyboulení."""
-        return self.to_ultimate * max(1.0, self.required)
+        return self.to_ultimate * max(1.0, self.required) * ROUNDED
 
 
 def problems(project: Project) -> list[Note]:

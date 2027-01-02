@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.1
+
+Check again every curved plate with pressure from 1.2.0, and plates with compression in one direction and tension in the other.
+
+- Curved plates with internal pressure: the pressure is converted to the load at which the check is made, like the other loads. 1.2.0 used
+  the entered value everywhere, so RF was wrong, too high or too low, whenever the plate must not buckle up to another load than the one
+  entered, including a percentage of limit load. Between rivets it could be too high when limit loads were entered
+- Curved plates and plates with R/t above 1500: where compression across the plate first cancels the hoop tension, the program could miss the first
+  buckling load and report a much higher one, also between rivets
+- Strength of plates with compression in one direction and tension in the other, entered or from pressure, now combines the stresses at ultimate
+  load also without shear. Earlier versions could give a higher RF
+- Five columns without a header are refused for a plate unless the first column clearly holds case names. 1.2.0 took a row of five loads
+  as a case name and four loads, so the compression was lost
+- A first column with a misspelled load symbol, or with values such as `300 N/mm (limit)` under an unknown heading, is refused instead of
+  being read as case names
+- A rejected number in the load table stays marked when the radius is entered or deleted. While any value is rejected, the overall result says
+  that it belongs to the previous input, and results cannot be copied
+- A required RF above 1 no longer gives the message that a part buckles below ultimate load when it buckles above it
+
 ## 1.2.0
 
 - Curved plates: internal pressure can be entered for each load case. It raises the buckling stress in compression and in shear by the

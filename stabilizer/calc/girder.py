@@ -453,12 +453,12 @@ def rivets(now: Tensioned, project: Project, buckled: bool, flat: float) -> Chec
             sheet.given("P_e", part.joint, "N", N_("únosnost nýtů na konci výztuhy"), N_("zadal uživatel"))
         seam = part.seam or math.inf
         rf = dt.reach(lambda x: max(now.edge(x) / seam, now.least(x) / joint if flanged else 0.0))
-        if rf >= project.required and flanged and part.pull < now.waves:
+        if rf >= project.passing and flanged and part.pull < now.waves:
             return unjudged("rivets", JOINTS, ULTIMATE, (HOLED[0], {"c": now.waves}), BEYOND if part.pull else OPEN, sheet)
-        if rf >= project.required and not part.seam and now.q:
+        if rf >= project.passing and not part.seam and now.q:
             return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů stojiny v pásnici. Při početním zatížení musí unést "
                                                           "{a:.0f} N/mm.", a=edge), OPEN, sheet)
-        if rf >= project.required and flanged and not part.joint and now.q:
+        if rf >= project.passing and flanged and not part.joint and now.q:
             return unjudged("rivets", JOINTS, ULTIMATE, N_("Zadejte únosnost nýtů na konci výztuhy. Při početním zatížení musí unést "
                                                           "{b:.0f} N.", b=end), OPEN, sheet)
         if now.q and (not part.seam or flanged and not part.joint):
@@ -510,7 +510,7 @@ def rivets(now: Tensioned, project: Project, buckled: bool, flat: float) -> Chec
     complete = carried and part.pull and (part.cut or not part.double)
     weak = 0 < part.pull < pull
     known = min(x, flat) if weak else x            # slabé nýty: plech se nesmí vyboulit
-    if known < project.required and not complete:
+    if known < project.passing and not complete:
         sheet.note(N_("Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je."))
         if weak:
             sheet.note(dt.NEED)
@@ -524,7 +524,7 @@ def rivets(now: Tensioned, project: Project, buckled: bool, flat: float) -> Chec
                         "{b:.0f} N, jeden nýt výztuhy v tahu {c:.0f} N a ve střihu {d:.0f} N.",
                         **needs, d=sheet.values["P_R"] * part.pitch / part.length)
         return unjudged("rivets", JOINTS, ULTIMATE, reason, OPEN, sheet)
-    if flanged and weak and known >= project.required:
+    if flanged and weak and known >= project.passing:
         return unjudged("rivets", JOINTS, ULTIMATE, (HOLED[0], {"c": pull}), BEYOND, sheet)
     sheet.head(N_("Posouzení"))
     sheet.numeric("x_n", x, "", N_("násobek početního zatížení, při kterém první z nýtů nebo plech mezi nimi dosáhne únosnosti"))
@@ -563,7 +563,7 @@ def chord(now: Tensioned, moment: float, project: Project, buckled: bool, most: 
         turn = sheet.calc("M_F", "k*C_3*j_u*q*b**2*T/12/1000", "N·m", N_("místní ohyb pásnice nad výztuhou, uprostřed pole poloviční"),
                           N_("NACA TN 2661, kap. 4.16"))
     plain = dt.reach(lambda x: (x * bend + now.squeeze(x)) / part.crush) if part.crush else math.inf
-    if not part.modulus and plain < project.required:
+    if not part.modulus and plain < project.passing:
         sheet.given("F_cc", part.crush, "MPa", N_("napětí při cripplingu pásnice"), N_("zadal uživatel"))
         sheet.note(N_("Chybí průřezový modul pásnice. Nevyhovuje ale už tlak bez místního ohybu."))
         rf = sheet.numeric("RF", plain, "", N_("rezerva pásnice"))
@@ -749,7 +749,7 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
     buckled, soft, flanged = x < project.stays_flat, whole < between, part.hole == "flanged"
     now = Tensioned(part, q * project.to_ultimate, min(between, whole))
     trouble = outside(part) or (lightened.outside(part) if flanged else None)
-    if soft and flat < project.required <= alone:
+    if soft and flat < project.passing <= alone:
         trouble = BENDS
     if not q:
         return [first, *_unsheared(now, moment, project, flat, trouble, soft)]
@@ -764,7 +764,7 @@ def check(part: Girder, loads: tuple[float, ...], project: Project) -> list[Chec
         out.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
         out.given("q_g", whole, "N/mm", N_("smykový tok při vyboulení i s výztuhami"), LISTED)
         out.note(N_("Výztuhy jsou poddajné, vyboulí se společně se stojinou a diagonální tah nevznikne."))
-        safe = bool(moment) and flat >= project.required
+        safe = bool(moment) and flat >= project.passing
         if safe:
             out.given("x_cr", x, "", N_("násobek zadaného zatížení při vyboulení"), LISTED)
         rf = out.calc("RF", "x_cr/j_u" if safe else "q_g/(j_u*q)", "", N_("rezerva do vyboulení stojiny i s výztuhami"))

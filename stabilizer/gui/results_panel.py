@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 from PySide6.QtCore import QLocale, Qt
 from PySide6.QtGui import QBrush, QColor
@@ -21,6 +22,7 @@ from PySide6.QtWidgets import (
 from ..calc.result import BAD, OK, Check, PartResult
 from ..i18n import say, tr
 from ..labels import ASSUMED, TRACKS, rf_text, state_text
+from ..model.project import ROUNDED
 from .input_panel import plain_table
 from .session import Session
 
@@ -38,9 +40,10 @@ def verdict(result: PartResult) -> tuple[str, str]:
 
 
 class ResultsPanel(QWidget):
-    def __init__(self, session: Session, colors: dict):
+    def __init__(self, session: Session, colors: dict, ready: Callable[[], bool] = lambda: True,
+                 stale: Callable[[], bool] = lambda: False):
         super().__init__()
-        self.session, self.colors = session, colors
+        self.session, self.colors, self._ready, self._stale = session, colors, ready, stale
         self.setMinimumWidth(330)
         box = QVBoxLayout(self)
         box.setContentsMargins(8, 6, 8, 8)
@@ -48,7 +51,7 @@ class ResultsPanel(QWidget):
         head.addWidget(QLabel(tr("Výsledky"), objectName="groupTitle"), 1)
         copy = QPushButton(tr("Kopírovat"))
         copy.setToolTip(tr("Zkopíruje RF všech dílů a stavů do schránky, třeba pro Excel."))
-        copy.clicked.connect(lambda _=False: QApplication.clipboard().setText(self.table_text()))
+        copy.clicked.connect(lambda _=False: self.copy())
         head.addWidget(copy)
         box.addLayout(head)
         self.badge = QLabel(objectName="verdict")
@@ -80,6 +83,7 @@ class ResultsPanel(QWidget):
         self._filling = False
         session.changed.connect(self.refresh)
         session.picked.connect(self.refresh)
+        session.marked.connect(self._show_verdict)
         self.refresh()
 
     def _select(self) -> None:
@@ -94,9 +98,11 @@ class ResultsPanel(QWidget):
     def _paint(self, state: str) -> QBrush:
         return QBrush(QColor(self.colors[COLORS[state]]))
 
-    def refresh(self) -> None:
+    def _show_verdict(self) -> None:
         result = self.session.result
         state, text = verdict(result) if result else ("open", tr("Bez výsledků"))
+        if result and self._stale():
+            state, text = "open", tr("V zadání je označená neplatná hodnota. Výsledky platí pro předchozí zadání.")
         self.badge.setText(text)
         kind = self.session.part.KIND if self.session.part else ""
         self.badge.setToolTip(tr("Co výpočet předpokládá") + ":\n" + "\n".join(
@@ -104,6 +110,10 @@ class ResultsPanel(QWidget):
         self.badge.setProperty("state", state)
         self.badge.style().unpolish(self.badge)
         self.badge.style().polish(self.badge)
+
+    def refresh(self) -> None:
+        result = self.session.result
+        self._show_verdict()
         self._filling = True
         rows = result.cases if result else ()
         self.cases.setRowCount(len(rows))
@@ -160,6 +170,11 @@ class ResultsPanel(QWidget):
         self.notes.setText("\n".join("• " + n for n in lines))
         self.notes.setVisible(bool(lines))
 
+    def copy(self) -> None:
+        """Dokud je v zadání odmítnutá hodnota, výsledky patří k předchozímu zadání a nekopírují se."""
+        if self._ready():
+            QApplication.clipboard().setText(self.table_text())
+
     def table_text(self) -> str:
         """Kontroly všech dílů a stavů oddělené tabulátory, desetinný znak podle nastavení Windows."""
         point = QLocale.system().decimalPoint()
@@ -173,4 +188,4 @@ class ResultsPanel(QWidget):
 def _rf(check: Check, point: str) -> str:
     if check.rf is None:
         return ""
-    return f"{math.floor(check.rf * 1000) / 1000:.3f}".replace(".", point)      # dolů, jako v okně
+    return f"{math.floor(check.rf / ROUNDED * 1000 + 1e-9) / 1000:.3f}".replace(".", point)      # dolů, jako v okně

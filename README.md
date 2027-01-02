@@ -8,7 +8,7 @@ STABILIZER finds when it starts to buckle, whether it carries the ultimate load,
 
 Python · PySide6 · NumPy · SciPy · python-docx.
 
-Current release: **1.2.0** · **[⬇ Download STABILIZER for Windows (.exe)](https://github.com/mrSpringpeace/STABILIZER/releases/latest)**
+Current release: **1.2.1** · **[⬇ Download STABILIZER for Windows (.exe)](https://github.com/mrSpringpeace/STABILIZER/releases/latest)**
 
 **In development.** Functions, results and the project file format may still change between versions. Please try it on parts
 whose answer you know and tell us what does not fit: a part you could not enter, a result you do not trust, an unclear text.

@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QKeySequence, QWheelEvent
 from PySide6.QtWidgets import QComboBox, QLineEdit, QWidget
 
@@ -19,6 +19,8 @@ def mark_invalid(field: QWidget, message: str | None) -> None:
 
 class CommitField(QLineEdit):
     """Změnu potvrdí Enter nebo opuštění pole. Odmítnutý text zůstane označený k opravě."""
+
+    marked = Signal()                        # text přibyl mezi odmítnuté, nebo z nich zmizel
 
     def __init__(self, commit: Callable[[str], str | None], parent: QWidget | None = None):
         super().__init__(parent)
@@ -45,11 +47,13 @@ class CommitField(QLineEdit):
             self._force(text)
 
     def _force(self, text: str) -> None:
-        self._shown, self._rejected = text, False
+        was, self._shown, self._rejected = self._rejected, text, False
         if self.text() != text:
             self.setText(text)
             self.setCursorPosition(0)
         mark_invalid(self, None)
+        if was:
+            self.marked.emit()
 
     def revert(self) -> None:
         self._force(self._shown)
@@ -69,6 +73,7 @@ class CommitField(QLineEdit):
         if error:
             self._rejected = True
             mark_invalid(self, error)
+            self.marked.emit()
         elif self.is_pending:
             self.revert()                    # model hodnotu upravil na tu, kterou už měl
 

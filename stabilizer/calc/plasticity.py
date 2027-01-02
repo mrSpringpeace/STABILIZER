@@ -1,6 +1,8 @@
 """Plastická redukce napětí při boulení podle Niua, rov. 11.2.7 a 11.2.8 (str. 456)."""
 from __future__ import annotations
 
+import math
+
 from scipy.optimize import brentq
 
 from ..i18n import N_, Note
@@ -13,7 +15,10 @@ FSY = 0.55                                     # Fsy = 0,55 Fcy
 
 
 def eta(stress: float, modulus: float, fy: float, n: float) -> float:
-    return (1 + 0.002 * modulus * n / fy * (max(stress, 0.0) / fy) ** (n - 1)) ** -0.5
+    try:
+        return (1 + 0.002 * modulus * n / fy * (max(stress, 0.0) / fy) ** (n - 1)) ** -0.5
+    except OverflowError:                      # napětí mnohonásobně nad mezí kluzu
+        return math.exp(-0.5 * (math.log(0.002 * modulus * n / fy) + (n - 1) * math.log(stress / fy)))
 
 
 def reduced(elastic: float, modulus: float, fy: float, n: float) -> float:

@@ -234,4 +234,5 @@ def check(part: Web, loads: tuple[float, ...], project: Project) -> list[Check]:
     if part.formed:
         return [first, (_flanged if part.hole == "flanged" else _beaded)(part, q, project), strength(part, q, project)]
     return [first, strength(part, q, project), *after_buckling(project, x, N_(
-        "Stojina s otvorem bez lemu se vyboulí dřív než při početním zatížení. Pro její únosnost po vyboulení nejsou podklady."))]
+        "Stojina s otvorem bez lemu se vyboulí dřív než při početním zatížení s požadovanou rezervou. "
+        "Pro její únosnost po vyboulení nejsou podklady."))]

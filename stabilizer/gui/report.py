@@ -187,6 +187,9 @@ def build(project: Project, results: list[PartResult], name: str) -> list[Block]
         (tr("Zadaná zatížení jsou"), tr("početní (ultimate)") if project.ultimate else tr("provozní (limit)")),
         (tr("Početní / provozní zatížení"), f"{project.safety:g}"), (tr("Požadované RF"), f"{project.required:g}")]))
     out.append(("p", tr("RF je číslo, kterým se vynásobí celé zatížení, aby nastal mezní stav.")))
+    if any(p.KIND == "plate" and any(sum(c.loads[4:]) for c in p.cases) for p in project.parts):
+        out.append(("p", tr("U desky s přetlakem je přetlak v boulení a mezi nýty stálý, na úrovni zatížení, při kterém se posuzuje. "
+                            "RF tam násobí jen ostatní zatížení.")))
     for part, result in zip(project.parts, results, strict=True):
         out += _part(project, part, result, colors)
     out.append(("h2", tr("Podklady")))

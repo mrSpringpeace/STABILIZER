@@ -7,14 +7,14 @@ import pytest
 
 from stabilizer.calc import curved
 from stabilizer.calc.solve import solve_part
-from stabilizer.gui.input_panel import _put_flow, read_rows
+from stabilizer.gui.input_panel import Ambiguous, _put_flow, read_rows
 from stabilizer.i18n import say
 from stabilizer.io.stabfile import from_data, to_text
-from stabilizer.model.material import find
+from stabilizer.model.material import find, library
 from stabilizer.model.project import Case, Plate, Project
 
 KSI, INCH = 6.894757293168, 25.4
-SKIN = Plate(name="A", material=find("2024-T3", 1.0), a=400.0, b=150.0, t=1.0, radius=800.0, onset="limit", cases=())
+SKIN = Plate(name="A", material=find("2024-T3", 1.0), a=400.0, b=150.0, t=1.0, radius=800.0, onset="ultimate", cases=())
 BOOK = replace(SKIN, material=replace(SKIN.material, e=10700 * KSI, nu=0.3), a=15.75 * INCH, b=5.25 * INCH, t=0.04 * INCH,
                radius=20 * INCH, edges="CCCC")
 
@@ -105,7 +105,8 @@ def test_strength_counts_hoop_tension_but_not_its_help():
 
 def test_where_the_pressure_is_not_counted():
     for part, loads in ((replace(SKIN, radius=2000.0), (10, 0, 0, 5)), (SKIN, (10, 0, 5, 5))):
-        assert checks(part, *loads, 30)["onset"].rf == checks(part, *loads, 0)["onset"].rf
+        with_it, without = (checks(part, *loads, p)["onset"].rf for p in (30, 0))
+        assert with_it <= without and with_it == pytest.approx(without, rel=1e-6)      # tah po obvodu materiál nepatrně namáhá
     assert replace(SKIN, cases=(Case("S", (10, 0, 0, 0, -5)),)).problems()
     assert replace(SKIN, radius=0.0, cases=(Case("S", (10, 0, 0, 0, 5)),)).problems()
     assert not replace(SKIN, cases=(Case("S", (10, 0, 0, 0, 5)),)).problems()
@@ -128,7 +129,7 @@ def test_file_of_version_nine_has_no_pressure():
 
 # ── nálezy nezávislé kontroly ───────────────────────────────────────────────
 
-HARD = replace(SKIN, onset="ultimate")
+HARD = SKIN
 
 
 def test_edge_stiffener_is_not_loaded_beyond_its_twisting():
@@ -164,6 +165,55 @@ def test_rivets_feel_the_hoop_tension():
 def test_first_of_several_solutions_counts():
     """Tlak napříč zprvu ruší tah po obvodu. Platí nejmenší násobek, při kterém se materiál poddá, ne ten za ním."""
     assert checks(replace(HARD, a=32.0, b=32.0), 20, 0, 100, 0, 450)["onset"].rf == pytest.approx(0.1234, abs=1e-3)
+
+
+def test_two_solutions_close_together_are_not_missed():
+    """Rovnice je splněná jen mezi násobky 0,3644 a 0,3663 a pak až od 1,82."""
+    part = replace(HARD, a=32.0, b=32.0, radius=1140.31, cases=(Case("S", (0, 0, 120, 0, 300)),))
+    found = {c.key: c for c in solve_part(Project((part,)), part).cases[0].checks}
+    assert found["onset"].rf == pytest.approx(0.36444, abs=1e-4) and found["onset"].state == "bad" and "post" in found
+    part = replace(HARD, a=30.0, b=30.0, radius=1000.0, rivets="countersunk", pitch=15.0)
+    assert checks(part, 1.5, 0, 267, 0, 669)["rivets"].rf == pytest.approx(0.21602, abs=1e-4)
+    part = replace(HARD, a=54.5989798, b=54.5989798, radius=1000.0)            # tři řešení mezi 0,99955 a 1,00030
+    assert checks(part, 0, 0, 55.34, 0, 295.138324107)["onset"].rf == pytest.approx(0.999555, abs=1e-6)
+    part = replace(HARD, a=40.0, b=25.0, radius=1000.0, rivets="countersunk", pitch=36.873893825)
+    found = checks(part, 28.807440611, 0, 72.018601527, 7.2018601527, 297.21964764)["rivets"]
+    assert found.rf == pytest.approx(0.999682, abs=1e-6) and found.state == "bad"
+
+
+def test_tiny_reduction_is_kept():
+    found = checks(replace(HARD, a=42.0, b=42.0, radius=1600.0), 151.32209, 0, 0, 0, 0.01)
+    assert found["onset"].rf < 1 and found["onset"].state == "bad" and "post" in found
+
+
+def test_stress_far_above_yield_does_not_overflow():
+    metal = next(m for m in library() if m.name.startswith("6061-T6511"))
+    part = replace(HARD, material=metal, a=45.0, b=40.0, radius=1000.0, rivets="countersunk", pitch=20.0)
+    assert checks(part, 0.0001, 0, 0, 80, 40)["rivets"].rf == pytest.approx(3.0329976, abs=1e-6)     # řešení na 40 číslic
+
+
+def test_misspelled_heading_is_not_a_case_name():
+    for head, first in (("N_x", "300 N/mm (limit)"), ("N_x", "3E+ 02"), ("N_x", "A"), ("Síla", "300 N/mm (limit)"), ("Síla", "3E+ 02")):
+        with pytest.raises(ValueError):
+            read_rows(f"{head}\tNb\tNy\tNxy\tp\n{first}\t0\t0\t0\t1", SKIN.columns(), "S")
+    assert read_rows("Let\tNb\n2g pull-up\t5", SKIN.columns(), "S")[0].name == "2g pull-up"
+
+
+def test_strength_has_no_step_at_zero_shear():
+    part = replace(HARD, material=find("2024-T81", 1.0), a=40.0, b=25.0, radius=1000.0, edges="CCCC")
+    for loads in ((40, 0, 0, 0, 450), (40, 0, -450, 0, 0), (-200, 0, 150, 0, 0), (100, 50, 0, 0, 0), (0, 0, 0, 0, 450)):
+        plain, sheared = (checks(part, *loads[:3], s, loads[4])["strength"].rf for s in (0, 1e-6))
+        assert plain == pytest.approx(sheared, rel=1e-6)
+    assert checks(part, 40, 0, 0, 0, 450)["strength"].state == "bad"
+
+
+def test_rounding_does_not_decide_the_verdict():
+    part = replace(SKIN, radius=1250.0)
+    for load, ultimate in ((215.12, False), (322.68, True)):
+        one = replace(part, cases=(Case("S", (0, 0, 0, 0, load)),))
+        assert {c.key: c.state for c in solve_part(Project((one,), ultimate=ultimate), one).cases[0].checks}["strength"] == "ok"
+    edge = checks(replace(HARD, a=43.0, b=43.0, radius=1000.0), 151.48608450071427, 0, 0, 0, 15)
+    assert edge["onset"].state == "ok" and "post" not in edge
 
 
 def test_rivets_feel_every_stress():
@@ -209,8 +259,40 @@ def test_pressure_stays_in_the_sheets():
     assert flat["R"] == 1600 and flat["s_p"] == pytest.approx(128)
 
 
-def test_five_numbers_without_a_name_are_ambiguous():
-    with pytest.raises(ValueError):
-        read_rows("1\t0\t0\t0\t300", SKIN.columns(), "S")
+@pytest.mark.parametrize("onset", ["limit", "ultimate", "percent"])
+@pytest.mark.parametrize("part, loads", [
+    (SKIN, (20, 0, 0, 20, 30)), (SKIN, (20, 0, 0, 0, 1)), (replace(SKIN, radius=1600.0, a=200.0, b=40.0), (60, 0, 0, 0, 60)),
+    (replace(SKIN, a=200.0, b=40.0, rivets="countersunk", pitch=25.0), (60, 0, 0, 0, 200))])
+def test_limit_and_ultimate_entry_agree(part, loads, onset):
+    """Tentýž stav zadaný provozně a početně musí dát stejné RF, i když přetlak v boulení s násobkem neroste."""
+    def found(times, ultimate):
+        one = replace(part, onset=onset, percent=80.0, cases=(Case("S", tuple(times * v for v in loads)),))
+        return {c.key: -1.0 if c.rf is None else c.rf for c in solve_part(Project((one,), ultimate=ultimate), one).cases[0].checks}
+    limit, ultimate = found(1.0, False), found(1.5, True)
+    assert limit.keys() == ultimate.keys() and limit == pytest.approx(ultimate, rel=1e-6)
+
+
+def test_strength_after_buckling_is_judged_with_ultimate_pressure():
+    """Do provozního zatížení se deska nevyboulí; při početním ji vyšší přetlak změkčí víc, a to se musí poznat."""
+    part = replace(SKIN, a=200.0, b=40.0, onset="limit", cases=(Case("S", (90, 0, 0, 0, 375)),))
+    found = {c.key: c for c in solve_part(Project((part,)), part).cases[0].checks}
+    assert found["onset"].state == "ok" and found["post"].state == "open"
+
+
+def test_five_numbers_without_a_header_are_ambiguous():
+    for part in (SKIN, replace(SKIN, radius=0.0)):
+        with pytest.raises(Ambiguous):
+            read_rows("300\t0\t0\t0\t1", part.columns(), "S")
+    for first in ("#N/A\t0\t0\t0\t1", "\t0\t0\t0\t1", "A\t0\t0\t0\t1"):
+        with pytest.raises(Ambiguous):
+            read_rows(f"300\t0\t0\t0\t1\n{first}", replace(SKIN, radius=0.0).columns(), "S")
+    for first in ("300 N/mm (limit)", "300x", "30O", "NaN", "-300 N", "N/A"):
+        with pytest.raises(Ambiguous):
+            read_rows(f"{first}\t0\t0\t0\t1", replace(SKIN, radius=0.0).columns(), "S")
+    with pytest.raises(Ambiguous):
+        read_rows("300 N/mm\t0\t0\t0\t1", replace(SKIN, radius=0.0).columns(), "S")
+    flat = replace(SKIN, radius=0.0).columns()
+    assert read_rows("Stav\tNx\tNb\tNy\tNxy\n300\t0\t0\t0\t1", flat, "S") == [Case("300", (0, 0, 0, 1))]
+    assert read_rows("A\t300\t0\t0\t1", flat, "S") == [Case("A", (300, 0, 0, 1))]
     assert read_rows("Nx\tNb\tNy\tNxy\tp\n1\t0\t0\t0\t300", SKIN.columns(), "S")[0].loads == (1, 0, 0, 0, 300)
     assert read_rows("1\t1\t0\t0\t0\t300", SKIN.columns(), "S") == [Case("1", (1, 0, 0, 0, 300))]

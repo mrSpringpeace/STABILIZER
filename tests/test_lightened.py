@@ -156,3 +156,13 @@ def test_part_is_never_green_with_an_unassessed_hole():
     for part in (book(d=1.0 * INCH), donut(hold=0.0), donut(ring=1.2 * INCH)):
         assert solve_part(Project((part,)), part).state in (BEYOND, OPEN, BAD)
     assert np.isfinite(checks(donut())["web"].rf)
+
+
+def test_missing_rivet_strength_stays_open_at_the_limit():
+    """RF o 2e-13 pod jednou se bere jako vyhovující, chybějící únosnost nýtů proto musí zůstat otevřená."""
+    part = replace(new_part("girder", "G", "A"), onset="percent", percent=40, hole="ring", d=34, ring=15.25, ring_t=1, hold=0, seam=200,
+                   joint=5000, pull=3000, crush=200, modulus=1000, end="post", post=300, post_out=30000, post_in=30000, post_w=1500,
+                   post_crush=200, cases=(Case("S", (95.593782, 0)),))
+    assert not part.problems()
+    found = {c.key: c for c in solve_part(Project((part,)), part).cases[0].checks}
+    assert found["ring"].state == "open"

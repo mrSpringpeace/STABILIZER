@@ -570,7 +570,7 @@ def _wrinkled(part: Panel, flow: float, project: Project, air: float, row: Row, 
     sheet.calc("P_n", "E_p/(1 - nu**2)/q**3*(3*q + b_w/t_w)/(3*q + 4*b_w/t_w)*t/5*s/m", "N",
                N_("tah v jednom nýtu při zvlnění"), N_("Niu, rov. 14.4.7, str. 625"))
     alone = sheet.values["N_w"] / (project.to_ultimate * flow)
-    if not part.pull and alone < project.required:
+    if not part.pull and alone < project.passing:
         sheet.given("j_u", project.to_ultimate, "", N_("početní zatížení jako násobek zadaného"))
         sheet.note(N_("Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je."))
         rf = sheet.calc("RF", "N_w/(j_u*N_x)", "", N_("rezerva do zvlnění potahu"))
@@ -740,9 +740,9 @@ def bending(part: Panel, loads: tuple[float, ...], project: Project, basis: tupl
         sheet.note(N_("Žádné z míst nedosáhne dovoleného napětí."))
         return judged("bending", BENDING, ULTIMATE, math.inf, project.required, sheet)
     rf = sheet.calc("RF", f"min({', '.join(found)})" if len(found) > 1 else found[0], "", N_("rezerva do porušení ohybem s osovou silou"))
-    if unknown and squeezed and rf >= project.required:      # potah je tlačený a mez při zvlnění chybí
+    if unknown and squeezed and rf >= project.passing:      # potah je tlačený a mez při zvlnění chybí
         return unjudged("bending", BENDING, ULTIMATE, unknown, BEYOND, sheet)
-    if squeezed and not unknown and not hold and rf >= project.required:
+    if squeezed and not unknown and not hold and rf >= project.passing:
         sheet.numeric("P_m", least, "N", N_("nejmenší únosnost nýtu pro zadané zatížení"))
         return unjudged("bending", BENDING, ULTIMATE, _weak(sheet), OPEN, sheet)
     return judged("bending", BENDING, ULTIMATE, rf, project.required, sheet)
@@ -771,9 +771,11 @@ def tensioned(part: Panel, loads: tuple[float, ...], project: Project, start: Sh
     if trouble := _outside(part) or (column_check.reason if "F" not in column_check.sheet.values else None):
         return [unjudged("shear", SHEARED, ULTIMATE, trouble, BEYOND, start)]
     if not part.rib:
-        reason = (N_("Potah se vyboulí smykem dřív než při početním zatížení. Pro diagonální tah zadejte plochu průřezu přepážky.")
+        reason = (N_("Potah se vyboulí smykem dřív než při početním zatížení s požadovanou rezervou. "
+                     "Pro diagonální tah zadejte plochu průřezu přepážky.")
                   if part.radius else
-                  N_("Potah se vyboulí smykem dřív než při početním zatížení. Pro diagonální tah zadejte plochu průřezu pásnice žebra."))
+                  N_("Potah se vyboulí smykem dřív než při početním zatížení s požadovanou rezervou. "
+                     "Pro diagonální tah zadejte plochu průřezu pásnice žebra."))
         return [unjudged("shear", SHEARED, ULTIMATE, reason, OPEN, start)]
     m, j, v = part.material, project.to_ultimate, start.values
     tau, bt, lt = j * abs(shear) / part.t, part.b * part.t, part.length * part.t
@@ -1112,7 +1114,8 @@ def sheared(part: Panel, loads: tuple[float, ...], project: Project, skin_onset:
                           N_("rezerva do vyboulení celého panelu tlakem a smykem"), PARABOLA)
     stiff, buckled = whole_rf * project.to_ultimate >= x, x < project.stays_flat
     if stiff and buckled:
-        sheet.note(N_("Potah se vyboulí dřív než při početním zatížení, výztuhy zůstanou rovné a vznikne diagonální tah."))
+        sheet.note(N_("Potah se vyboulí dřív než při početním zatížení s požadovanou rezervou, výztuhy "
+                      "zůstanou rovné a vznikne diagonální tah."))
         return tensioned(part, loads, project, sheet, skin_onset, column_check, pressed)
     failed: dict[str, Check] = {}
     if stiff:                                            # s úplným zadáním jde rezerva spočítat i za vyboulení potahu

@@ -153,7 +153,7 @@ def upright(part: Girder, q: float, project: Project) -> Check:
     sheet.head(N_("Posouzení"))
     rf = sheet.calc("RF", "I_s/I_m", "", N_("rezerva tuhosti výztuhy"))
     trouble = small(part)
-    if trouble and rf >= project.required:
+    if trouble and rf >= project.passing:
         return unjudged("stiffness", POST, ULTIMATE, trouble, BEYOND, sheet)
     return judged("stiffness", POST, ULTIMATE, rf, project.required, sheet)
 
@@ -204,7 +204,7 @@ def ring(part: Girder, q: float, project: Project) -> Check:
                       N_("Niu, rov. 13.4.1, str. 547"))
     sheet.note(N_("Počítají se nýty na jedné straně otvoru mezi dvěma rovnoběžnými tečnami otvoru. Rozhoduje střih nebo otlačení."))
     known = sheet.calc("RF_k", "min(RF_r, RF_s)", "", N_("rezerva prstence bez nýtů"))
-    if not part.hold and known < project.required:
+    if not part.hold and known < project.passing:
         sheet.note(N_("Chybí únosnost nýtů. Nevyhovuje ale už to, co zadané je."))
         return judged("ring", RING, ULTIMATE, known, project.required, sheet)
     if not part.hold:

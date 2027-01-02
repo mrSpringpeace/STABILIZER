@@ -127,6 +127,46 @@ def test_pressure_column_appears_with_the_radius(window, monkeypatch):
     assert table.paste() and session.part.cases == (Case("A", (1.0, 0.0, 0.0, 4.0, 0.0)),)
 
 
+def test_rejected_load_survives_a_change_of_the_radius(window):
+    table, radius = window.inputs.cases, window.inputs.form.fields["radius"]
+    table.item(0, 1).setText("150,000x")
+    for text in ("900", "0"):
+        enter(radius, text)
+        assert table.item(0, 1).text() == "150,000x" and table.is_rejected and not window.finish_editing()
+    enter(radius, "900")
+    table.item(0, 5).setText("3o")
+    enter(radius, "0")                                       # odmítnutý přetlak musí zůstat vidět i u rovné desky
+    assert table.columnCount() == 6 and table.item(0, 5).text() == "3o"
+    table.item(0, 1).setText("150")
+    assert table.is_rejected
+    table.item(0, 5).setText("0")
+    assert table.columnCount() == 5 and not table.is_rejected and window.session.part.cases[0].loads == (150.0, 0.0, 0.0, 20.0, 0.0)
+
+
+def test_results_are_not_copied_while_a_value_is_rejected(window, warned):
+    QApplication.clipboard().setText("dřív")
+    window.inputs.cases.item(0, 1).setText("25O")
+    assert window.results.badge.property("state") == "open" and "RF" not in window.results.badge.text()
+    window.results.copy()
+    assert warned and QApplication.clipboard().text() == "dřív"
+    window.inputs.cases.item(0, 1).setText("25")
+    assert "RF" in window.results.badge.text()
+    window.results.copy()
+    assert "RF" in QApplication.clipboard().text()
+    enter(window.inputs.form.fields["a"], "1x")
+    assert window.results.badge.property("state") == "open"
+    window.inputs.form.fields["a"].revert()
+    assert "RF" in window.results.badge.text()
+
+
+def test_hidden_field_does_not_hold_a_rejected_value(window):
+    choose(window.inputs.form.fields["rivets"], "countersunk")
+    enter(window.inputs.form.fields["pitch"], "20x")
+    assert window.inputs.is_rejected()
+    choose(window.inputs.form.fields["rivets"], "")
+    assert not window.inputs.is_rejected() and "RF" in window.results.badge.text()
+
+
 def test_load_cases(window):
     table = window.inputs.cases
     window.act_add.trigger()

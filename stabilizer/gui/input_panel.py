@@ -103,6 +103,7 @@ class Form:
 
     def text(self, label: str, name: str) -> CommitField:
         field = CommitField(lambda text: self.change(label, **{name: text}))
+        field.marked.connect(self.session.marked)
         self.updates.append(lambda x: field.show_text(getattr(x, name)))
         self.fields[name] = field
         return field
@@ -121,6 +122,7 @@ class Form:
             return None
 
         field = CommitField(commit)
+        field.marked.connect(self.session.marked)
         self.updates.append(lambda x: field.show_text(
             "" if empty is not None and getattr(x, name) == empty else number_text(getattr(x, name))))
         self.fields[name] = field
@@ -177,7 +179,13 @@ class Form:
 
     def shown(self, widgets: list[QWidget], when: Callable[[object], bool]) -> None:
         """Řádek viditelný jen někdy."""
-        self.updates.append(lambda x: [w.setVisible(when(x)) for w in widgets])
+        def update(x: object) -> None:
+            visible = when(x)
+            for w in widgets:
+                w.setVisible(visible)
+                if not visible and isinstance(w, CommitField) and w.is_rejected:
+                    w.revert()                       # skryté pole nejde opravit a zadání na něm už nezávisí
+        self.updates.append(update)
 
 
 # ── rozměry podle druhu dílu ────────────────────────────────────────────────
@@ -606,14 +614,38 @@ NUMBER = re.compile(rf"[\W_]*\d[\d\W_]*(e[+\-\u2212]?\d+)?[\W_]*(({UNIT})[\W\d_\
                     r"|[\W_]*\d[\d\W_]*\s[^\W\d]+|#[^\W\d].*", re.IGNORECASE)
 
 
-def _names(head: str, cells: list[str]) -> bool:
+# číslo s jednotkou a čímkoli za ní
+MEASURED = re.compile(rf"[\W_]*\d[\d\W_]*(e[+\-\u2212]?\d+)?[\W_]*({UNIT})(?![^\W\d_])", re.IGNORECASE)
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"[\W_]", "", text).casefold()
+
+
+def _names(head: str, cells: list[str], symbols: list[str]) -> bool:
     """Je první sloupec s neznámým záhlavím opravdu názvem stavu? Sloupec čísel s cizím záhlavím může být překlep v zatížení.
 
-    Číslo je i ``(100)``, ``−100 N`` nebo chyba Excelu ``#N/A``.
+    Číslo je i ``(100)``, ``−100 N``, ``300 N/mm (limit)`` nebo chyba Excelu ``#N/A``. Záhlaví ``N_x`` je překlep v zatížení vždycky.
     """
     known = {"", "stav", "název", "zatěžovací stav", "case", "load case", "name", "lc", "č.", "no.", "id", "#"}
     filled = [c for c in cells if c]
-    return head.casefold() in known or not re.search(r"[\[(]", head) and bool(filled) and not any(map(NUMBER.fullmatch, filled))
+    if head.casefold() in known:
+        return True
+    return not (re.search(r"[\[(]", head) or _plain(head) in map(_plain, symbols) or not filled
+                or any(_is_number(c) or NUMBER.fullmatch(c) or MEASURED.match(c) for c in filled))
+
+
+EMPTY = {"nan", "inf", "infinity", "n/a", "na", "none", "null"}      # chybějící hodnoty z jiných programů
+
+
+def _are_names(cells: list[str]) -> bool:
+    """Jsou to bez pochyb názvy stavů? Musí začínat písmenem; ``300x``, ``−300 N`` ani ``#N/A`` název být nemusí."""
+    filled = [c for c in cells if c]
+    return bool(filled) and all(c[0].isalpha() and c.casefold() not in EMPTY for c in filled)
+
+
+class Ambiguous(ValueError):
+    """Pět čísel bez záhlaví u desky: pět zatížení s přetlakem, nebo název stavu a čtyři bez něj?"""
 
 
 def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case]:
@@ -632,13 +664,13 @@ def read_rows(text: str, columns: list[tuple[str, str]], word: str) -> list[Case
         for i, cell in enumerate(head):
             found = re.fullmatch(r"([^\s\[(]+)\s*(?:[\[(](.*?)[\])])?", cell)
             at = symbols.index(found[1]) if found and found[1] in symbols else None
-            lost = at is None and (i > 0 or not _names(cell, [r[0] for r in rows[1:]]))
+            lost = at is None and (i > 0 or not _names(cell, [r[0] for r in rows[1:]], symbols))
             if lost or at is not None and (at in order or found[2] not in (None, columns[at][1])):  # type: ignore[index]
                 raise ValueError("\t".join(head))        # neznámý sloupec nebo jiná jednotka by se tiše spletly
             order.append(at)
         rows = rows[1:]
-    elif width == len(columns) == 5 and all(_is_number(c) for r in rows for c in r):
-        raise ValueError("\t".join(rows[0]))                # pět zatížení s přetlakem, nebo název a čtyři bez něj?
+    elif width == 5 and len(columns) in (4, 5) and not _are_names([r[0] for r in rows]):
+        raise Ambiguous("\t".join(rows[0]))
     elif width == len(columns) + 1:
         order = [None, *range(len(columns))]
     elif width == len(columns) and not cut and all(_is_number(c) for r in rows for c in r):
@@ -667,6 +699,7 @@ class CaseTable(QTableWidget):
         super().__init__(0, 1)
         self.session = session
         self._filling = False
+        self._kind = ""
         self._bad: dict[tuple[int, int], str] = {}       # odmítnuté texty, zůstávají v buňkách k opravě
         self.verticalHeader().hide()
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -678,9 +711,12 @@ class CaseTable(QTableWidget):
     def refresh(self) -> None:
         self._filling = True
         part = self.session.part
-        columns = part.columns()
-        if len(part.cases) != self.rowCount() or len(columns) + 1 != self.columnCount():
+        if len(part.cases) != self.rowCount() or part.KIND != self._kind:
             self._bad.clear()
+        self._kind = part.KIND
+        columns = part.columns()
+        if any(column > len(columns) for _, column in self._bad):      # odmítnutý přetlak musí zůstat vidět, dokud se neopraví
+            columns = part.all_columns()
         self.setColumnCount(len(columns) + 1)
         self.setHorizontalHeaderLabels([tr("Stav"), *(f"{s}\n[{u}]" for s, u in columns)])
         for i, load in enumerate(part.LOADS[:len(columns)], 1):
@@ -700,6 +736,7 @@ class CaseTable(QTableWidget):
                 item.setToolTip("" if wrong is None else tr("Zadejte číslo bez oddělovače tisíců. Esc změnu zruší."))
         self._filling = False
         self.show_case()
+        self.session.marked.emit()
 
     def show_case(self) -> None:
         rows = {i.row() for i in self.selectedIndexes()}
@@ -769,6 +806,10 @@ class CaseTable(QTableWidget):
         """Vloží se všechny řádky, nebo žádný."""
         try:
             found = tuple(read_rows(QApplication.clipboard().text(), self.session.part.columns(), tr("Stav")))
+        except Ambiguous as e:
+            self.complain(tr("Řádek „{row}“ může být název stavu a čtyři zatížení, nebo pět zatížení i s přetlakem. Přidejte nad čísla "
+                             "řádek se záhlavím. Nic se nevložilo.", row=str(e).replace("\t", "  ")))
+            return False
         except ValueError as e:
             if str(e):
                 self.complain(tr("Řádek „{row}“ nejde přečíst, nic se nevložilo.", row=str(e).replace("\t", "  ")))
@@ -905,6 +946,10 @@ class InputPanel(QScrollArea):
                 field.revert()
         self.cases.revert()
 
+    def is_rejected(self) -> bool:
+        """Je v zadání označená hodnota, kterou model nepřijal?"""
+        return self.cases.is_rejected or any(f.is_rejected for f in self.findChildren(CommitField) if not f.is_retired)
+
     def finish_editing(self) -> bool:
         """Potvrdí rozepsané hodnoty; False, když některá není číslo."""
         fields = [f for f in self.findChildren(CommitField) if not f.is_retired]
@@ -915,7 +960,7 @@ class InputPanel(QScrollArea):
             self.cases.setFocus()
         walls = self.findChildren(WallTable)
         good = [table.finish() for table in walls]
-        return all(good) and not (self.cases.is_rejected or any(f.is_rejected for f in fields))
+        return all(good) and not self.is_rejected()
 
 
 def _put_flow(part, flow: object):

@@ -26,6 +26,7 @@ class Session(QObject):
     changed = Signal()             # zadání a výsledky
     replaced = Signal()            # úplně jiné zadání, rozepsané hodnoty už neplatí
     picked = Signal()              # vybraný díl, stav nebo kontrola
+    marked = Signal()              # v zadání přibyla nebo zmizela odmítnutá hodnota
 
     def __init__(self, project: Project, parent: QObject | None = None):
         super().__init__(parent)

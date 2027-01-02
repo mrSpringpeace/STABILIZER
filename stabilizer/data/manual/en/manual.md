@@ -40,7 +40,8 @@ from the input is in the chapter *Limits of the calculation* and in the report u
 
 When the assessment is not complete, the RF next to the result is only the lowest one computed. The missing check can be worse.
 
-RF is the number by which the whole load is multiplied to reach the limit state. It is always rounded down. For combined
+RF is the number by which the whole load is multiplied to reach the limit state; only the pressure on a curved plate stays
+constant in buckling and between rivets. It is always rounded down. For combined
 loading it is not the reciprocal of the sum of the ratios.
 
 ## When the part may buckle
@@ -55,14 +56,14 @@ Buckling of a sheet need not mean failure. The program therefore follows two thi
 The program never chooses a load by itself. Until you do, the onset of buckling is not assessed. The reason you write is
 printed in the report as well.
 
-If a part buckles below ultimate load, its strength after buckling has to be assessed too.
+If a part buckles below ultimate load (or below the required RF times ultimate load, if that is higher), its strength after buckling has to be assessed too.
 
 ## Load cases
 
 The table accepts data from Excel by `Ctrl+V`: the case name and the load columns in the same order as in the program.
 With a header the columns may come in another order and some may be missing. Pasted cases replace the present ones.
-Numbers must not contain a thousands separator; if any row cannot be read, nothing is pasted. For a curved plate, five
-numbers without a case name need a header, because they could also be a name and four loads without pressure. A column of numbers under an
+Numbers must not contain a thousands separator; if any row cannot be read, nothing is pasted. For a plate, five
+numbers need a header, because they can be a name and four loads or five loads with pressure. A column of numbers under an
 unknown heading is refused, so that a misspelled load symbol is not taken for the case name.
 Rows with an empty last column are refused too when it is not clear which cell is the name and which a load.
 
@@ -150,7 +151,11 @@ pressure the strength in buckling and between rivets falls again.
 When entering the loads, watch for this:
 
 - **Enter separate cases without pressure, with the lowest and with the highest pressure.** Any of them can govern.
-- In buckling the pressure is constant and RF multiplies only the other loads. In the strength check the hoop tension is
+- **Enter the pressure like the other loads, limit with limit and ultimate with ultimate.** The program converts it to the
+  load at which the check is made: for buckling the load up to which the plate must not buckle, between rivets the ultimate load.
+  The ultimate load also decides whether the strength after buckling has to be assessed. Until you choose the buckling limit,
+  the entered pressure applies.
+- In buckling the pressure converted like this is constant and RF multiplies only the other loads. In the strength check the hoop tension is
   multiplied too, and the worse of the results with and without it governs.
 - The program adds the hoop tension p·R/t itself; do not enter it in Ny.
 - The program does not know the longitudinal tension from pressure on the ends of the fuselage. For buckling do not subtract

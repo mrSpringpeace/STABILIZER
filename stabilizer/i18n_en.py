@@ -95,8 +95,8 @@ EN: dict[str, str] = {
     "tlak při početním zatížení": "compression at ultimate load",
     "tah při početním zatížení": "tension at ultimate load",
     "smyk při početním zatížení": "shear at ultimate load",
-    "Deska se vyboulí dřív než při početním zatížení a její únosnost po vyboulení program zatím neposuzuje.":
-        "The plate buckles below ultimate load and the program does not assess its strength after buckling yet.",
+    "Deska se vyboulí dřív než při početním zatížení s požadovanou rezervou a její únosnost po vyboulení program zatím neposuzuje.":
+        "The plate buckles below ultimate load with the required reserve and the program does not assess its strength after buckling yet.",
     "Rs² + Rc = 1, Niu, obr. 11.5.2": "Rs² + Rc = 1, Niu, Fig. 11.5.2",
     "Rs² + Rb² = 1, Niu, obr. 11.5.3": "Rs² + Rb² = 1, Niu, Fig. 11.5.3",
     "Rb^1,75 + Rc = 1, Niu, obr. 11.5.4": "Rb^1.75 + Rc = 1, Niu, Fig. 11.5.4",
@@ -305,6 +305,8 @@ EN: dict[str, str] = {
     "Uložit zadání": "Save project",
     "Soubor je z novější verze programu.": "The file comes from a newer version of the program.",
     "Požadované RF": "Required RF",
+    "V zadání je označená neplatná hodnota. Výsledky platí pro předchozí zadání.":
+        "The input contains a marked invalid value. The results belong to the previous input.",
     "Bez výsledků": "No results",
     "V zadání je hodnota, která není číslo.": "An input value is not a number.",
     "Název": "Name",
@@ -568,8 +570,10 @@ EN: dict[str, str] = {
         "without a flange is {k:.1f} times q/t; it is needed for fatigue.",
     "Smykový tok ve stojině": "Shear flow in the web",
     "Stojina a materiál": "Web and material",
-    "Stojina s otvorem bez lemu se vyboulí dřív než při početním zatížení. Pro její únosnost po vyboulení nejsou podklady.":
-        "The web with a hole without a flange buckles below ultimate load. There is no data for its strength after buckling.",
+    "Stojina s otvorem bez lemu se vyboulí dřív než při početním zatížení s požadovanou rezervou. "
+    "Pro její únosnost po vyboulení nejsou podklady.":
+        "The web with a hole without a flange buckles below ultimate load with the required reserve. "
+        "There is no data for its strength after buckling.",
     "Stojina s otvory": "Web with holes",
     "Stojiny s otvory: boulení metodou konečných prvků, únosnost s lemem podle Niua, kap. 13.2, s prolisem podle NACA WR "
     "L-402.":
@@ -1027,10 +1031,12 @@ EN: dict[str, str] = {
     "Plocha pásnice žebra [mm²]": "Rib flange area [mm²]",
     "Plocha žebra nesmí být záporná.": "The rib area must not be negative.",
     "Potah s diagonálním tahem": "Skin in diagonal tension",
-    "Potah se vyboulí dřív než při početním zatížení, výztuhy zůstanou rovné a vznikne diagonální tah.":
-        "The skin buckles below ultimate load, the stringers stay straight and diagonal tension develops.",
-    "Potah se vyboulí smykem dřív než při početním zatížení. Pro diagonální tah zadejte plochu průřezu pásnice žebra.":
-        "The skin buckles in shear below ultimate load. Enter the area of the rib flange for the diagonal tension calculation.",
+    "Potah se vyboulí dřív než při početním zatížení s požadovanou rezervou, výztuhy zůstanou rovné a vznikne diagonální tah.":
+        "The skin buckles below ultimate load with the required reserve, the stringers stay straight and diagonal tension develops.",
+    "Potah se vyboulí smykem dřív než při početním zatížení s požadovanou rezervou. "
+    "Pro diagonální tah zadejte plochu průřezu pásnice žebra.":
+        "The skin buckles in shear below ultimate load with the required reserve. "
+        "Enter the area of the rib flange for the diagonal tension calculation.",
     "Pružné boulení mezi výztuhami": "Elastic buckling between stiffeners",
     "Průřez výztuhy": "Stiffener section",
     "Pásnice": "Flanges",
@@ -1446,8 +1452,9 @@ EN: dict[str, str] = {
     "Poloměr setrvačnosti přepážky s potahem šířky L. Rozhoduje, jestli ve smyku neztratí stabilitu celý trup.":
         "Radius of gyration of the frame with skin of width L. It decides whether the whole fuselage stays stable in shear.",
     "Poloměry nesmí být záporné.": "Radii must not be negative.",
-    "Potah se vyboulí smykem dřív než při početním zatížení. Pro diagonální tah zadejte plochu průřezu přepážky.":
-        "The skin buckles in shear below the ultimate load. Enter the section area of the frame for diagonal tension.",
+    "Potah se vyboulí smykem dřív než při početním zatížení s požadovanou rezervou. Pro diagonální tah zadejte plochu průřezu přepážky.":
+        "The skin buckles in shear below ultimate load with the required reserve. "
+        "Enter the section area of the frame for diagonal tension.",
     "Potah trupu: zkouška válce NACA, příklad z Niua, bok trupu": "Fuselage skin: NACA cylinder test, example from Niu, fuselage side",
     "Průřez přepážky program neposuzuje, tyto hodnoty přidejte do jejího výpočtu. Pozor na výřezy pro výztuhy.":
         "The frame section is not assessed, add these values to its own analysis. Mind the notches for the stringers.",
@@ -1875,8 +1882,6 @@ EN: dict[str, str] = {
     "zmenšení vlivu nepřesnosti tvaru přetlakem": "how much the pressure reduces the effect of shape imperfections",
     "součinitel celého válce délky a pod vnějším tlakem": "coefficient of a whole cylinder of length a under external pressure",
     "zvýšení kritického napětí": "increase of the critical stress",
-    "přetlak na vydutou stranu, stálý, násobek zatížení ho nezvětšuje":
-        "pressure on the concave side, constant, the load multiple does not increase it",
     "napětí, při kterém by se celý válec vnějším tlakem vyboulil": "stress at which external pressure would buckle the whole cylinder",
     "tah po obvodu": "hoop tension",
     "NACA TN 3783, rov. 55 a 56": "NACA TN 3783, Eqs. 55 and 56",
@@ -1918,8 +1923,21 @@ EN: dict[str, str] = {
         "With the hoop tension from the pressure of {p:g} kPa, RF would be {rf:.3f}. The lower value without it applies.",
     "Tah po obvodu od přetlaku {p:g} kPa zadané zatížení přesně vyruší. Platí hodnota bez něj.":
         "The hoop tension from the pressure of {p:g} kPa exactly cancels the entered load. The value without it applies.",
-    ("Přetlak na vydutou stranu zakřivené desky. V boulení je stálý, RF ho nenásobí. Zadejte zvlášť stav s nejmenším a s nejvyšším "
-     "přetlakem."):
-        ("Pressure on the concave side of a curved plate. In buckling it is constant and RF does not multiply it. Enter one case with "
-         "the lowest and one with the highest pressure."),
+    "zadaný přetlak na vydutou stranu": "entered pressure on the concave side",
+    "zatížení, při kterém se posuzuje, jako násobek zadaného": "load at which the check is made, as a multiple of the entered load",
+    "přetlak při posuzovaném zatížení, násobek ostatního zatížení ho dál nezvětšuje":
+        "pressure at the load of the check; the multiple of the other loads does not increase it further",
+    ("Přetlak na vydutou stranu zakřivené desky, provozní nebo početní stejně jako ostatní zatížení. Zadejte zvlášť stav s "
+     "nejmenším a s nejvyšším přetlakem."):
+        ("Pressure on the concave side of a curved plate, limit or ultimate like the other loads. Enter one case with the lowest and "
+         "one with the highest pressure."),
+    ("Řádek „{row}“ může být název stavu a čtyři zatížení, nebo pět zatížení i s přetlakem. Přidejte nad čísla řádek se záhlavím. "
+     "Nic se nevložilo."):
+        ("Row “{row}” can be a case name and four loads, or five loads including pressure. Add a header row above the numbers. Nothing "
+         "was pasted."),
+    "všechna napětí najednou při početním zatížení": "all stresses together at ultimate load",
+    ("U desky s přetlakem je přetlak v boulení a mezi nýty stálý, na úrovni zatížení, při kterém se posuzuje. RF tam násobí jen "
+     "ostatní zatížení."):
+        ("For a plate with internal pressure, the pressure in buckling and between rivets is constant, at the load of the check. There "
+         "RF multiplies only the other loads."),
 }

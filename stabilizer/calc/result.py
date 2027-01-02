@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..i18n import Note, say
+from ..model.project import ROUNDED
 from .sheet import Sheet
 
 ONSET, ULTIMATE = "onset", "ultimate"          # počátek boulení, konečné porušení
@@ -82,7 +83,7 @@ def worst_cases(result: PartResult) -> list[tuple[int, Check]]:
 
 def judged(key: str, title: Note, track: str, rf: float, required: float, sheet: Sheet, picture: object = None) -> Check:
     rf = min(rf, RF_MAX)
-    return Check(key, title, track, OK if rf >= required else BAD, rf, sheet, picture=picture)
+    return Check(key, title, track, OK if rf >= required * ROUNDED else BAD, rf, sheet, picture=picture)
 
 
 def unjudged(key: str, title: Note, track: str, reason: Note, state: str = OPEN, sheet: Sheet | None = None,

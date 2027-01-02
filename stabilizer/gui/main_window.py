@@ -115,7 +115,7 @@ class MainWindow(QMainWindow):
         self.inputs = InputPanel(self.session, self.colors)
         self.drawing = DrawingView(self.session, self.colors)
         self.sheet = SheetView(self.session, self.colors)
-        self.results = ResultsPanel(self.session, self.colors)
+        self.results = ResultsPanel(self.session, self.colors, self._ready, self.inputs.is_rejected)
         self.errors = QLabel(objectName="errors")
         self.errors.setWordWrap(True)
         self.tabs = QTabWidget()

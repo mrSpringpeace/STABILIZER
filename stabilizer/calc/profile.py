@@ -736,7 +736,7 @@ def _sensitive(part: Profile, loads: tuple[float, ...], project: Project, straig
         if None not in rf:
             texts.append(N_("Citlivost na prohnutí: s odchylkou L/1000 vychází RF {a:.2f}, s L/500 {b:.2f}.", a=_down(rf[0]),
                             b=_down(rf[1])))
-            if rf[0] < project.required:  # type: ignore[operator]
+            if rf[0] < project.passing:  # type: ignore[operator]
                 warnings.append(N_("Rovný prut vyhoví, prohnutý o 1/1000 délky ({e:.2g} mm) už ne, RF {a:.2f}. Ověřte jeho přímost a "
                                    "zadejte prohnutí.", e=part.length / 1000, a=_down(rf[0])))
     if max(part.cy, part.cz, part.ct) > 1 and (loads[0] > 0 or any(loads[1:])):
@@ -745,7 +745,7 @@ def _sensitive(part: Profile, loads: tuple[float, ...], project: Project, straig
         free = (bowed(loose, loads, project, hinged) if part.bow and loads[0] > 0 else hinged).rf
         if free is not None:
             texts.append(N_("Citlivost na uložení: bez vetknutí, s c nejvýš 1, vychází RF {a:.2f}.", a=_down(free)))
-            if free < project.required:
+            if free < project.passing:
                 warnings.append(N_("Vyhoví jen díky uložení s c nad 1. Bez vetknutí vychází RF {a:.2f}, ověřte tuhost uložení.",
                                    a=_down(free)))
     steps = [Step("note", text) for text in texts]

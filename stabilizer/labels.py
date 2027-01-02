@@ -5,6 +5,7 @@ import math
 
 from .calc.result import BAD, BEYOND, OK, ONSET, OPEN, ULTIMATE
 from .i18n import N_, Note, tr
+from .model.project import ROUNDED
 
 STATES = {OK: "vyhovuje", BAD: "nevyhovuje", BEYOND: "mimo platnost metody", OPEN: "neposouzeno"}
 MARKS = {OK: "●", BAD: "●", BEYOND: "◆", OPEN: "○"}
@@ -28,7 +29,7 @@ def rf_text(rf: float | None) -> str:
     """Dvě desetinná místa dolů, aby 0,998 nevypadalo jako 1,00."""
     if rf is None:
         return "–"
-    return "> 99" if rf >= 100 else f"{math.floor(rf * 100 + 1e-9) / 100:.2f}"
+    return "> 99" if rf >= 100 else f"{math.floor(rf / ROUNDED * 100 + 1e-9) / 100:.2f}"
 
 
 def state_text(state: str) -> str:

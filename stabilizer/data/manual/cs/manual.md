@@ -40,7 +40,8 @@ je v kapitole *Meze výpočtu* a v protokolu pod nadpisem *Co výpočet předpok
 
 Když posouzení není úplné, je RF u výsledku jen nejmenší ze spočítaných. Chybějící kontrola může vyjít hůř.
 
-RF je číslo, kterým se vynásobí celé zatížení, aby nastal mezní stav. Zaokrouhluje se vždy dolů. U kombinace zatížení
+RF je číslo, kterým se vynásobí celé zatížení, aby nastal mezní stav; jen přetlak na zakřivené desce je v boulení a mezi nýty
+stálý. Zaokrouhluje se vždy dolů. U kombinace zatížení
 to není převrácená hodnota součtu poměrů.
 
 ## Kdy se díl smí boulit
@@ -55,14 +56,14 @@ Boulení plechu nemusí znamenat porušení. Program proto sleduje dvě věci zv
 Program žádné zatížení sám nevolí. Dokud ho nezvolíte, je počátek boulení neposouzený. Důvod, který zapíšete, je
 i v protokolu.
 
-Když se díl vyboulí dřív než při početním zatížení, je potřeba posoudit i jeho únosnost po vyboulení.
+Když se díl vyboulí dřív než při početním zatížení (u požadovaného RF nad 1 při jeho násobku), je potřeba posoudit i jeho únosnost po vyboulení.
 
 ## Zatěžovací stavy
 
 Tabulku jde vložit z Excelu přes `Ctrl+V`: název stavu a sloupce zatížení ve stejném pořadí jako v programu. Se
 záhlavím můžou být sloupce v jiném pořadí a některé můžou chybět. Vložené stavy nahradí ty původní. Čísla musí být bez
-oddělovače tisíců; když některý řádek nejde přečíst, nevloží se nic. U zakřivené desky potřebuje pět čísel bez názvu stavu záhlaví, protože
-by mohlo jít i o název a čtyři zatížení bez přetlaku. Sloupec čísel s neznámým záhlavím program odmítne, aby
+oddělovače tisíců; když některý řádek nejde přečíst, nevloží se nic. U desky potřebuje pět čísel záhlaví,
+protože může jít o název a čtyři zatížení i o pět zatížení s přetlakem. Sloupec čísel s neznámým záhlavím program odmítne, aby
 se překlep v označení zatížení nevzal za název stavu. Odmítne i řádky s prázdným sloupcem na konci, když není jasné, co je
 název a co zatížení.
 
@@ -146,7 +147,10 @@ v boulení i mezi nýty zase klesá.
 Při zadávání dejte pozor na tohle:
 
 - **Zadejte zvlášť stav bez přetlaku, s nejmenším a s nejvyšším přetlakem.** Rozhodnout může kterýkoli.
-- V boulení je přetlak stálý a RF násobí jen ostatní zatížení. V pevnosti se násobí i tah po obvodu a rozhoduje horší
+- **Přetlak zadejte stejně jako ostatní zatížení, provozní k provoznímu a početní k početnímu.** Program ho převede na
+  zatížení, při kterém kontrolu dělá: u boulení na to, do kterého se deska nesmí boulit, mezi nýty na početní. Na
+  početní se převádí i pro otázku, zda je potřeba posoudit únosnost po vyboulení. Dokud mez boulení nezvolíte, platí zadaný.
+- V boulení je takto převedený přetlak stálý a RF násobí jen ostatní zatížení. V pevnosti se násobí i tah po obvodu a rozhoduje horší
   z výsledků s ním a bez něj.
 - Tah po obvodu p·R/t program přičte sám, do Ny ho nezadávejte.
 - Podélný tah od přetlaku na čela trupu program nezná. Pro boulení ho od tlaku Nx neodečítejte, jinak RF nebude násobek
